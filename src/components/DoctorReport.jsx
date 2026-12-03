@@ -1,0 +1,143 @@
+import { useMemo, useState } from 'react'
+import { createPortal } from 'react-dom'
+import { CATEGORIES, CATEGORY_ORDER } from '../lib/bpCategories.js'
+import { fmtDate } from '../lib/dates.js'
+import { downloadPdfReport } from '../lib/pdfReport.js'
+import { copyText } from '../lib/share.js'
+import { RANGES, buildReportData, buildSummaryText, readingLine, rowFor } from '../lib/summaryText.js'
+import { btnPrimary, btnSecondary, card } from './ui.js'
+
+/** Paper version used by the Print button (hidden on screen). */
+function PrintReport({ data, settings }) {
+  if (data.empty) return null
+  return (
+    <div className="hidden text-[11pt] text-black print:block">
+      <h1 className="mb-1 text-[18pt] font-bold">Home Blood Pressure Log</h1>
+      <p className="m-0">
+        {settings.name && <>Patient: {settings.name} · </>}
+        {fmtDate(data.from)} to {fmtDate(data.to)} · Generated {fmtDate(new Date())}
+        {settings.doctorName && <> · Prepared for {settings.doctorName}</>}
+      </p>
+      <div className="my-3 grid grid-cols-3 gap-2 border border-black p-3">
+        <div><b>Overall avg:</b> {data.overall} mmHg</div>
+        <div><b>Morning avg:</b> {data.morning ?? '-'}</div>
+        <div><b>Evening avg:</b> {data.evening ?? '-'}</div>
+        <div><b>Avg pulse:</b> {data.pulse ? `${data.pulse} bpm` : '-'}</div>
+        <div><b>Highest:</b> {readingLine(data.highest)}</div>
+        <div><b>Lowest:</b> {readingLine(data.lowest)}</div>
+      </div>
+      <table className="w-full border-collapse text-[10pt]">
+        <thead>
+          <tr>{['Date', 'Time', 'AM/PM', 'Systolic', 'Diastolic', 'Pulse', 'AHA Category', 'Notes'].map((h) => (
+            <th key={h} className="border border-[#555] bg-[#eee] px-1.5 py-1 text-left">{h}</th>))}</tr>
+        </thead>
+        <tbody>
+          {data.list.map(rowFor).map((r, i) => (
+            <tr key={i} className="break-inside-avoid">
+              {[r.date, r.time, r.session === 'Morning' ? 'AM' : 'PM', r.sys, r.dia, r.pulse, r.cat, r.tags].map((v, j) => (
+                <td key={j} className="border border-[#555] px-1.5 py-1">{v}</td>))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <p className="mt-3 text-[9pt]">
+        Home self-monitored readings recorded by the patient with a personal blood pressure monitor.
+        Categories follow American Heart Association ranges. Not a diagnosis.
+      </p>
+    </div>
+  )
+}
+
+export default function DoctorReport({ readings, settings, toast }) {
+  const [days, setDays] = useState(30)
+  const [busy, setBusy] = useState(false)
+  const data = useMemo(() => buildReportData(readings, days), [readings, days])
+
+  async function pdf() {
+    setBusy(true)
+    try {
+      await downloadPdfReport(data, settings)
+      toast('PDF saved to your phone')
+    } catch (e) {
+      console.error(e)
+      toast('Sorry, the PDF couldn’t be made. Please try again.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function copy() {
+    toast((await copyText(buildSummaryText(data, settings))) ? 'Summary copied. Paste it into your portal message.' : 'Couldn’t copy. Please try again.')
+  }
+
+  return (
+    <section aria-labelledby="doc-h">
+      <h1 id="doc-h" tabIndex={-1} className="mb-1 text-2xl font-extrabold">Doctor Report</h1>
+      <p className="mb-4">A clean report to upload to MyChart or another patient portal, or to bring to your visit.</p>
+
+      <div role="group" aria-label="Which readings to include" className="mb-4 grid grid-cols-2 gap-3">
+        {RANGES.map((r) => (
+          <button key={r.days} type="button" aria-pressed={days === r.days} onClick={() => setDays(r.days)}
+            className={`min-h-12 rounded-2xl border-[3px] font-extrabold ${
+              days === r.days ? 'border-brand bg-brand text-white' : 'border-line bg-card text-ink'
+            }`}>
+            {r.label}
+          </button>
+        ))}
+      </div>
+
+      {data.empty ? (
+        <div className={`${card} mb-4 text-center text-ink-soft`}>No readings in this time range yet.</div>
+      ) : (
+        <div className={`${card} mb-4`}>
+          <h2 className="mb-1 text-lg font-extrabold">At a glance</h2>
+          <p className="mb-3 text-base text-ink-soft">
+            {fmtDate(data.from)} – {fmtDate(data.to)} · {data.list.length} readings
+          </p>
+          <div className="grid grid-cols-2 gap-3">
+            {[
+              ['Overall average', data.overall],
+              ['Average pulse', data.pulse ? `${data.pulse} bpm` : '–'],
+              ['☀️ Morning avg', data.morning ?? '–'],
+              ['🌙 Evening avg', data.evening ?? '–'],
+            ].map(([k, v]) => (
+              <div key={k} className="rounded-2xl border-2 border-brand-line bg-brand-soft p-3">
+                <span className="block text-base font-bold">{k}</span>
+                <span className="block text-2xl font-extrabold">{v}</span>
+              </div>
+            ))}
+          </div>
+          <p className="mb-0 mt-3 text-base">
+            <b>Highest:</b> {readingLine(data.highest)}<br />
+            <b>Lowest:</b> {readingLine(data.lowest)}
+          </p>
+          <p className="mb-0 mt-2 text-base text-ink-soft">
+            {CATEGORY_ORDER.filter((c) => data.counts[c]).map((c) => `${CATEGORIES[c].short}: ${data.counts[c]}`).join(' · ')}
+          </p>
+        </div>
+      )}
+
+      <div className="space-y-3">
+        <button type="button" className={btnPrimary} disabled={data.empty || busy} onClick={pdf}>
+          {busy ? 'Making your PDF…' : '📄 Download PDF for Patient Portal'}
+        </button>
+        <div className="grid grid-cols-2 gap-3">
+          <button type="button" className={btnSecondary} disabled={data.empty} onClick={copy}>📋 Copy Summary</button>
+          <button type="button" className={btnSecondary} disabled={data.empty} onClick={() => window.print()}>🖨️ Print</button>
+        </div>
+      </div>
+
+      <details className="mt-5 rounded-2xl border-2 border-line bg-card p-4 text-base">
+        <summary className="cursor-pointer font-extrabold">How to send it through MyChart</summary>
+        <ol className="mb-0 mt-2 list-decimal space-y-1 pl-6">
+          <li>Tap <b>Download PDF</b> above. It saves to your phone&rsquo;s Files or Downloads.</li>
+          <li>Open the MyChart app and start a new <b>Message</b> to your doctor&rsquo;s office.</li>
+          <li>Tap <b>Attach</b> (📎), choose <b>Files</b> or <b>Browse</b>, and pick the BP-Log PDF.</li>
+          <li>Optional: tap <b>Copy Summary</b> here and paste it into the message.</li>
+        </ol>
+      </details>
+
+      {createPortal(<PrintReport data={data} settings={settings} />, document.body)}
+    </section>
+  )
+}

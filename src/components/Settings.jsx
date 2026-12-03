@@ -1,0 +1,134 @@
+import { useRef, useState } from 'react'
+import { VERSES, TRANSLATION, nkjvLink } from '../data/verses.js'
+import { downloadBackup, mergeReadings, readBackupFile } from '../lib/backup.js'
+import { fmtClock } from '../lib/dates.js'
+import { mergeSettings } from '../lib/storage.js'
+import { btnPrimary, btnSecondary, card } from './ui.js'
+
+const textCls =
+  'min-h-12 w-full rounded-2xl border-[3px] border-[#8b8473] bg-white px-4 text-xl font-semibold text-ink focus:border-focus focus:outline-none'
+const numCls = `${textCls} text-center font-extrabold`
+
+export default function Settings({ settings, setSettings, readings, setReadings, favorites, setFavorites, toast, onReminders }) {
+  const [form, setForm] = useState({
+    name: settings.name,
+    doctorName: settings.doctorName,
+    doctorPhone: settings.doctorPhone,
+    targetSys: String(settings.target?.sys ?? 120),
+    targetDia: String(settings.target?.dia ?? 80),
+  })
+  const fileRef = useRef(null)
+  const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }))
+
+  function save(e) {
+    e.preventDefault()
+    const ts = Number(form.targetSys)
+    const td = Number(form.targetDia)
+    const target = {
+      sys: ts >= 90 && ts <= 180 ? Math.round(ts) : 120,
+      dia: td >= 50 && td <= 110 ? Math.round(td) : 80,
+    }
+    setSettings((s) => ({ ...s, name: form.name.trim(), doctorName: form.doctorName.trim(), doctorPhone: form.doctorPhone.trim(), target }))
+    setForm((f) => ({ ...f, targetSys: String(target.sys), targetDia: String(target.dia) }))
+    toast('Saved')
+  }
+
+  async function restore(e) {
+    const file = e.target.files?.[0]
+    e.target.value = ''
+    if (!file) return
+    try {
+      const b = await readBackupFile(file)
+      if (!window.confirm(`Restore ${b.readings.length} readings from this backup? Readings already on this phone are kept.`)) return
+      setReadings((cur) => mergeReadings(cur, b.readings))
+      if (b.settings) setSettings((s) => mergeSettings({ ...b.settings, ...pick(s) }))
+      setFavorites((f) => [...new Set([...f, ...b.favorites])])
+      toast('Backup restored')
+    } catch (err) {
+      toast(err.message || 'That file couldn’t be read.')
+    }
+  }
+  // Keep anything already filled in on this phone; fill gaps from the backup.
+  const pick = (s) => Object.fromEntries(Object.entries(s).filter(([, v]) => v !== '' && v != null))
+
+  const favVerses = VERSES.filter((v) => favorites.includes(v.ref))
+  const r = settings.reminders
+
+  return (
+    <section aria-labelledby="me-h">
+      <h1 id="me-h" tabIndex={-1} className="mb-4 text-2xl font-extrabold">Me</h1>
+
+      <form onSubmit={save} className={`${card} mb-5 space-y-4`}>
+        <div>
+          <label htmlFor="s-name" className="mb-1 block text-lg font-extrabold">Your first name</label>
+          <input id="s-name" className={textCls} autoComplete="given-name" value={form.name} onChange={set('name')} />
+        </div>
+        <div>
+          <label htmlFor="s-doc" className="mb-1 block text-lg font-extrabold">Doctor&rsquo;s name</label>
+          <input id="s-doc" className={textCls} autoComplete="off" value={form.doctorName} onChange={set('doctorName')} />
+        </div>
+        <div>
+          <label htmlFor="s-phone" className="block text-lg font-extrabold">Doctor&rsquo;s phone</label>
+          <span className="mb-1 block text-base text-ink-soft">For one-tap calling if a reading is very high</span>
+          <input id="s-phone" type="tel" inputMode="tel" className={textCls} autoComplete="off" value={form.doctorPhone} onChange={set('doctorPhone')} />
+        </div>
+        <fieldset>
+          <legend className="text-lg font-extrabold">My target blood pressure</legend>
+          <span className="mb-2 block text-base text-ink-soft">Usually under 120/80. Only change this if your doctor gave you a different goal.</span>
+          <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2">
+            <input aria-label="Target top number" inputMode="numeric" className={numCls} value={form.targetSys}
+              onChange={(e) => setForm((f) => ({ ...f, targetSys: e.target.value.replace(/\D/g, '').slice(0, 3) }))} />
+            <span className="text-3xl text-ink-soft" aria-hidden="true">/</span>
+            <input aria-label="Target bottom number" inputMode="numeric" className={numCls} value={form.targetDia}
+              onChange={(e) => setForm((f) => ({ ...f, targetDia: e.target.value.replace(/\D/g, '').slice(0, 3) }))} />
+          </div>
+        </fieldset>
+        <button type="submit" className={btnPrimary}>Save</button>
+      </form>
+
+      <div className={`${card} mb-5`}>
+        <h2 className="mb-1 text-lg font-extrabold">⏰ Reminders</h2>
+        <p className="text-base">
+          {r.configured ? `Morning ${fmtClock(r.morning)} · Evening ${fmtClock(r.evening)}` : 'Not set up yet.'}
+        </p>
+        <button type="button" className={btnSecondary} onClick={onReminders}>Set Reminder Times &amp; Calendar Alarms</button>
+      </div>
+
+      <div className={`${card} mb-5`}>
+        <h2 className="mb-2 text-lg font-extrabold">♥ My favorite verses</h2>
+        {!favVerses.length && <p className="m-0 text-base text-ink-soft">Tap ♡ Save Favorite on an Evening Blessing to keep it here.</p>}
+        {favVerses.map((v) => (
+          <figure key={v.ref} className="mx-0 mb-3 mt-0 rounded-2xl border-2 border-[#f3c1cb] bg-[#fff5f7] p-4">
+            <blockquote className="m-0 font-serif text-lg">&ldquo;{v.text}&rdquo;</blockquote>
+            <figcaption className="mt-2">
+              <span className="block font-bold">{v.ref} <span className="font-normal text-ink-soft">({TRANSLATION})</span></span>
+              <span className="mt-2 flex gap-2">
+                <a href={nkjvLink(v.ref)} target="_blank" rel="noopener noreferrer"
+                  className="flex min-h-12 flex-1 items-center justify-center rounded-xl border-2 border-line bg-white px-3 text-base font-bold text-brand">Read in NKJV ↗</a>
+                <button type="button" aria-label={`Remove ${v.ref} from favorites`}
+                  onClick={() => setFavorites((f) => f.filter((x) => x !== v.ref))}
+                  className="flex size-12 items-center justify-center rounded-xl border-2 border-[#ff8fa3] bg-white text-xl text-[#c2185b]">♥</button>
+              </span>
+            </figcaption>
+          </figure>
+        ))}
+      </div>
+
+      <div className={`${card} mb-5`}>
+        <h2 className="mb-1 text-lg font-extrabold">💾 Backup / Restore Data</h2>
+        <p className="text-base">
+          Your readings are stored only on this phone. Save a backup file now and then, and keep it in Files,
+          iCloud Drive, Google Drive or email it to yourself. You can restore it on a new phone.
+        </p>
+        <div className="space-y-3">
+          <button type="button" className={btnPrimary} onClick={() => { downloadBackup({ readings, settings, favorites }); toast('Backup saved') }}>
+            ⬇️ Save Backup File
+          </button>
+          <button type="button" className={btnSecondary} onClick={() => fileRef.current?.click()}>⬆️ Restore from Backup</button>
+          <input ref={fileRef} type="file" accept="application/json,.json" className="hidden" onChange={restore} />
+        </div>
+        <p className="mb-0 mt-3 text-base text-ink-soft">{readings.length} readings saved on this phone.</p>
+      </div>
+    </section>
+  )
+}

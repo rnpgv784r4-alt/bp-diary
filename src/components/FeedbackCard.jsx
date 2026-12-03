@@ -1,0 +1,43 @@
+import { CATEGORIES, categorize } from '../lib/bpCategories.js'
+import { tagLabel } from '../lib/summaryText.js'
+import Rich from './Rich.jsx'
+
+export default function FeedbackCard({ reading, target }) {
+  const key = categorize(reading.sys, reading.dia)
+  const c = CATEGORIES[key]
+  const crisis = key === 'crisis'
+  const tile = crisis ? 'border-white/40 bg-white/15' : 'border-black/15 bg-white/70'
+  const sysOk = reading.sys < target.sys
+  const diaOk = reading.dia < target.dia
+
+  return (
+    <div role="status" aria-live="polite" className={`mb-4 rounded-3xl border-4 p-5 ${c.card}`}>
+      <span className={`inline-block rounded-full border-2 px-4 py-1 text-base font-extrabold ${c.badge}`}>{c.label}</span>
+      <p className="mb-0 mt-3 text-5xl font-extrabold tracking-tight">
+        {reading.sys}/{reading.dia} <span className="text-lg font-semibold">mmHg</span>
+      </p>
+      {reading.pulse && <p className="m-0 font-bold">Pulse: {reading.pulse} bpm</p>}
+      {reading.tags?.length > 0 && <p className="m-0 font-semibold">Noted: {reading.tags.map(tagLabel).join(', ')}</p>}
+
+      <div className="my-4 grid grid-cols-2 gap-3">
+        {[
+          ['Top number', reading.sys, sysOk, target.sys],
+          ['Bottom number', reading.dia, diaOk, target.dia],
+        ].map(([label, val, ok, t]) => (
+          <div key={label} className={`rounded-2xl border p-3 ${tile}`}>
+            <span className="block text-base font-bold">{label}</span>
+            <span className="block text-3xl font-extrabold">{val} {ok && '✓'}</span>
+            <span className="block text-base font-semibold">Target: under {t}</span>
+          </div>
+        ))}
+      </div>
+
+      <h2 className="mb-2 text-xl font-extrabold">{c.title}</h2>
+      <ul className="m-0 list-disc space-y-1.5 pl-6">
+        {c.body.map((b) => (
+          <li key={b}><Rich text={b} /></li>
+        ))}
+      </ul>
+    </div>
+  )
+}
