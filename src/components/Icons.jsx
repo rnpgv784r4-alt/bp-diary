@@ -51,6 +51,22 @@ export const MoonIcon = (p) => (
   </Svg>
 )
 
+/** Solid sun: filled disc with 8 rounded rays. */
+export const SunSolidIcon = (p) => (
+  <Svg stroke={2.2} {...p}>
+    <circle cx="12" cy="12" r="4.6" fill="currentColor" stroke="none" />
+    <path d="M12 1.8v2.4" /><path d="M12 19.8v2.4" /><path d="M1.8 12h2.4" /><path d="M19.8 12h2.4" />
+    <path d="m4.8 4.8 1.7 1.7" /><path d="m17.5 17.5 1.7 1.7" /><path d="m4.8 19.2 1.7-1.7" /><path d="m17.5 6.5 1.7-1.7" />
+  </Svg>
+)
+
+/** Solid crescent moon. */
+export const MoonSolidIcon = (p) => (
+  <Svg {...p} stroke={1}>
+    <path d="M20.5 14.2A8.6 8.6 0 1 1 9.8 3.5a7 7 0 0 0 10.7 10.7Z" fill="currentColor" />
+  </Svg>
+)
+
 export const ChevronIcon = (p) => <Svg stroke={2.5} {...p}><path d="m9 5 7 7-7 7" /></Svg>
 export const CheckIcon = (p) => <Svg stroke={3} {...p}><path d="m5 12.5 4.5 4.5L19 7.5" /></Svg>
 export const PlusIcon = (p) => <Svg stroke={3} {...p}><path d="M12 5v14" /><path d="M5 12h14" /></Svg>

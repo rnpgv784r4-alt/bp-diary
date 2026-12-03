@@ -1,7 +1,7 @@
 import { CATEGORIES, categorize } from '../lib/bpCategories.js'
 import { addDays, dayKey, fmtClock, fmtDayShort, fmtFullDate, fmtTime, timeToday } from '../lib/dates.js'
 import { tagLabel } from '../lib/summaryText.js'
-import { AlarmIcon, CheckIcon, ChevronIcon, FlameIcon, PlusIcon, ShareIcon } from './Icons.jsx'
+import { AlarmIcon, CheckIcon, ChevronIcon, FlameIcon, MoonSolidIcon, PlusIcon, ShareIcon, SunSolidIcon } from './Icons.jsx'
 import InstallPrompt from './InstallPrompt.jsx'
 import SceneArt from './SceneArt.jsx'
 import SyncBadge from './SyncBadge.jsx'
@@ -18,44 +18,51 @@ function whenLabel(r, now) {
   return `${fmtDayShort(d)} · ${base}`
 }
 
-/** What's next today: pending readings with their reminder times, or "all done". */
+/** Today's two readings: sun/moon icon, then a green "Done" or amber "Pending" pill. */
 function NextReading({ latest, reminders, now, readOnly, who }) {
-  const pending = ['morning', 'evening'].filter((s) => !latest[s])
-  if (!pending.length) {
-    return (
-      <section aria-labelledby="next-h" className="rounded-3xl bg-card p-5 elev">
-        <h2 id="next-h" className="m-0 flex items-center gap-2 text-2xl font-extrabold">
-          <span className="flex size-8 items-center justify-center rounded-full bg-done text-white" aria-hidden="true"><CheckIcon size={18} /></span>
-          Both readings done today
-        </h2>
-        {!readOnly && (
-          <p className="m-0 mt-1 text-lg text-ink-soft">Next: morning reading, around {fmtClock(reminders.morning)} tomorrow</p>
-        )}
-      </section>
-    )
-  }
+  const allDone = latest.morning && latest.evening
+  const pill = 'inline-flex max-w-full items-center gap-1.5 rounded-full border-2 px-3 py-0.5 text-lg font-extrabold'
   return (
     <section aria-labelledby="next-h" className="rounded-3xl bg-card p-5 elev">
-      <h2 id="next-h" className="sr-only">Next reading</h2>
-      <ul className="m-0 list-none space-y-3 p-0">
-        {pending.map((s) => {
-          const due = !readOnly && now >= timeToday(reminders[s])
+      <h2 id="next-h" className={allDone ? 'm-0 mb-3 text-2xl font-extrabold' : 'sr-only'}>
+        {allDone ? 'Both readings done today' : 'Today’s readings'}
+      </h2>
+      <ul className="m-0 list-none space-y-4 p-0">
+        {['morning', 'evening'].map((s) => {
+          const r = latest[s]
+          const due = !r && !readOnly && now >= timeToday(reminders[s])
+          const Icon = s === 'morning' ? SunSolidIcon : MoonSolidIcon
           return (
-            <li key={s}>
-              <p className="m-0 text-2xl font-extrabold leading-tight">{SESSION[s]} reading</p>
-              <p className="m-0 mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-lg">
-                <span className={`inline-flex max-w-full items-center gap-1.5 rounded-full px-3 font-bold ${due ? 'bg-due-bg text-due-ink' : 'bg-sunk text-ink'}`}>
-                  {due && <span className="size-2.5 animate-due rounded-full bg-due" aria-hidden="true" />}
-                  {due ? 'Due now' : 'Pending'}
-                </span>
-                <span className="text-ink-soft">
-                  {readOnly ? `Not logged by ${who || 'them'} yet` : `Around ${fmtClock(reminders[s])}`}
-                </span>
-              </p>
+            <li key={s} className="flex flex-wrap items-start gap-3">
+              <span aria-hidden="true" className={`pt-0.5 ${s === 'morning' ? 'text-[#a86200]' : 'text-[#582248]'}`}>
+                <Icon size={40} />
+              </span>
+              <div className="min-w-[min(7rem,100%)] flex-1">
+                <p className="m-0 text-xl font-extrabold leading-tight">{SESSION[s]} reading</p>
+                <p className="m-0 mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-lg">
+                  {r ? (
+                    <span className={`${pill} border-ok-bd bg-ok-bg text-ok-ink`}>
+                      <CheckIcon size={18} /> Done
+                    </span>
+                  ) : (
+                    <span className={`${pill} border-el-bd bg-el-bg text-el-ink`}>
+                      {due && <span className="size-2.5 animate-due rounded-full bg-due" aria-hidden="true" />}
+                      {due ? 'Due now' : 'Pending'}
+                    </span>
+                  )}
+                  <span className="text-ink-soft">
+                    {r ? `${r.sys}/${r.dia} at ${fmtTime(new Date(r.ts))}`
+                      : readOnly ? `Not logged by ${who || 'them'} yet` : `Around ${fmtClock(reminders[s])}`}
+                  </span>
+                </p>
+              </div>
             </li>
           )
         })}
       </ul>
+      {allDone && !readOnly && (
+        <p className="m-0 mt-3 text-lg text-ink-soft">Next: morning reading, around {fmtClock(reminders.morning)} tomorrow</p>
+      )}
     </section>
   )
 }

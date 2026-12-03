@@ -3,7 +3,7 @@ import { fmtTime } from '../lib/dates.js'
 import { TAGS } from '../lib/summaryText.js'
 import BpGauge from './BpGauge.jsx'
 import { CheckIcon, CloseIcon, MoonIcon, SunIcon } from './Icons.jsx'
-import NumberStepper from './NumberStepper.jsx'
+import NumberField from './NumberField.jsx'
 import TipsCard from './TipsCard.jsx'
 import { btnPrimary, btnSecondary, card, iconBtn } from './ui.js'
 
@@ -45,9 +45,9 @@ const pulseZone = (v) => v == null ? null : v < 50 ? { ...Z.low, label: 'Slow' }
 
 export default function ReadingForm({ initialSession, lastReading, onSave, onCancel }) {
   const [session, setSession] = useState(initialSession)
-  // Start from her last reading so most days need only a few taps.
-  const [sys, setSys] = useState(lastReading?.sys ?? 120)
-  const [dia, setDia] = useState(lastReading?.dia ?? 80)
+  // Boxes start empty so an old number can't be saved by mistake.
+  const [sys, setSys] = useState(null)
+  const [dia, setDia] = useState(null)
   const [pulse, setPulse] = useState(null)
   const [tags, setTags] = useState([])
   const [problem, setProblem] = useState(null)
@@ -105,23 +105,22 @@ export default function ReadingForm({ initialSession, lastReading, onSave, onCan
         <div className={`${card} mb-5`}>
           <BpGauge sys={sys} dia={dia} />
           <div className="mt-4 space-y-5 border-t border-line pt-5">
-            <NumberStepper id="sys" inputRef={refs.sys} label="Top number" hint="Systolic, the larger number"
-              value={sys} onChange={edited(setSys)} min={40} max={300} start={120}
+            <NumberField id="sys" inputRef={refs.sys} nextRef={refs.dia} label="Top number" hint="Systolic, the larger number"
+              value={sys} onChange={edited(setSys)} unit="mmHg"
               zone={sysZone(sys)} invalid={problem?.field === 'sys'} />
-            <NumberStepper id="dia" inputRef={refs.dia} label="Bottom number" hint="Diastolic, the smaller number"
-              value={dia} onChange={edited(setDia)} min={20} max={200} start={80}
+            <NumberField id="dia" inputRef={refs.dia} nextRef={refs.pulse} label="Bottom number" hint="Diastolic, the smaller number"
+              value={dia} onChange={edited(setDia)} unit="mmHg"
               zone={diaZone(dia)} invalid={problem?.field === 'dia'} />
           </div>
           <p className="mb-0 mt-4 rounded-2xl bg-sunk px-4 py-3 text-base text-ink-soft">
-            {lastReading
-              ? 'These start at your last reading. Press and hold − or + to change quickly, or tap a number to type it.'
-              : 'Press and hold − or + to change quickly, or tap a number to type it.'}
+            Tap a box and type the number from your monitor.
+            {lastReading && <> Last time: <strong className="text-ink">{lastReading.sys}/{lastReading.dia}</strong>.</>}
           </p>
         </div>
 
         <div className={`${card} mb-5`}>
-          <NumberStepper id="pulse" inputRef={refs.pulse} label="Pulse (optional)" hint="Heartbeats per minute"
-            value={pulse} onChange={edited(setPulse)} min={25} max={250} start={lastReading?.pulse ?? 70}
+          <NumberField id="pulse" inputRef={refs.pulse} label="Pulse (optional)" hint="Heartbeats per minute"
+            value={pulse} onChange={edited(setPulse)} unit="bpm"
             zone={pulseZone(pulse)} invalid={problem?.field === 'pulse'} />
           {pulse != null && (
             <button type="button" onClick={() => edited(setPulse)(null)}
