@@ -22,7 +22,10 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: npm install
+      # Use the exact locked versions when a package-lock.json is committed
+      - run: if [ -f package-lock.json ]; then npm ci; else npm install; fi
+      # Stop the deploy if a library the app ships has a known critical vulnerability
+      - run: npm audit --omit=dev --audit-level=critical
       - run: npm run build
         env:
           # Family sync (optional). Add these in GitHub: Settings → Secrets and variables → Actions.

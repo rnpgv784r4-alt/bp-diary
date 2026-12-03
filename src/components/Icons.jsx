@@ -2,7 +2,7 @@
 
 const Svg = ({ children, size = 28, stroke = 2, className = '', fill = 'none' }) => (
   <svg viewBox="0 0 24 24" width={size} height={size} fill={fill} stroke="currentColor" strokeWidth={stroke}
-    strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className={className}>
+    strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className={`shrink-0 ${className}`}>
     {children}
   </svg>
 )
@@ -78,5 +78,25 @@ export const FlameIcon = (p) => (
 export const HeartIcon = (p) => (
   <Svg {...p}>
     <path d="M12 20.5s-8-4.6-8-10.4A4.6 4.6 0 0 1 12 7a4.6 4.6 0 0 1 8 3.1c0 5.8-8 10.4-8 10.4Z" />
+  </Svg>
+)
+
+export const TrashIcon = (p) => (
+  <Svg {...p}>
+    <path d="M4 7h16" /><path d="M9 7V4.5h6V7" /><path d="M6.5 7l1 13h9l1-13" /><path d="M10 11v5.5" /><path d="M14 11v5.5" />
+  </Svg>
+)
+
+/** Today: a simple house */
+export const HomeIcon = (p) => (
+  <Svg {...p}>
+    <path d="M3.5 11 12 4l8.5 7" /><path d="M5.5 9.5V20h13V9.5" /><path d="M10 20v-5.5h4V20" />
+  </Svg>
+)
+
+/** History: bar chart */
+export const ChartIcon = (p) => (
+  <Svg {...p}>
+    <path d="M5 20V13" /><path d="M10 20V8" /><path d="M15 20V11" /><path d="M20 20V5" />
   </Svg>
 )

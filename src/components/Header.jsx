@@ -1,36 +1,32 @@
-import { AlarmIcon, MoonIcon, ShareIcon, SunIcon } from './Icons.jsx'
-import { iconBtn } from './ui.js'
+import { MoonIcon, SunIcon } from './Icons.jsx'
 
 export const initialOf = (name) => (name?.trim()?.[0] || '?').toUpperCase()
 
-export default function Header({ name, onProfiles, dark, onToggleTheme, clockRinging, clockOn, clockLabel, onReminders, onShare, showClock = true }) {
+/**
+ * Name on the left (opens the family profile switcher),
+ * the current appearance on the right as a labeled control ("Day mode" / "Night mode").
+ */
+export default function Header({ name, onProfiles, dark, onAppearance }) {
   return (
-    <header className="sticky top-0 z-20 border-b border-line bg-paper/90 pt-[env(safe-area-inset-top)] backdrop-blur-lg print:hidden">
-      <div className="mx-auto flex max-w-xl items-center justify-between gap-2 px-4 py-2.5">
-        {/* Family profile switcher */}
+    <header className="sticky top-0 z-40 bg-paper/95 pt-[env(safe-area-inset-top)] backdrop-blur-md print:hidden">
+      <div className="mx-auto flex max-w-xl flex-wrap items-center justify-between gap-x-3 gap-y-2 px-4 py-2.5">
         <button type="button" onClick={onProfiles}
-          aria-label={`Switch person. Now showing ${name || 'this diary'}.`}
-          className="flex min-h-12 min-w-0 items-center gap-2 rounded-full border border-line-strong bg-card py-1 pl-1 pr-4 text-ink transition active:scale-[.97]">
-          <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-brand text-lg font-extrabold text-on-brand">
+          aria-label={`${name || 'Me'}. Switch person.`}
+          className="flex min-h-12 min-w-0 items-center gap-2 rounded-full py-1 pl-1 pr-3 text-ink transition active:scale-[.97] active:bg-sunk">
+          <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-brand text-lg font-extrabold text-on-brand" aria-hidden="true">
             {initialOf(name)}
           </span>
-          <span className="truncate text-lg font-bold">{name || 'Me'}</span>
+          <span className="truncate text-xl font-extrabold">{name || 'Me'}</span>
         </button>
 
-        <div className="flex shrink-0 gap-1.5">
-          <button type="button" onClick={onToggleTheme} aria-label={dark ? 'Switch to Day mode' : 'Switch to Night mode'}
-            aria-pressed={dark} className={iconBtn}>
-            {dark ? <SunIcon size={26} /> : <MoonIcon size={24} />}
-          </button>
-          {showClock && <button type="button" onClick={onReminders} aria-label={clockLabel}
-            className={`${iconBtn} ${clockRinging ? 'animate-ring border-due bg-due-bg text-due-ink' : ''}`}>
-            <AlarmIcon size={26} />
-            {clockOn && <span className="absolute right-0 top-0 size-3.5 rounded-full bg-done ring-2 ring-paper" />}
-          </button>}
-          <button type="button" onClick={onShare} aria-label="Share this app with a friend" className={iconBtn}>
-            <ShareIcon size={24} />
-          </button>
-        </div>
+        <button type="button" onClick={onAppearance} aria-haspopup="dialog"
+          aria-label={`${dark ? 'Night' : 'Day'} mode. Change appearance.`}
+          className={`flex min-h-12 max-w-full items-center gap-2 rounded-full px-4 py-1 text-left text-lg font-bold transition active:scale-[.97] ${
+            dark ? 'bg-brand text-on-brand' : 'bg-sunk text-ink'
+          }`}>
+          {dark ? <MoonIcon size={20} /> : <SunIcon size={22} />}
+          {dark ? 'Night mode' : 'Day mode'}
+        </button>
       </div>
     </header>
   )

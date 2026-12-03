@@ -1,7 +1,7 @@
 /* BP Diary service worker: works offline and shows reminder notifications.
  * Bump VERSION whenever you publish changes so phones pick up the new version. */
-const VERSION = 'bpdiary-v1'
-const SHELL = ['./', './index.html', './manifest.json', './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png']
+const VERSION = 'bpdiary-v3'
+const SHELL = ['./', './index.html', './theme-init.js', './manifest.json', './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png']
 
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(VERSION).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()))

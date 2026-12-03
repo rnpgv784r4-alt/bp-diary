@@ -19,7 +19,7 @@ export default function ProfileSheet({ profiles, currentId, onSwitch, onAdd, onR
   }, [onClose])
 
   return (
-    <div className="fixed inset-0 z-40 flex items-end justify-center" role="dialog" aria-modal="true" aria-labelledby="prof-h">
+    <div className="fixed inset-0 z-[60] flex items-end justify-center" role="dialog" aria-modal="true" aria-labelledby="prof-h">
       <button type="button" aria-label="Close" onClick={onClose} className="absolute inset-0 cursor-default bg-black/45" />
       <div className="relative w-full max-w-xl animate-reveal rounded-t-[32px] border-t border-line bg-card px-5 pb-[calc(24px+env(safe-area-inset-bottom))] pt-3 elev">
         <div className="mx-auto mb-3 h-1.5 w-12 rounded-full bg-line-strong" aria-hidden="true" />

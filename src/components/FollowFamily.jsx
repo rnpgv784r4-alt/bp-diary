@@ -23,7 +23,8 @@ export default function FollowFamily({ onFollowed, onCancel }) {
       const fam = await fetchFamily(code)
       onFollowed({ code: fmtCode(code), ...fam })
     } catch (err) {
-      setError(err.kind === 'offline' ? 'You’re offline. Connect to the internet and try again.' : err.message)
+      setError(err.kind === 'offline' ? 'You’re offline. Connect to the internet and try again.'
+        : err.kind === 'invalid' ? err.message : 'Something went wrong. Please try again in a minute.')
     } finally {
       setBusy(false)
     }

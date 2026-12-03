@@ -3,18 +3,19 @@ import CrisisActions from './components/CrisisActions.jsx'
 import DoctorReport from './components/DoctorReport.jsx'
 import EveningBlessing from './components/EveningBlessing.jsx'
 import FeedbackCard from './components/FeedbackCard.jsx'
-import Footer from './components/Footer.jsx'
 import Header from './components/Header.jsx'
-import HistoryList from './components/HistoryList.jsx'
-import InstallPrompt from './components/InstallPrompt.jsx'
+import HistoryView from './components/HistoryView.jsx'
+import TodayView from './components/TodayView.jsx'
+import AboutTracker from './components/AboutTracker.jsx'
+import AppearanceSheet from './components/AppearanceSheet.jsx'
+import ShareSheet from './components/ShareSheet.jsx'
+import ReadingDetails from './components/ReadingDetails.jsx'
 import Welcome from './components/Welcome.jsx'
 import ReadingForm from './components/ReadingForm.jsx'
 import Reminders from './components/Reminders.jsx'
 import Settings from './components/Settings.jsx'
-import TodayHero from './components/TodayHero.jsx'
-import { DoctorIcon, HistoryIcon, MeIcon, PlusIcon, TodayIcon } from './components/Icons.jsx'
+import { ChartIcon, ChevronIcon, DoctorIcon, HomeIcon, MeIcon } from './components/Icons.jsx'
 import Toast from './components/Toast.jsx'
-import TodayChecklist from './components/TodayChecklist.jsx'
 import { btnCall, btnPrimary, btnSecondary } from './components/ui.js'
 import { verseForDay } from './data/verses.js'
 import { categorize } from './lib/bpCategories.js'
@@ -33,8 +34,8 @@ import { syncAvailable } from './lib/supabase.js'
 import { bestStreak, currentStreak, dayComplete, latestFor } from './lib/streak.js'
 
 const TABS = [
-  { id: 'today', label: 'Today', Icon: TodayIcon },
-  { id: 'history', label: 'History', Icon: HistoryIcon },
+  { id: 'today', label: 'Today', Icon: HomeIcon },
+  { id: 'history', label: 'History', Icon: ChartIcon },
   { id: 'doctor', label: 'Doctor', Icon: DoctorIcon },
   { id: 'me', label: 'Me', Icon: MeIcon },
 ]
@@ -58,6 +59,7 @@ function Diary({ profile, theme, onProfiles, onStopFollowing }) {
   const [screen, setScreen] = useState(null) // { type: 'log' | 'result' | 'reminders' | 'blessing', ... }
   const [toastMsg, setToastMsg] = useState('')
   const [now, setNow] = useState(() => new Date())
+  const [sheet, setSheet] = useState(null) // { type: 'appearance' | 'share' | 'reading', reading? }
   const toastTimer = useRef(null)
 
   const toast = useCallback((msg) => {
@@ -65,6 +67,13 @@ function Diary({ profile, theme, onProfiles, onStopFollowing }) {
     clearTimeout(toastTimer.current)
     toastTimer.current = setTimeout(() => setToastMsg(''), 2800)
   }, [])
+
+  // If the phone refuses to save (storage full or blocked), say so clearly.
+  useEffect(() => {
+    const warn = () => toast('Couldn’t save on this phone. Storage may be full. Please make a backup under Me.')
+    window.addEventListener('bpdiary:save-failed', warn)
+    return () => window.removeEventListener('bpdiary:save-failed', warn)
+  }, [toast])
 
   // Keep the screen fresh (greeting, ringing clock, new day) and check reminders every minute.
   useEffect(() => {
@@ -134,6 +143,7 @@ function Diary({ profile, theme, onProfiles, onStopFollowing }) {
     if (!window.confirm(`Delete the reading ${r.sys}/${r.dia}?`)) return
     fam.noteDelete(r) // so the deletion reaches family phones too
     setReadings((list) => list.filter((x) => x.id !== r.id))
+    setSheet(null)
     toast('Reading deleted')
   }
 
@@ -194,8 +204,10 @@ function Diary({ profile, theme, onProfiles, onStopFollowing }) {
     )
   } else if (screen?.type === 'reminders') {
     content = <Reminders settings={settings} setSettings={setSettings} toast={toast} onClose={() => setScreen(null)} />
+  } else if (screen?.type === 'about') {
+    content = <AboutTracker settings={settings} onClose={() => setScreen(null)} />
   } else if (tab === 'history') {
-    content = <HistoryList readings={readings} target={settings.target} onDelete={readOnly ? null : deleteReading} />
+    content = <HistoryView readings={readings} now={now} onOpenReading={(r) => setSheet({ type: 'reading', reading: r })} />
   } else if (tab === 'doctor') {
     content = <DoctorReport readings={readings} settings={settings} toast={toast} />
   } else if (tab === 'me' && readOnly) {
@@ -210,75 +222,55 @@ function Diary({ profile, theme, onProfiles, onStopFollowing }) {
     content = (
       <Settings settings={settings} setSettings={setSettings} readings={readings} setReadings={setReadings}
         favorites={favorites} setFavorites={setFavorites} toast={toast} theme={theme} onReminders={() => setScreen({ type: 'reminders' })}
-        familySlot={<FamilySharing fam={fam} name={settings.name} toast={toast} />} />
+        familySlot={<div id="family-sharing"><FamilySharing fam={fam} name={settings.name} toast={toast} /></div>} />
     )
   } else {
     content = (
+      <TodayView name={settings.name} now={now} readings={readings} latestToday={latest} settings={settings}
+        dark={theme.dark} readOnly={readOnly} fam={fam} streak={streak}
+        verseUnlocked={!!latest.evening && categorize(latest.evening.sys, latest.evening.dia) !== 'crisis'}
+        onLog={() => setScreen({ type: 'log' })}
+        onReminders={() => setScreen({ type: 'reminders' })}
+        onShare={() => setSheet({ type: 'share' })}
+        onAbout={() => setScreen({ type: 'about' })}
+        onOpenVerse={() => setScreen({ type: 'blessing', dayDone: !!(latest.morning && latest.evening) })}
+        onOpenReading={(r) => setSheet({ type: 'reading', reading: r })} />
+    )
+  }
+
+  // "About this tracker" is also reachable from Me
+  if (!screen && tab === 'me') {
+    content = (
       <>
-        {readOnly && (
-          <div className="mb-4 flex flex-wrap items-center gap-2 rounded-2xl border border-line bg-card p-3 elev">
-            <span className="rounded-full bg-sunk px-3 py-1 text-base font-bold">👀 View only</span>
-            <SyncBadge status={fam.status} />
-          </div>
-        )}
-        {!readOnly && fam.sharing && <SyncBadge status={fam.status} pending={fam.pending} className="mb-3" />}
-        <TodayHero greeting={greeting} name={settings.name} now={now} readings={readings} streak={streak}
-          best={bestStreak(readings)} favorites={favorites.length} doneToday={(latest.morning ? 1 : 0) + (latest.evening ? 1 : 0)} readOnly={readOnly}
-          verseUnlocked={!!latest.evening && categorize(latest.evening.sys, latest.evening.dia) !== 'crisis'}
-          onOpenVerse={() => setScreen({ type: 'blessing', dayDone: !!(latest.morning && latest.evening) })} />
-        <InstallPrompt />
-        <TodayChecklist latest={latest} due={due} reminders={settings.reminders} readOnly={readOnly}
-          onLog={(session) => setScreen({ type: 'log', session })} />
-        {!readOnly && (
-          <button type="button" className={btnSecondary} onClick={() => setScreen({ type: 'log' })}>
-            <PlusIcon size={22} /> Log another reading
-          </button>
-        )}
+        {content}
+        <button type="button" onClick={() => setScreen({ type: 'about' })}
+          className="mt-2 flex min-h-12 items-center gap-1 px-1 text-lg font-semibold text-ink">
+          About this tracker <ChevronIcon size={18} />
+        </button>
       </>
     )
   }
 
-  const clockLabel = due.length
-    ? `Reminders. Your ${due.join(' and ')} reading is due.`
-    : settings.reminders.configured ? 'Reminders' : 'Set up reminders'
-
   return (
     <>
       <div className="min-h-dvh print:hidden">
-        <Header
-          name={settings.name}
-          onProfiles={onProfiles}
-          dark={theme.dark}
-          onToggleTheme={theme.toggle}
-          showClock={!readOnly}
-          clockRinging={!settings.reminders.configured || due.length > 0}
-          clockOn={settings.reminders.enabled || settings.reminders.calendarAdded}
-          clockLabel={clockLabel}
-          onReminders={() => setScreen({ type: 'reminders' })}
-          onShare={onShare}
-        />
-        <main className="mx-auto max-w-xl px-4 pb-[calc(130px+env(safe-area-inset-bottom))] pt-5">
+        <Header name={settings.name} onProfiles={onProfiles} dark={theme.dark} onAppearance={() => setSheet({ type: 'appearance' })} />
+        <main className="mx-auto max-w-xl px-4 pb-[calc(9rem+env(safe-area-inset-bottom))] pt-5">
           {content}
-          <Footer />
         </main>
 
         {!screen && (
           <nav aria-label="Main"
-            className="fixed inset-x-0 bottom-0 z-30 px-3 pb-[calc(10px+env(safe-area-inset-bottom))] pt-2 print:hidden">
-            <div className="mx-auto grid max-w-xl grid-cols-4 gap-1 rounded-[28px] border border-line bg-card/95 p-1.5 elev backdrop-blur-lg">
+            className="fixed bottom-0 left-0 right-0 z-50 border-t border-line bg-card/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl print:hidden">
+            <div className="mx-auto grid max-w-xl grid-cols-4 gap-1 px-2 pb-1.5 pt-1.5">
               {TABS.map(({ id, label, Icon }) => {
                 const on = tab === id
                 return (
                   <button key={id} type="button" onClick={() => setTab(id)} aria-current={on ? 'page' : undefined}
-                    className={`relative flex min-h-16 flex-col items-center justify-center gap-0.5 rounded-[22px] text-base font-bold
-                      transition duration-200 ease-out active:scale-95 ${
-                      on ? 'bg-sunk text-ink' : 'text-ink-soft'
-                    }`}>
-                    <Icon size={26} stroke={on ? 2.5 : 2} className={on ? 'text-accent' : ''} />
-                    <span className={on ? 'font-extrabold' : ''}>{label}</span>
-                    <span aria-hidden="true" className={`absolute bottom-1 h-1 rounded-full bg-accent transition-all duration-300 ${
-                      on ? 'w-8 opacity-100 shadow-[0_0_12px_2px_var(--c-accent)]' : 'w-0 opacity-0'
-                    }`} />
+                    className={`flex min-h-16 flex-col items-center justify-center gap-0.5 rounded-2xl px-1 py-1.5 leading-tight
+                      transition duration-200 ease-out active:scale-95 ${on ? 'bg-sunk font-extrabold text-ink' : 'font-semibold text-ink-soft'}`}>
+                    <Icon size={28} stroke={on ? 2.6 : 2} />
+                    <span className="nav-label">{label}</span>
                   </button>
                 )
               })}
@@ -308,6 +300,20 @@ function Diary({ profile, theme, onProfiles, onStopFollowing }) {
             toast(`Nice to meet you, ${name}!`)
           }}
         />
+      )}
+
+      {sheet?.type === 'appearance' && <AppearanceSheet theme={theme} onClose={() => setSheet(null)} />}
+      {sheet?.type === 'share' && (
+        <ShareSheet onClose={() => setSheet(null)} familyAvailable={syncAvailable} readOnly={readOnly}
+          onDoctor={() => { setSheet(null); setScreen(null); setTab('doctor') }}
+          onFamily={() => {
+            setSheet(null); setScreen(null); setTab('me')
+            setTimeout(() => document.getElementById('family-sharing')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 120)
+          }}
+          onApp={() => { setSheet(null); onShare() }} />
+      )}
+      {sheet?.type === 'reading' && (
+        <ReadingDetails reading={sheet.reading} onClose={() => setSheet(null)} onDelete={readOnly ? null : deleteReading} />
       )}
 
       <Toast message={toastMsg} />

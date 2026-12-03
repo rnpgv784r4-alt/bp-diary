@@ -1,0 +1,36 @@
+import { CheckIcon, MoonIcon, SunIcon } from './Icons.jsx'
+import Sheet from './Sheet.jsx'
+
+const OPTIONS = [
+  { v: 'light', label: 'Day mode', note: 'Warm ivory', Icon: SunIcon },
+  { v: 'dark', label: 'Night mode', note: 'Soft lavender, easier on the eyes at night', Icon: MoonIcon },
+  { v: 'system', label: 'Automatic', note: 'Follow my phone’s Light or Dark setting', Icon: null },
+]
+
+export default function AppearanceSheet({ theme, onClose }) {
+  return (
+    <Sheet title="Appearance" onClose={onClose} labelId="appearance-h">
+      <div role="radiogroup" aria-labelledby="appearance-h" className="space-y-2">
+        {OPTIONS.map(({ v, label, note, Icon }) => {
+          const on = theme.pref === v
+          return (
+            <button key={v} type="button" role="radio" aria-checked={on}
+              onClick={() => { theme.setPref(v); onClose() }}
+              className={`flex min-h-16 w-full items-center gap-3 rounded-2xl border-2 px-4 py-3 text-left transition active:scale-[.98] ${
+                on ? 'border-brand bg-card' : 'border-line bg-card'
+              }`}>
+              <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-sunk text-ink" aria-hidden="true">
+                {Icon ? <Icon size={22} /> : <span className="text-xl leading-none">◐</span>}
+              </span>
+              <span className="flex-1">
+                <span className="block text-xl font-bold">{label}</span>
+                <span className="block text-base text-ink-soft">{note}</span>
+              </span>
+              {on && <CheckIcon size={24} className="shrink-0 text-accent" />}
+            </button>
+          )
+        })}
+      </div>
+    </Sheet>
+  )
+}

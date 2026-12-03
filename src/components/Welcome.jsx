@@ -27,7 +27,7 @@ export default function Welcome({ onDone }) {
   }
 
   return (
-    <div className="fixed inset-0 z-50 overflow-y-auto bg-paper pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]">
+    <div className="fixed inset-0 z-[60] overflow-y-auto bg-paper pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]">
       <main className="mx-auto flex min-h-full max-w-xl flex-col justify-center px-5 py-8 animate-reveal motion-reduce:animate-none">
         <div className="mb-6 text-center">
           <div className="mx-auto mb-4 flex size-24 items-center justify-center rounded-3xl bg-card border border-line text-5xl elev" aria-hidden="true">

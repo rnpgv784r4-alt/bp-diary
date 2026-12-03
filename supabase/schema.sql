@@ -41,6 +41,7 @@ create table if not exists public.readings (
 );
 
 create index if not exists readings_family_time on public.readings (family_id, taken_at);
+create index if not exists families_created on public.families (created_at);
 
 alter table public.families enable row level security;
 alter table public.readings enable row level security;
@@ -84,6 +85,12 @@ begin
   if length(regexp_replace(coalesce(p_code, ''), '[^A-Za-z0-9]', '', 'g')) < 12
      or length(coalesce(p_owner_key, '')) < 24 then
     raise exception 'code too short' using errcode = '22023';
+  end if;
+  -- Abuse guard: the public key can call this, so cap how fast new families can be created
+  -- (plenty for a family; stops a script from filling the free database).
+  if (select count(*) from public.families where created_at > now() - interval '10 minutes') >= 20
+     or (select count(*) from public.families) >= 2000 then
+    raise exception 'too many new families right now, try again later' using errcode = '53400';
   end if;
   insert into public.families (share_code_hash, owner_key_hash, display_name)
   values (public.bp_hash(p_code), public.bp_hash(p_owner_key), left(p_name, 40))
@@ -205,6 +212,7 @@ $$;
 -- ----------------------------------------------------------- permissions ----
 
 revoke all on function public.bp_owner_family(text, text) from public, anon, authenticated;
+revoke all on function public.bp_hash(text) from public, anon, authenticated;
 grant execute on function public.create_family(text, text, text) to anon, authenticated;
 grant execute on function public.push_readings(text, text, jsonb, text) to anon, authenticated;
 grant execute on function public.get_family(text) to anon, authenticated;

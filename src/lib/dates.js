@@ -40,3 +40,11 @@ export function fmtAgo(ts, now = Date.now()) {
   if (h < 24) return `${h} hr ago`
   return new Date(ts).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
 }
+
+/** "Wednesday, Dec 2, 2026" */
+export const fmtFullDate = (d) => d.toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric', year: 'numeric' })
+/** "Tue, Dec 1" */
+export const fmtDayShort = (d) => d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })
+/** "Nov 26" */
+export const fmtMonthDay = (d) => d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
+export const startOfDay = (d) => { const x = new Date(d); x.setHours(0, 0, 0, 0); return x }

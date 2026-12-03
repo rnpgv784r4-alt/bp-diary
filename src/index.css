@@ -9,62 +9,60 @@
  * with one class. Tailwind names (bg-card, text-ink, ...) point at these variables.
  */
 :root {
-  --c-paper: #f8fafc;       /* page */
-  --c-card: #ffffff;        /* cards */
-  --c-sunk: #f1f5f9;        /* soft fills, inactive chips */
-  --c-ink: #0f172a;         /* main text: deep charcoal */
-  --c-ink-soft: #475569;    /* secondary text (7.6:1 on white) */
-  --c-line: #e2e8f0;        /* card borders */
-  --c-line-strong: #cbd5e1; /* control borders */
-  --c-brand: #1e293b;       /* primary buttons: navy slate */
+  /* Day: warm ivory, rich plum ink, peach-cream panels, plum actions */
+  --c-paper: #fff7f0;       /* page */
+  --c-card: #fff0df;        /* panels (peach-cream) */
+  --c-sunk: #ffe2c8;        /* soft fills, chips, active tab */
+  --c-ink: #34152e;         /* main text (15:1 on ivory) */
+  --c-ink-soft: #6b4a63;    /* secondary text (7:1 on ivory) */
+  --c-line: #f0d6bf;        /* panel edges */
+  --c-line-strong: #8e6a82; /* control borders (≥3:1) */
+  --c-brand: #582248;       /* plum actions, white labels (12:1) */
   --c-on-brand: #ffffff;
-  --c-accent: #2f5bd3;      /* active tab, focus, selected states */
+  --c-accent: #582248;      /* focus, active tab, selected */
   --c-field: #ffffff;
-  --c-field-line: #94a3b8;
-  --c-heart: #be123c;
-  --c-shadow: 15 23 42;
+  --c-field-line: #8e6a82;
+  --c-heart: #a3123f;
+  --c-shadow: 52 21 46;
+  --c-chart-top: #582248;     /* systolic line: plum, circles */
+  --c-chart-bottom: #8a4a12;  /* diastolic line: brown, squares */
+  --c-chart-grid: #e7cdb6;
 
-  --c-done: #16a34a;  --c-done-ink: #14532d;  --c-done-bg: #dcfce7;
-  --c-due: #d97706;   --c-due-ink: #78350f;   --c-due-bg: #fef3c7;
+  --c-done: #1d7a45;  --c-done-ink: #14532d;  --c-done-bg: #dcf3e3;
+  --c-due: #b76e00;   --c-due-ink: #4a2c00;   --c-due-bg: #ffd27a;   /* amber, used sparingly */
 
-  --c-ok-bg: #dcfce7;  --c-ok-ink: #14532d;  --c-ok-bd: #16a34a;
-  --c-el-bg: #fef9c3;  --c-el-ink: #713f12;  --c-el-bd: #ca8a04;
-  --c-s1-bg: #ffedd5;  --c-s1-ink: #7c2d12;  --c-s1-bd: #ea580c;
-  --c-s2-bg: #fee2e2;  --c-s2-ink: #7f1d1d;  --c-s2-bd: #dc2626;
-  --c-cr-bg: #b91c1c;  --c-cr-ink: #ffffff;  --c-cr-bd: #7f1d1d;
-  --c-lo-bg: #dbeafe;  --c-lo-ink: #1e3a8a;  --c-lo-bd: #2563eb;
+  /* AHA categories (light tints work on both palettes) */
+  --c-ok-bg: #dcf3e3;  --c-ok-ink: #14532d;  --c-ok-bd: #2f8a55;
+  --c-el-bg: #ffd27a;  --c-el-ink: #4a2c00;  --c-el-bd: #c98a00;
+  --c-s1-bg: #ffd9b8;  --c-s1-ink: #6b2a00;  --c-s1-bd: #d0680f;
+  --c-s2-bg: #ffd0cc;  --c-s2-ink: #7a1418;  --c-s2-bd: #c7362e;
+  --c-cr-bg: #a8101f;  --c-cr-ink: #ffffff;  --c-cr-bd: #6e0a14;
+  --c-lo-bg: #d6e4ff;  --c-lo-ink: #1b3a7a;  --c-lo-bd: #3b6fd1;
 
   color-scheme: light;
 }
 
-/* Night: deep slate, muted text, warm low-glare accents for evening use */
+/* Night: muted lavender sky, light lavender panels, deep plum text, plum actions */
 .dark {
-  --c-paper: #0f172a;
-  --c-card: #1e293b;
-  --c-sunk: #273449;
-  --c-ink: #e2e8f0;
-  --c-ink-soft: #94a3b8;
-  --c-line: #334155;
-  --c-line-strong: #475569;
-  --c-brand: #f0c27f;       /* warm sand instead of bright blue/white */
-  --c-on-brand: #1c1406;
-  --c-accent: #f0c27f;
-  --c-field: #0f172a;
-  --c-field-line: #64748b;
-  --c-heart: #fda4af;
-  --c-shadow: 0 0 0;
-
-  --c-done: #34d399;  --c-done-ink: #a7f3d0;  --c-done-bg: #0d3328;
-  --c-due: #f5b453;   --c-due-ink: #fde3b0;   --c-due-bg: #3a2a10;
-
-  --c-ok-bg: #0d3328;  --c-ok-ink: #a7f3d0;  --c-ok-bd: #34d399;
-  --c-el-bg: #3a3210;  --c-el-ink: #fde68a;  --c-el-bd: #eab308;
-  --c-s1-bg: #3d2410;  --c-s1-ink: #fdba74;  --c-s1-bd: #f97316;
-  --c-s2-bg: #401818;  --c-s2-ink: #fca5a5;  --c-s2-bd: #ef4444;
-  --c-cr-bg: #b91c1c;  --c-cr-ink: #ffffff;  --c-cr-bd: #f87171;
-  --c-lo-bg: #132a4d;  --c-lo-ink: #bfdbfe;  --c-lo-bd: #60a5fa;
-
-  color-scheme: dark;
+  --c-paper: #c5afe2;
+  --c-card: #e1d1f0;
+  --c-sunk: #d2bdeb;
+  --c-ink: #361631;         /* 8:1 on canvas, 11:1 on panels */
+  --c-ink-soft: #4f2a4a;    /* 6:1 on canvas, 8:1 on panels */
+  --c-line: #c9b3e3;
+  --c-line-strong: #7a5a8f;
+  --c-brand: #582248;
+  --c-on-brand: #ffffff;
+  --c-accent: #582248;
+  --c-field: #f4ecfb;
+  --c-field-line: #7a5a8f;
+  --c-heart: #9f1239;
+  --c-shadow: 54 22 49;
+  --c-chart-top: #582248;
+  --c-chart-bottom: #6b3508;
+  --c-chart-grid: #c9b3e3;
+  --c-due-bg: #ffd27a;
+  color-scheme: light;
 }
 
 @theme inline {
@@ -86,6 +84,8 @@
   --color-field: var(--c-field);
   --color-field-line: var(--c-field-line);
   --color-heart: var(--c-heart);
+  --color-chart-top: var(--c-chart-top);
+  --color-chart-bottom: var(--c-chart-bottom);
 
   --color-done: var(--c-done);  --color-done-ink: var(--c-done-ink);  --color-done-bg: var(--c-done-bg);
   --color-due: var(--c-due);    --color-due-ink: var(--c-due-ink);    --color-due-bg: var(--c-due-bg);
@@ -98,7 +98,7 @@
   --color-lo-bg: var(--c-lo-bg);  --color-lo-ink: var(--c-lo-ink);  --color-lo-bd: var(--c-lo-bd);
 
   /* Fixed colors used by the always-dark Evening Blessing scene */
-  --color-night: #0f172a;
+  --color-night: #361631;
   --color-gold: #ffd27a;
 
   --animate-ring: ring 2.6s ease-in-out infinite;
@@ -137,6 +137,7 @@
     font-family: var(--font-sans);
     line-height: 1.5;
     font-feature-settings: "tnum" 1; /* even-width numbers so readings line up */
+    overflow-wrap: break-word; /* a word wider than the whole line wraps instead of running off screen; numbers aren't split otherwise */
     transition: background-color .3s ease, color .3s ease;
   }
   h1, h2, h3 { letter-spacing: -0.015em; }
@@ -146,12 +147,21 @@
   button { cursor: pointer; }
 }
 
-/* Soft elevation that adapts to Day/Night */
-.elev { box-shadow: 0 1px 2px rgb(var(--c-shadow) / .06), 0 8px 24px -12px rgb(var(--c-shadow) / .18); }
-.dark .elev { box-shadow: 0 1px 0 rgb(255 255 255 / .04) inset, 0 10px 28px -14px rgb(0 0 0 / .7); }
+/* Soft, warm elevation (both themes) */
+.elev { box-shadow: 0 1px 2px rgb(var(--c-shadow) / .05), 0 8px 22px -14px rgb(var(--c-shadow) / .22); }
+
+/* Pressure numerals: fluid 56–72px at default text size, growing with text enlargement */
+/* capped at 17.5vw so the pair always fits on screen, even at 200% text */
+.bp-hero { font-size: min(clamp(2.8rem, 2rem + 6vw, 3.6rem), 17.5vw); line-height: 1; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
 
 /* Evening blessing scene (always dark) */
-.night-bg { background: radial-gradient(ellipse at 50% 0%, #26365e 0%, #142039 55%, #0b1224 100%); }
+/* Big page titles: large, but never wider than the screen */
+.page-title { font-size: min(2.6rem, 14vw); }
+/* Tab labels: 18px normally, never wider than their tab */
+.nav-label { font-size: min(0.9rem, 6.2vw); white-space: nowrap; overflow-wrap: normal; }
+.list-bp { font-size: min(2.2rem, 13vw); }
+
+.night-bg { background: linear-gradient(180deg, #b49ad8 0%, #c5afe2 45%, #e1d1f0 100%); }
 .moon {
   background: radial-gradient(circle at 35% 35%, #fff8dc, #f3d98b 60%, #d9b860);
   box-shadow: 0 0 60px 18px rgba(243, 217, 139, .35);

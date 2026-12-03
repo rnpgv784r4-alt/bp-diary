@@ -21,6 +21,8 @@ export function writeJSON(key, value) {
     localStorage.setItem(key, JSON.stringify(value))
     return true
   } catch {
+    // Phone storage full or blocked: tell the app so it can warn instead of losing data silently
+    window.dispatchEvent(new Event('bpdiary:save-failed'))
     return false
   }
 }

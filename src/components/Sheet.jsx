@@ -1,0 +1,33 @@
+import { useEffect, useRef } from 'react'
+import { CloseIcon } from './Icons.jsx'
+import { iconBtn } from './ui.js'
+
+/** Bottom sheet used for appearance, sharing and reading details. */
+export default function Sheet({ title, onClose, children, labelId = 'sheet-h' }) {
+  const ref = useRef(null)
+  const back = useRef(null)
+  useEffect(() => {
+    back.current = document.activeElement
+    ref.current?.focus()
+    const esc = (e) => e.key === 'Escape' && onClose()
+    window.addEventListener('keydown', esc)
+    return () => {
+      window.removeEventListener('keydown', esc)
+      back.current?.focus?.() // return focus to whatever opened the sheet
+    }
+  }, [onClose])
+
+  return (
+    <div className="fixed inset-0 z-[60] flex items-end justify-center" role="dialog" aria-modal="true" aria-labelledby={labelId}>
+      <button type="button" aria-label="Close" tabIndex={-1} onClick={onClose} className="absolute inset-0 cursor-default bg-[#34152e]/45" />
+      <div className="relative max-h-[90dvh] w-full max-w-xl animate-reveal overflow-y-auto rounded-t-[32px] bg-paper px-5 pb-[calc(24px+env(safe-area-inset-bottom))] pt-3 elev">
+        <div className="mx-auto mb-3 h-1.5 w-12 rounded-full bg-line-strong/50" aria-hidden="true" />
+        <div className="mb-4 flex items-start justify-between gap-3">
+          <h2 id={labelId} ref={ref} tabIndex={-1} className="m-0 text-2xl font-extrabold leading-tight">{title}</h2>
+          <button type="button" onClick={onClose} aria-label="Close" className={iconBtn}><CloseIcon size={22} /></button>
+        </div>
+        {children}
+      </div>
+    </div>
+  )
+}

@@ -22,7 +22,7 @@ export function useTheme() {
 
   useEffect(() => {
     document.documentElement.classList.toggle('dark', dark)
-    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#0f172a' : '#f8fafc')
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#c5afe2' : '#fff7f0')
   }, [dark])
 
   return { dark, pref, setPref, toggle: () => setPref(dark ? 'light' : 'dark') }

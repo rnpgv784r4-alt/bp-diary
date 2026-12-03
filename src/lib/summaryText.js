@@ -2,9 +2,9 @@ import { CATEGORIES, CATEGORY_ORDER, categorize } from './bpCategories.js'
 import { addDays, dayKey, fmtDate, fmtTime, keyToDate } from './dates.js'
 
 export const TAGS = [
-  { id: 'meds', label: 'Took Meds', emoji: '💊' },
-  { id: 'rested', label: 'Rested 5 Min', emoji: '🪑' },
-  { id: 'dizzy', label: 'Felt Dizzy', emoji: '😵‍💫' },
+  { id: 'meds', label: 'Took meds', emoji: '💊' },
+  { id: 'rested', label: 'Rested 5 min', emoji: '🪑' },
+  { id: 'dizzy', label: 'Felt dizzy', emoji: '😵‍💫' },
   { id: 'headache', label: 'Headache', emoji: '🤕' },
 ]
 export const tagLabel = (id) => TAGS.find((t) => t.id === id)?.label ?? id

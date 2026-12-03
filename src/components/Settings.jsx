@@ -46,7 +46,7 @@ export default function Settings({ settings, setSettings, readings, setReadings,
       setFavorites((f) => [...new Set([...f, ...b.favorites])])
       toast('Backup restored')
     } catch (err) {
-      toast(err.message || 'That file couldn’t be read.')
+      toast(/backup|large/i.test(err?.message || '') ? err.message : 'That file couldn’t be read.')
     }
   }
   // Keep anything already filled in on this phone; fill gaps from the backup.

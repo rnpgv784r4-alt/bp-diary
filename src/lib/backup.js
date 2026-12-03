@@ -15,6 +15,7 @@ const isReading = (r) =>
 
 /** Reads a backup file. Throws a friendly Error if it isn't a BP Diary backup. */
 export async function readBackupFile(file) {
+  if (!file || file.size > 5 * 1024 * 1024) throw new Error('That file is too large to be a BP Diary backup.')
   let data
   try {
     data = JSON.parse(await file.text())
