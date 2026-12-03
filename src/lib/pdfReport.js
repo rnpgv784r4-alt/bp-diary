@@ -8,7 +8,11 @@ import { readingLine, rowFor } from './summaryText.js'
  * cleanly in Epic MyChart, Cerner/Oracle Health, Meditech and any PDF viewer.
  * The PDF libraries load only when this button is tapped.
  */
-export async function downloadPdfReport(data, settings) {
+/** Load the PDF libraries ahead of time so the button responds instantly (keeps the tap "fresh" for sharing). */
+export const preloadPdf = () => Promise.all([import('jspdf'), import('jspdf-autotable')]).catch(() => {})
+
+/** Builds the report and returns it as a File (nothing is saved yet). */
+export async function makePdfReport(data, settings) {
   const [{ jsPDF }, autoTableMod] = await Promise.all([import('jspdf'), import('jspdf-autotable')])
   const autoTable = autoTableMod.default || autoTableMod.autoTable
 
@@ -116,5 +120,6 @@ export async function downloadPdfReport(data, settings) {
   }
 
   const who = settings.name ? `_${ascii(settings.name).replace(/[^A-Za-z0-9]+/g, '-')}` : ''
-  doc.save(`BP-Log${who}_${dayKey()}.pdf`)
+  const name = `BP-Log${who}_${dayKey()}.pdf`
+  return new File([doc.output('blob')], name, { type: 'application/pdf' })
 }

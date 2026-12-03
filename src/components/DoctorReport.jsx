@@ -1,9 +1,9 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { CATEGORIES, CATEGORY_ORDER } from '../lib/bpCategories.js'
 import { fmtDate } from '../lib/dates.js'
-import { downloadPdfReport } from '../lib/pdfReport.js'
-import { copyText } from '../lib/share.js'
+import { makePdfReport, preloadPdf } from '../lib/pdfReport.js'
+import { copyText, deliverPdf } from '../lib/share.js'
 import { RANGES, buildReportData, buildSummaryText, readingLine, rowFor } from '../lib/summaryText.js'
 import { btnPrimary, btnSecondary, card } from './ui.js'
 
@@ -51,13 +51,33 @@ function PrintReport({ data, settings }) {
 export default function DoctorReport({ readings, settings, toast }) {
   const [days, setDays] = useState(30)
   const [busy, setBusy] = useState(false)
+  const [ready, setReady] = useState(null) // a finished PDF waiting for a second tap
   const data = useMemo(() => buildReportData(readings, days), [readings, days])
+
+  useEffect(() => { preloadPdf() }, [])
+  useEffect(() => { setReady(null) }, [days, readings])
+
+  const done = (how) => {
+    if (how === 'shared') toast('PDF shared')
+    else if (how === 'downloaded') toast('PDF saved to your Downloads')
+    else if (how === 'opened') toast('PDF opened. Use the Share button to save or send it.')
+  }
+
+  async function send(file) {
+    try {
+      done(await deliverPdf(file))
+      setReady(null)
+    } catch (e) {
+      if (e?.name === 'NotAllowedError') setReady(file) // the phone wants a fresh tap: show "Share PDF now"
+      else { console.error(e); toast('Sorry, the PDF couldn’t be shared. Please try again.') }
+    }
+  }
 
   async function pdf() {
     setBusy(true)
     try {
-      await downloadPdfReport(data, settings)
-      toast('PDF saved to your phone')
+      const file = await makePdfReport(data, settings)
+      await send(file)
     } catch (e) {
       console.error(e)
       toast('Sorry, the PDF couldn’t be made. Please try again.')
@@ -121,6 +141,11 @@ export default function DoctorReport({ readings, settings, toast }) {
         <button type="button" className={btnPrimary} disabled={data.empty || busy} onClick={pdf}>
           {busy ? 'Making your PDF…' : '📄 Download PDF for Patient Portal'}
         </button>
+        {ready && (
+          <button type="button" className={btnPrimary} onClick={() => send(ready)}>
+            Your PDF is ready: tap to save or share
+          </button>
+        )}
         <div className="grid grid-cols-2 gap-3">
           <button type="button" className={btnSecondary} disabled={data.empty} onClick={copy}>📋 Copy Summary</button>
           <button type="button" className={btnSecondary} disabled={data.empty} onClick={() => window.print()}>🖨️ Print</button>

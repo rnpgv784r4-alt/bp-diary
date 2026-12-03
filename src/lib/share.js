@@ -58,3 +58,38 @@ export function downloadBlob(blob, filename) {
   a.remove()
   setTimeout(() => URL.revokeObjectURL(url), 60000)
 }
+
+const isTouchPhone = () =>
+  /iphone|ipad|ipod|android/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
+const isStandaloneApp = () => window.matchMedia?.('(display-mode: standalone)').matches || navigator.standalone === true
+
+/**
+ * Hands a finished PDF to the phone.
+ * - Phones: the share sheet (Save to Files, Messages, Mail, MyChart...). Home Screen apps on iPhone
+ *   ignore ordinary downloads, which is why the old button seemed to do nothing.
+ * - Computers: a normal download.
+ * Returns 'shared' | 'cancelled' | 'opened' | 'downloaded'.
+ * Throws an Error with name 'NotAllowedError' if the phone wants a fresh tap before sharing.
+ */
+export async function deliverPdf(file) {
+  if (isTouchPhone() && navigator.canShare?.({ files: [file] })) {
+    try {
+      await navigator.share({ files: [file], title: 'Blood pressure report' })
+      return 'shared'
+    } catch (e) {
+      if (e?.name === 'AbortError') return 'cancelled'
+      if (e?.name === 'NotAllowedError') throw e
+      // anything else: fall through to opening it
+    }
+  }
+  if (isTouchPhone() && isStandaloneApp()) {
+    // Open the PDF in the phone's viewer, which has its own Share / Save buttons
+    const url = URL.createObjectURL(file)
+    const w = window.open(url, '_blank')
+    if (!w) location.href = url
+    setTimeout(() => URL.revokeObjectURL(url), 120000)
+    return 'opened'
+  }
+  downloadBlob(file, file.name)
+  return 'downloaded'
+}
