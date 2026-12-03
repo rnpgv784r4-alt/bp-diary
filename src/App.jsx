@@ -12,6 +12,7 @@ import ShareSheet from './components/ShareSheet.jsx'
 import ReadingDetails from './components/ReadingDetails.jsx'
 import Welcome from './components/Welcome.jsx'
 import ReadingForm from './components/ReadingForm.jsx'
+import { turnOffFamilyNotifications } from './lib/push.js'
 import Reminders from './components/Reminders.jsx'
 import Settings from './components/Settings.jsx'
 import { ChartIcon, ChevronIcon, DoctorIcon, HomeIcon, MeIcon } from './components/Icons.jsx'
@@ -25,7 +26,7 @@ import { shareApp } from './lib/share.js'
 import { mergeSettings, readJSON, useStoredState, writeJSON } from './lib/storage.js'
 import { useTheme } from './lib/theme.js'
 import { CURRENT_PROFILE_KEY, DEFAULT_PROFILE, PROFILES_KEY, deleteProfileData, keysFor, loadProfiles, newProfileId, profileName } from './lib/profiles.js'
-import ProfileSheet from './components/ProfileSheet.jsx'
+import WhoIsCheckingModal from './components/WhoIsCheckingModal.jsx'
 import FamilySharing from './components/FamilySharing.jsx'
 import Appearance from './components/Appearance.jsx'
 import SyncBadge from './components/SyncBadge.jsx'
@@ -132,10 +133,21 @@ function Diary({ profile, theme, onProfiles, onStopFollowing }) {
   }
 
   function saveReading({ session, sys, dia, pulse, tags }) {
+    const old = screen?.edit
+    if (old) {
+      // Editing keeps the reading's id and time, so History, sync and the PDF all see one reading.
+      const updated = { ...old, session, sys, dia, pulse, tags, editedAt: new Date().toISOString() }
+      setReadings((list) => list.map((x) => (x.id === old.id ? updated : x)))
+      fam.noteChange(updated.id, 'edit')
+      goHome()
+      toast('Reading updated')
+      return
+    }
     const t = new Date()
     const reading = { id: newId(), ts: t.toISOString(), date: dayKey(t), session, sys, dia, pulse, tags }
     const next = [...readings, reading]
     setReadings(next)
+    fam.noteChange(reading.id, 'new')
     setScreen({ type: 'result', reading, dayDone: dayComplete(next, reading.date) })
   }
 
@@ -164,8 +176,8 @@ function Diary({ profile, theme, onProfiles, onStopFollowing }) {
   /* ---------- Screens ---------- */
   let content
   if (screen?.type === 'log') {
-    content = <ReadingForm key={screen.session + (screen.n || '')} initialSession={screen.session || defaultSession()}
-      lastReading={readings[readings.length - 1]}
+    content = <ReadingForm key={screen.session + (screen.n || '') + (screen.edit?.id || '')} initialSession={screen.session || defaultSession()}
+      lastReading={screen.edit ? null : readings[readings.length - 1]} editing={screen.edit}
       onSave={saveReading} onCancel={() => setScreen(null)} />
   } else if (screen?.type === 'result') {
     const r = screen.reading
@@ -229,7 +241,9 @@ function Diary({ profile, theme, onProfiles, onStopFollowing }) {
       <TodayView name={settings.name} now={now} readings={readings} latestToday={latest} settings={settings}
         dark={theme.dark} readOnly={readOnly} fam={fam} streak={streak}
         verseUnlocked={!!latest.evening && categorize(latest.evening.sys, latest.evening.dia) !== 'crisis'}
-        onLog={() => setScreen({ type: 'log' })}
+        onLog={(s) => setScreen({ type: 'log', session: s })}
+        onEdit={(r) => setScreen({ type: 'log', session: r.session, edit: r })}
+        alertsKey={`${KEYS.sync}.alerts`} toast={toast}
         onReminders={() => setScreen({ type: 'reminders' })}
         onShare={() => setSheet({ type: 'share' })}
         onAbout={() => setScreen({ type: 'about' })}
@@ -255,7 +269,7 @@ function Diary({ profile, theme, onProfiles, onStopFollowing }) {
     <>
       <div className="min-h-dvh print:hidden">
         <Header name={settings.name} onProfiles={onProfiles} dark={theme.dark} onAppearance={() => setSheet({ type: 'appearance' })}
-          onShare={tab === 'today' ? () => setSheet({ type: 'share' }) : undefined} />
+          onShare={tab === 'today' ? () => setSheet({ type: 'share' }) : undefined} shared={readOnly} />
         <main className="mx-auto max-w-xl px-4 pb-[calc(9rem+env(safe-area-inset-bottom))] pt-5">
           {content}
         </main>
@@ -348,6 +362,11 @@ export default function App() {
       ? `Stop following ${who}? Their readings will be removed from this phone (they keep them on theirs).`
       : `Remove ${who} and all of their readings from this phone? This can't be undone.`
     if (!window.confirm(msg)) return
+    if (p.kind === 'follow') {
+      const code = readJSON(keysFor(p.id).sync, {})?.code
+      if (code && readJSON(`${keysFor(p.id).sync}.alerts`, false)) turnOffFamilyNotifications(code).catch(() => {})
+      try { localStorage.removeItem(`${keysFor(p.id).sync}.alerts`) } catch { /* ignore */ }
+    }
     deleteProfileData(p.id)
     const rest = profiles.filter((x) => x.id !== p.id)
     setProfiles(rest.length ? rest : loadProfiles(null))
@@ -372,7 +391,7 @@ export default function App() {
       <Diary key={activeId} profile={activeProfile} theme={theme} onProfiles={() => setSheetOpen(true)}
         onStopFollowing={() => remove(activeProfile, { switchAway: true })} />
       {sheetOpen && (
-        <ProfileSheet profiles={named} currentId={activeId} onSwitch={switchTo} onAdd={add} onRemove={(p) => remove(p)}
+        <WhoIsCheckingModal profiles={named} currentId={activeId} onSwitch={switchTo} onAdd={add} onRemove={(p) => remove(p)}
           onClose={() => setSheetOpen(false)} canFollow={syncAvailable} onFollowed={follow} />
       )}
     </>

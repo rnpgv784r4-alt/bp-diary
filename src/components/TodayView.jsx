@@ -1,7 +1,8 @@
 import { CATEGORIES, categorize } from '../lib/bpCategories.js'
 import { addDays, dayKey, fmtClock, fmtDayShort, fmtFullDate, fmtTime, timeToday } from '../lib/dates.js'
 import { tagLabel } from '../lib/summaryText.js'
-import { AlarmIcon, CheckIcon, ChevronIcon, FlameIcon, MoonSolidIcon, PlusIcon, ShareIcon, SunSolidIcon } from './Icons.jsx'
+import { AlarmIcon, CheckIcon, ChevronIcon, FlameIcon, MoonSolidIcon, PencilIcon, PlusIcon, ShareIcon, SunSolidIcon } from './Icons.jsx'
+import FamilyAlerts from './FamilyAlerts.jsx'
 import InstallPrompt from './InstallPrompt.jsx'
 import SceneArt from './SceneArt.jsx'
 import SyncBadge from './SyncBadge.jsx'
@@ -19,7 +20,7 @@ function whenLabel(r, now) {
 }
 
 /** Today's two readings: sun/moon icon, then a green "Done" or amber "Pending" pill. */
-function NextReading({ latest, reminders, now, readOnly, who }) {
+function NextReading({ latest, reminders, now, readOnly, who, onLog, onEdit }) {
   const allDone = latest.morning && latest.evening
   const pill = 'inline-flex max-w-full items-center gap-1.5 rounded-full border-2 px-3 py-0.5 text-lg font-extrabold'
   return (
@@ -50,10 +51,17 @@ function NextReading({ latest, reminders, now, readOnly, who }) {
                       {due ? 'Due now' : 'Pending'}
                     </span>
                   )}
-                  <span className="text-ink-soft">
-                    {r ? `${r.sys}/${r.dia} at ${fmtTime(new Date(r.ts))}`
-                      : readOnly ? `Not logged by ${who || 'them'} yet` : `Around ${fmtClock(reminders[s])}`}
-                  </span>
+                  {!readOnly && (
+                    <button type="button" onClick={() => (r ? onEdit(r) : onLog(s))}
+                      aria-label={r ? `Edit ${SESSION[s].toLowerCase()} reading` : `Log ${SESSION[s].toLowerCase()} reading`}
+                      className="-my-2 flex size-12 shrink-0 items-center justify-center text-brand transition active:scale-90">
+                      {r ? <PencilIcon size={26} /> : <PlusIcon size={30} />}
+                    </button>
+                  )}
+                </p>
+                <p className="m-0 mt-1 text-lg text-ink-soft">
+                  {r ? `${r.sys}/${r.dia} at ${fmtTime(new Date(r.ts))}`
+                    : readOnly ? `Not logged by ${who || 'them'} yet` : `Around ${fmtClock(reminders[s])}`}
                 </p>
               </div>
             </li>
@@ -69,7 +77,7 @@ function NextReading({ latest, reminders, now, readOnly, who }) {
 
 export default function TodayView({
   name, now, readings, latestToday, settings, dark, readOnly, fam, streak, verseUnlocked,
-  onLog, onReminders, onShare, onAbout, onOpenVerse, onOpenReading,
+  alertsKey, toast, onLog, onEdit, onReminders, onShare, onAbout, onOpenVerse, onOpenReading,
 }) {
   const last = readings.reduce((a, r) => (!a || r.ts > a.ts ? r : a), null)
   const cat = last && CATEGORIES[categorize(last.sys, last.dia)]
@@ -83,8 +91,7 @@ export default function TodayView({
       </div>
 
       {readOnly && (
-        <div className="flex flex-wrap items-center gap-2 rounded-2xl bg-card p-3 elev">
-          <span className="rounded-full bg-sunk px-3 py-1 text-lg font-bold">View only: {name || 'family member'}</span>
+        <div className="flex flex-wrap items-center gap-2">
           <SyncBadge status={fam.status} />
         </div>
       )}
@@ -124,7 +131,11 @@ export default function TodayView({
       )}
 
       {/* The answer to "When do I take the next one?" */}
-      <NextReading latest={latestToday} reminders={settings.reminders} now={now} readOnly={readOnly} who={name} />
+      {readOnly && fam.sync?.code && alertsKey && (
+        <FamilyAlerts code={fam.sync.code} storageKey={alertsKey} name={name} toast={toast} />
+      )}
+
+      <NextReading latest={latestToday} reminders={settings.reminders} now={now} readOnly={readOnly} who={name} onLog={onLog} onEdit={onEdit} />
 
       {!readOnly && (
         <button type="button" className={`${btnPrimary} min-h-16 text-xl`} onClick={() => onLog()}>

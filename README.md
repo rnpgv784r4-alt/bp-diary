@@ -102,6 +102,20 @@ To run it on your computer with sync: copy `.env.example` to `.env.local`, fill 
 
 ---
 
+### 4. Family notifications (optional)
+
+Followers can get a notification on their phone whenever the diary owner saves or edits a reading.
+
+1. Run the latest `supabase/schema.sql` again in **SQL Editor** (it adds the notification tables).
+2. In Supabase, open **Edge Functions → Deploy a new function → Via Editor**. Name it `notify-family`,
+   replace the sample code with everything in `supabase/functions/notify-family/index.ts`, and tap **Deploy**.
+3. Open the function's **Details** and turn **off** "Verify JWT with legacy secret" (the function checks
+   the family code and owner key itself). Save.
+4. On a follower's phone: open the app **from the Home Screen** (required on iPhone, iOS 16.4 or later),
+   switch to the person you follow, and tap **Turn on notifications** on Today.
+
+No keys to copy: the function makes its own notification keys the first time and keeps them in the database.
+
 ## Put it on Mom's phone
 - **iPhone:** open the link in **Safari**, tap **Share**, then **Add to Home Screen**. Always open the app from that icon: it keeps her data safe from Safari's clean-up and makes notifications possible (iOS 16.4 or later).
 - **Android:** open the link in **Chrome**, tap **⋮**, then **Install app**.

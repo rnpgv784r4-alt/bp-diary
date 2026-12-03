@@ -102,6 +102,16 @@ function useBroadcast(code, onPing) {
   }, [])
 }
 
+/** Best effort: if the notification service isn't set up yet, readings still sync normally. */
+function notifyFamily(code, ownerKey, events) {
+  if (!supabase || !navigator.onLine) return
+  try {
+    supabase.functions
+      .invoke('notify-family', { body: { action: 'notify', code: normCode(code), ownerKey, events } })
+      .catch(() => {})
+  } catch { /* notifications are optional */ }
+}
+
 // --------------------------------------------------------------- hook ----
 /**
  * @param kind 'own' | 'follow'
@@ -160,6 +170,12 @@ export function useFamilySync({ kind, keys, readings, setReadings, name, setSett
         : cur))
       setStatus({ state: 'synced', at })
       pingRef.current?.()
+      // Tell family phones (push notification) about readings she just saved or edited.
+      const events = (s.notify || []).filter((n) => ups.some((r) => r.id === n.id)).slice(-5)
+      if (events.length) {
+        setSync((cur) => (cur ? { ...cur, notify: (cur.notify || []).filter((n) => !events.some((e) => e.id === n.id && e.kind === n.kind)) } : cur))
+        notifyFamily(s.code, s.ownerKey, events)
+      }
     } catch (e) {
       fail(e)
     } finally {
@@ -245,6 +261,17 @@ export function useFamilySync({ kind, keys, readings, setReadings, name, setSett
     setStatus({ state: 'off' })
   }, [setSync])
 
+  /** Call after saving ('new') or editing ('edit') a reading: re-uploads it and notifies family phones. */
+  const noteChange = useCallback((id, change) => {
+    const s = ref.current.sync
+    if (kind !== 'own' || !s?.code) return
+    setSync((cur) => (cur ? {
+      ...cur,
+      pushed: change === 'edit' ? (cur.pushed || []).filter((x) => x !== id) : cur.pushed,
+      notify: [...(cur.notify || []).filter((n) => n.id !== id), { id, kind: change }].slice(-10),
+    } : cur))
+  }, [kind, setSync])
+
   /** Call before removing a reading so the deletion reaches family phones too. */
   const noteDelete = useCallback((r) => {
     const s = ref.current.sync
@@ -264,5 +291,6 @@ export function useFamilySync({ kind, keys, readings, setReadings, name, setSett
     disable,
     refresh: following ? refresh : doPush,
     noteDelete,
+    noteChange,
   }
 }

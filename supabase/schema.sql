@@ -218,3 +218,125 @@ grant execute on function public.push_readings(text, text, jsonb, text) to anon,
 grant execute on function public.get_family(text) to anon, authenticated;
 grant execute on function public.rotate_code(text, text, text) to anon, authenticated;
 grant execute on function public.delete_family(text, text) to anon, authenticated;
+
+-- ================================================== family notifications ====
+-- Phones that follow a family code can ask to be notified when the owner saves
+-- or edits a reading. The "notify-family" Edge Function sends the notifications.
+
+create table if not exists public.push_subs (
+  family_id  uuid not null references public.families(id) on delete cascade,
+  endpoint   text not null check (
+               length(endpoint) <= 1000 and
+               endpoint ~ '^https://([a-z0-9-]+\.)*(push\.apple\.com|googleapis\.com|push\.services\.mozilla\.com|notify\.windows\.com)/'),
+  p256dh     text not null check (length(p256dh) between 40 and 200),
+  auth       text not null check (length(auth) between 10 and 100),
+  created_at timestamptz not null default now(),
+  primary key (family_id, endpoint)
+);
+
+-- The server's own notification keys (made automatically the first time they're needed).
+create table if not exists public.push_config (
+  id          integer primary key default 1 check (id = 1),
+  public_key  text not null,
+  private_jwk jsonb not null
+);
+
+alter table public.push_subs enable row level security;
+alter table public.push_config enable row level security;
+revoke all on public.push_subs from anon, authenticated;
+revoke all on public.push_config from anon, authenticated;
+
+-- A family member's phone signs up for notifications (needs the family code).
+create or replace function public.follow_push(p_code text, p_endpoint text, p_p256dh text, p_auth text)
+returns boolean
+language plpgsql security definer
+set search_path = ''
+as $$
+declare
+  fid uuid := (select f.id from public.families f where f.share_code_hash = public.bp_hash(p_code));
+begin
+  if fid is null then
+    raise exception 'not allowed' using errcode = '42501';
+  end if;
+  if (select count(*) from public.push_subs s where s.family_id = fid and s.endpoint <> p_endpoint) >= 25 then
+    raise exception 'too many phones for this family' using errcode = '53400';
+  end if;
+  insert into public.push_subs (family_id, endpoint, p256dh, auth)
+  values (fid, p_endpoint, p_p256dh, p_auth)
+  on conflict (family_id, endpoint) do update set p256dh = excluded.p256dh, auth = excluded.auth;
+  return true;
+end;
+$$;
+
+-- A family member's phone turns its notifications off.
+create or replace function public.unfollow_push(p_code text, p_endpoint text)
+returns boolean
+language sql security definer
+set search_path = ''
+as $$
+  delete from public.push_subs s
+  using public.families f
+  where s.family_id = f.id and f.share_code_hash = public.bp_hash(p_code) and s.endpoint = p_endpoint
+  returning true
+$$;
+
+-- Server only (Edge Function): what to send, and to whom. Needs the owner key.
+create or replace function public.bp_push_job(p_code text, p_owner_key text, p_ids text[])
+returns jsonb
+language plpgsql stable security definer
+set search_path = ''
+as $$
+declare
+  fid uuid := public.bp_owner_family(p_code, p_owner_key);
+begin
+  if fid is null then
+    raise exception 'not allowed' using errcode = '42501';
+  end if;
+  return jsonb_build_object(
+    'name', (select f.display_name from public.families f where f.id = fid),
+    'readings', coalesce((
+      select jsonb_agg(jsonb_build_object('id', r.id, 'session', r.session, 'systolic', r.systolic,
+                                          'diastolic', r.diastolic, 'pulse', r.pulse, 'taken_at', r.taken_at))
+      from public.readings r
+      where r.family_id = fid and r.id = any (p_ids[1:5]) and not r.deleted), '[]'::jsonb),
+    'subs', coalesce((
+      select jsonb_agg(jsonb_build_object('endpoint', s.endpoint, 'p256dh', s.p256dh, 'auth', s.auth))
+      from public.push_subs s where s.family_id = fid), '[]'::jsonb)
+  );
+end;
+$$;
+
+-- Server only: forget phones whose notifications are gone (uninstalled or turned off).
+create or replace function public.bp_push_drop(p_endpoints text[])
+returns integer
+language sql security definer
+set search_path = ''
+as $$
+  with d as (delete from public.push_subs where endpoint = any (p_endpoints) returning 1)
+  select count(*)::integer from d
+$$;
+
+-- Server only: read the notification keys, saving new ones the first time.
+create or replace function public.bp_push_config(p_public_key text default null, p_private_jwk jsonb default null)
+returns jsonb
+language plpgsql security definer
+set search_path = ''
+as $$
+begin
+  if p_public_key is not null and p_private_jwk is not null then
+    insert into public.push_config (id, public_key, private_jwk) values (1, p_public_key, p_private_jwk)
+    on conflict (id) do nothing;
+  end if;
+  return (select jsonb_build_object('public_key', c.public_key, 'private_jwk', c.private_jwk)
+          from public.push_config c where c.id = 1);
+end;
+$$;
+
+revoke all on function public.bp_push_job(text, text, text[]) from public, anon, authenticated;
+revoke all on function public.bp_push_drop(text[]) from public, anon, authenticated;
+revoke all on function public.bp_push_config(text, jsonb) from public, anon, authenticated;
+grant execute on function public.bp_push_job(text, text, text[]) to service_role;
+grant execute on function public.bp_push_drop(text[]) to service_role;
+grant execute on function public.bp_push_config(text, jsonb) to service_role;
+grant execute on function public.follow_push(text, text, text, text) to anon, authenticated;
+grant execute on function public.unfollow_push(text, text) to anon, authenticated;

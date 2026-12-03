@@ -43,13 +43,13 @@ const sysZone = (v) => v == null ? null : v < 90 ? Z.low : v < 120 ? Z.normal : 
 const diaZone = (v) => v == null ? null : v < 60 ? Z.low : v < 80 ? Z.normal : v < 90 ? Z.stage1 : v <= 120 ? Z.stage2 : Z.crisis
 const pulseZone = (v) => v == null ? null : v < 50 ? { ...Z.low, label: 'Slow' } : v <= 100 ? { ...Z.normal, label: 'Typical' } : { ...Z.stage1, label: 'Fast' }
 
-export default function ReadingForm({ initialSession, lastReading, onSave, onCancel }) {
-  const [session, setSession] = useState(initialSession)
+export default function ReadingForm({ initialSession, lastReading, editing, onSave, onCancel }) {
+  const [session, setSession] = useState(editing?.session || initialSession)
   // Boxes start empty so an old number can't be saved by mistake.
-  const [sys, setSys] = useState(null)
-  const [dia, setDia] = useState(null)
-  const [pulse, setPulse] = useState(null)
-  const [tags, setTags] = useState([])
+  const [sys, setSys] = useState(editing?.sys ?? null)
+  const [dia, setDia] = useState(editing?.dia ?? null)
+  const [pulse, setPulse] = useState(editing?.pulse ?? null)
+  const [tags, setTags] = useState(editing?.tags || [])
   const [problem, setProblem] = useState(null)
   const [confirmed, setConfirmed] = useState(false)
   const refs = { sys: useRef(null), dia: useRef(null), pulse: useRef(null) }
@@ -78,7 +78,7 @@ export default function ReadingForm({ initialSession, lastReading, onSave, onCan
   return (
     <section aria-labelledby="log-h">
       <div className="mb-4 flex items-center justify-between gap-3">
-        <h1 id="log-h" tabIndex={-1} className="m-0 text-[1.75rem] font-extrabold">New reading</h1>
+        <h1 id="log-h" tabIndex={-1} className="m-0 text-[1.75rem] font-extrabold">{editing ? 'Edit reading' : 'New reading'}</h1>
         <button type="button" onClick={onCancel} aria-label="Close without saving" className={iconBtn}>
           <CloseIcon size={24} />
         </button>
@@ -166,10 +166,12 @@ export default function ReadingForm({ initialSession, lastReading, onSave, onCan
         )}
 
         <div className="space-y-3">
-          <button type="submit" className={btnPrimary}>{problem?.warn && confirmed ? 'Save anyway' : 'Save reading'}</button>
+          <button type="submit" className={btnPrimary}>{problem?.warn && confirmed ? 'Save anyway' : editing ? 'Save changes' : 'Save reading'}</button>
           <button type="button" onClick={onCancel} className={btnSecondary}>Cancel</button>
         </div>
-        <p className="mt-3 text-center text-base text-ink-soft">Saved with today&rsquo;s date and time ({fmtTime(new Date())})</p>
+        <p className="mt-3 text-center text-base text-ink-soft">{editing
+            ? <>Keeps its original time ({fmtTime(new Date(editing.ts))})</>
+            : <>Saved with today&rsquo;s date and time ({fmtTime(new Date())})</>}</p>
       </form>
     </section>
   )

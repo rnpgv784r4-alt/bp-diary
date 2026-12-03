@@ -1,6 +1,6 @@
 /* BP Diary service worker: works offline and shows reminder notifications.
  * Bump VERSION whenever you publish changes so phones pick up the new version. */
-const VERSION = 'bpdiary-v3'
+const VERSION = 'bpdiary-v4'
 const SHELL = ['./', './index.html', './theme-init.js', './manifest.json', './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png']
 
 self.addEventListener('install', (event) => {
@@ -97,8 +97,23 @@ self.addEventListener('periodicsync', (event) => {
   if (event.tag === 'bp-reminder') event.waitUntil(checkReminders())
 })
 
-// Ready for a future push server: any push message runs the same check.
-self.addEventListener('push', (event) => event.waitUntil(checkReminders()))
+// Push messages: family notifications ("Mom logged her evening reading: 128/82").
+// A push without a family message just runs the reminder check.
+self.addEventListener('push', (event) => {
+  let msg = null
+  try { msg = event.data?.json() } catch { msg = null }
+  if (!msg || msg.type !== 'family') return event.waitUntil(checkReminders())
+  event.waitUntil(
+    self.registration.showNotification(String(msg.title || 'BP Diary').slice(0, 80), {
+      body: String(msg.body || '').slice(0, 200),
+      icon: './icons/icon-192.png',
+      badge: './icons/icon-192.png',
+      tag: msg.tag ? String(msg.tag).slice(0, 64) : undefined,
+      vibrate: [200, 100, 200],
+      data: { url: './' },
+    }),
+  )
+})
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close()
