@@ -11,32 +11,48 @@ import Welcome from './components/Welcome.jsx'
 import ReadingForm from './components/ReadingForm.jsx'
 import Reminders from './components/Reminders.jsx'
 import Settings from './components/Settings.jsx'
-import StreakBadge from './components/StreakBadge.jsx'
+import TodayHero from './components/TodayHero.jsx'
+import { DoctorIcon, HistoryIcon, MeIcon, PlusIcon, TodayIcon } from './components/Icons.jsx'
 import Toast from './components/Toast.jsx'
 import TodayChecklist from './components/TodayChecklist.jsx'
 import { btnCall, btnPrimary, btnSecondary } from './components/ui.js'
 import { verseForDay } from './data/verses.js'
 import { categorize } from './lib/bpCategories.js'
-import { dayKey, fmtLongDate } from './lib/dates.js'
+import { dayKey } from './lib/dates.js'
 import { dueSessions, notifSupported, showReminder, syncStateToSW } from './lib/reminders.js'
 import { shareApp } from './lib/share.js'
-import { KEYS, mergeSettings, readJSON, useStoredState, writeJSON } from './lib/storage.js'
+import { mergeSettings, readJSON, useStoredState, writeJSON } from './lib/storage.js'
+import { useTheme } from './lib/theme.js'
+import { CURRENT_PROFILE_KEY, DEFAULT_PROFILE, PROFILES_KEY, deleteProfileData, keysFor, loadProfiles, newProfileId, profileName } from './lib/profiles.js'
+import ProfileSheet from './components/ProfileSheet.jsx'
+import FamilySharing from './components/FamilySharing.jsx'
+import Appearance from './components/Appearance.jsx'
+import SyncBadge from './components/SyncBadge.jsx'
+import { normCode, useFamilySync } from './lib/sync.js'
+import { syncAvailable } from './lib/supabase.js'
 import { bestStreak, currentStreak, dayComplete, latestFor } from './lib/streak.js'
 
 const TABS = [
-  { id: 'today', label: 'Today', icon: '☀️' },
-  { id: 'history', label: 'History', icon: '📋' },
-  { id: 'doctor', label: 'Doctor', icon: '🩺' },
-  { id: 'me', label: 'Me', icon: '👤' },
+  { id: 'today', label: 'Today', Icon: TodayIcon },
+  { id: 'history', label: 'History', Icon: HistoryIcon },
+  { id: 'doctor', label: 'Doctor', Icon: DoctorIcon },
+  { id: 'me', label: 'Me', Icon: MeIcon },
 ]
 
 const newId = () => (crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`)
 
-export default function App() {
+/** One person's diary. Remounted (fresh state) whenever the family member changes. */
+function Diary({ profile, theme, onProfiles, onStopFollowing }) {
+  const profileId = profile.id
+  const readOnly = profile.kind === 'follow' // following a family member: view only
+  const KEYS = useMemo(() => keysFor(profileId), [profileId])
   const [readings, setReadings] = useStoredState(KEYS.readings, [])
   const [settings, setSettingsRaw] = useStoredState(KEYS.settings, (stored) => mergeSettings(stored))
   const [favorites, setFavorites] = useStoredState(KEYS.favorites, [])
   const setSettings = useCallback((fn) => setSettingsRaw((s) => mergeSettings(typeof fn === 'function' ? fn(s) : fn)), [setSettingsRaw])
+
+  // Family sync: uploads from Mom's phone, view-only downloads on family phones
+  const fam = useFamilySync({ kind: readOnly ? 'follow' : 'own', keys: KEYS, readings, setReadings, name: settings.name, setSettings })
 
   const [tab, setTab] = useState('today')
   const [screen, setScreen] = useState(null) // { type: 'log' | 'result' | 'reminders' | 'blessing', ... }
@@ -68,6 +84,7 @@ export default function App() {
   const due = dueSessions(readings, settings.reminders, now)
 
   useEffect(() => {
+    if (readOnly) return // reminders belong to the person whose phone this is
     syncStateToSW(readings, settings.reminders)
     const r = settings.reminders
     if (!r.enabled || !notifSupported() || Notification.permission !== 'granted') return
@@ -86,7 +103,7 @@ export default function App() {
   // Opened from a reminder notification? Go straight to logging that reading.
   useEffect(() => {
     const s = new URLSearchParams(location.search).get('log')
-    if (s === 'morning' || s === 'evening') {
+    if ((s === 'morning' || s === 'evening') && !readOnly) {
       history.replaceState(null, '', location.pathname)
       setScreen({ type: 'log', session: s })
     }
@@ -115,6 +132,7 @@ export default function App() {
 
   function deleteReading(r) {
     if (!window.confirm(`Delete the reading ${r.sys}/${r.dia}?`)) return
+    fam.noteDelete(r) // so the deletion reaches family phones too
     setReadings((list) => list.filter((x) => x.id !== r.id))
     toast('Reading deleted')
   }
@@ -137,6 +155,7 @@ export default function App() {
   let content
   if (screen?.type === 'log') {
     content = <ReadingForm key={screen.session + (screen.n || '')} initialSession={screen.session || defaultSession()}
+      lastReading={readings[readings.length - 1]}
       onSave={saveReading} onCancel={() => setScreen(null)} />
   } else if (screen?.type === 'result') {
     const r = screen.reading
@@ -176,26 +195,46 @@ export default function App() {
   } else if (screen?.type === 'reminders') {
     content = <Reminders settings={settings} setSettings={setSettings} toast={toast} onClose={() => setScreen(null)} />
   } else if (tab === 'history') {
-    content = <HistoryList readings={readings} target={settings.target} onDelete={deleteReading} />
+    content = <HistoryList readings={readings} target={settings.target} onDelete={readOnly ? null : deleteReading} />
   } else if (tab === 'doctor') {
     content = <DoctorReport readings={readings} settings={settings} toast={toast} />
+  } else if (tab === 'me' && readOnly) {
+    content = (
+      <section aria-labelledby="me-h">
+        <h1 id="me-h" tabIndex={-1} className="mb-4 text-2xl font-extrabold">{settings.name || 'Family member'}</h1>
+        <FamilySharing fam={fam} name={settings.name} toast={toast} onStopFollowing={onStopFollowing} />
+        <Appearance theme={theme} />
+      </section>
+    )
   } else if (tab === 'me') {
     content = (
       <Settings settings={settings} setSettings={setSettings} readings={readings} setReadings={setReadings}
-        favorites={favorites} setFavorites={setFavorites} toast={toast} onReminders={() => setScreen({ type: 'reminders' })} />
+        favorites={favorites} setFavorites={setFavorites} toast={toast} theme={theme} onReminders={() => setScreen({ type: 'reminders' })}
+        familySlot={<FamilySharing fam={fam} name={settings.name} toast={toast} />} />
     )
   } else {
     content = (
-      <section aria-labelledby="home-h">
-        <h1 id="home-h" tabIndex={-1} className="mb-0 text-3xl font-extrabold">
-          {greeting}{settings.name ? `, ${settings.name}` : ''}
-        </h1>
-        <p className="mb-4 text-lg text-ink-soft">{fmtLongDate(now)}</p>
+      <>
+        {readOnly && (
+          <div className="mb-4 flex flex-wrap items-center gap-2 rounded-2xl border border-line bg-card p-3 elev">
+            <span className="rounded-full bg-sunk px-3 py-1 text-base font-bold">👀 View only</span>
+            <SyncBadge status={fam.status} />
+          </div>
+        )}
+        {!readOnly && fam.sharing && <SyncBadge status={fam.status} pending={fam.pending} className="mb-3" />}
+        <TodayHero greeting={greeting} name={settings.name} now={now} readings={readings} streak={streak}
+          best={bestStreak(readings)} favorites={favorites.length} doneToday={(latest.morning ? 1 : 0) + (latest.evening ? 1 : 0)} readOnly={readOnly}
+          verseUnlocked={!!latest.evening && categorize(latest.evening.sys, latest.evening.dia) !== 'crisis'}
+          onOpenVerse={() => setScreen({ type: 'blessing', dayDone: !!(latest.morning && latest.evening) })} />
         <InstallPrompt />
-        <StreakBadge streak={streak} best={bestStreak(readings)} todayDone={!!(latest.morning && latest.evening)} />
-        <TodayChecklist latest={latest} onLog={(session) => setScreen({ type: 'log', session })} />
-        <button type="button" className={`${btnSecondary} mt-2`} onClick={() => setScreen({ type: 'log' })}>➕ Log a Reading</button>
-      </section>
+        <TodayChecklist latest={latest} due={due} reminders={settings.reminders} readOnly={readOnly}
+          onLog={(session) => setScreen({ type: 'log', session })} />
+        {!readOnly && (
+          <button type="button" className={btnSecondary} onClick={() => setScreen({ type: 'log' })}>
+            <PlusIcon size={22} /> Log another reading
+          </button>
+        )}
+      </>
     )
   }
 
@@ -207,30 +246,42 @@ export default function App() {
     <>
       <div className="min-h-dvh print:hidden">
         <Header
+          name={settings.name}
+          onProfiles={onProfiles}
+          dark={theme.dark}
+          onToggleTheme={theme.toggle}
+          showClock={!readOnly}
           clockRinging={!settings.reminders.configured || due.length > 0}
           clockOn={settings.reminders.enabled || settings.reminders.calendarAdded}
           clockLabel={clockLabel}
           onReminders={() => setScreen({ type: 'reminders' })}
           onShare={onShare}
         />
-        <main className="mx-auto max-w-xl px-4 pb-[calc(120px+env(safe-area-inset-bottom))] pt-4">
+        <main className="mx-auto max-w-xl px-4 pb-[calc(130px+env(safe-area-inset-bottom))] pt-5">
           {content}
           <Footer />
         </main>
 
         {!screen && (
           <nav aria-label="Main"
-            className="fixed inset-x-0 bottom-0 z-30 border-t-2 border-line bg-card/95 pb-[env(safe-area-inset-bottom)] backdrop-blur">
-            <div className="mx-auto grid max-w-xl grid-cols-4">
-              {TABS.map((t) => (
-                <button key={t.id} type="button" onClick={() => setTab(t.id)} aria-current={tab === t.id ? 'page' : undefined}
-                  className={`flex min-h-16 flex-col items-center justify-center gap-0.5 text-base font-bold ${
-                    tab === t.id ? 'text-brand' : 'text-ink-soft'
-                  }`}>
-                  <span className={`text-2xl ${tab === t.id ? '' : 'opacity-70 grayscale'}`} aria-hidden="true">{t.icon}</span>
-                  <span className={tab === t.id ? 'border-b-[3px] border-brand' : ''}>{t.label}</span>
-                </button>
-              ))}
+            className="fixed inset-x-0 bottom-0 z-30 px-3 pb-[calc(10px+env(safe-area-inset-bottom))] pt-2 print:hidden">
+            <div className="mx-auto grid max-w-xl grid-cols-4 gap-1 rounded-[28px] border border-line bg-card/95 p-1.5 elev backdrop-blur-lg">
+              {TABS.map(({ id, label, Icon }) => {
+                const on = tab === id
+                return (
+                  <button key={id} type="button" onClick={() => setTab(id)} aria-current={on ? 'page' : undefined}
+                    className={`relative flex min-h-16 flex-col items-center justify-center gap-0.5 rounded-[22px] text-base font-bold
+                      transition duration-200 ease-out active:scale-95 ${
+                      on ? 'bg-sunk text-ink' : 'text-ink-soft'
+                    }`}>
+                    <Icon size={26} stroke={on ? 2.5 : 2} className={on ? 'text-accent' : ''} />
+                    <span className={on ? 'font-extrabold' : ''}>{label}</span>
+                    <span aria-hidden="true" className={`absolute bottom-1 h-1 rounded-full bg-accent transition-all duration-300 ${
+                      on ? 'w-8 opacity-100 shadow-[0_0_12px_2px_var(--c-accent)]' : 'w-0 opacity-0'
+                    }`} />
+                  </button>
+                )
+              })}
             </div>
           </nav>
         )}
@@ -250,7 +301,7 @@ export default function App() {
         />
       )}
 
-      {!settings.name && (
+      {!settings.name && !readOnly && (
         <Welcome
           onDone={(name) => {
             setSettings((s) => ({ ...s, name }))
@@ -260,6 +311,63 @@ export default function App() {
       )}
 
       <Toast message={toastMsg} />
+    </>
+  )
+}
+
+/** Theme + family profiles live above each person's diary. */
+export default function App() {
+  const theme = useTheme()
+  const [profiles, setProfiles] = useStoredState(PROFILES_KEY, loadProfiles)
+  const [currentId, setCurrentId] = useStoredState(CURRENT_PROFILE_KEY, DEFAULT_PROFILE)
+  const [sheetOpen, setSheetOpen] = useState(false)
+  const activeId = profiles.some((p) => p.id === currentId) ? currentId : profiles[0].id
+
+  // Names come from each person's own settings, so they're always current.
+  const named = sheetOpen ? profiles.map((p) => ({ ...p, name: profileName(p.id) })) : profiles
+
+  const switchTo = (id) => {
+    setCurrentId(id)
+    setSheetOpen(false)
+  }
+  const add = () => {
+    const id = newProfileId()
+    setProfiles((list) => [...list, { id }])
+    switchTo(id) // the welcome screen then asks for their name
+  }
+  const remove = (p, { switchAway = false } = {}) => {
+    const who = profileName(p.id) || 'this person'
+    const msg = p.kind === 'follow'
+      ? `Stop following ${who}? Their readings will be removed from this phone (they keep them on theirs).`
+      : `Remove ${who} and all of their readings from this phone? This can't be undone.`
+    if (!window.confirm(msg)) return
+    deleteProfileData(p.id)
+    const rest = profiles.filter((x) => x.id !== p.id)
+    setProfiles(rest.length ? rest : loadProfiles(null))
+    if (switchAway) setCurrentId((rest[0] || { id: DEFAULT_PROFILE }).id)
+  }
+
+  /** A family code was checked: save their diary as a view-only profile and open it. */
+  const follow = ({ code, name, readings }) => {
+    const existing = profiles.find((p) => p.kind === 'follow' && normCode(readJSON(keysFor(p.id).sync, {})?.code || '') === normCode(code))
+    const id = existing?.id || newProfileId()
+    const keys = keysFor(id)
+    writeJSON(keys.sync, { code, follow: true, lastSync: Date.now() })
+    writeJSON(keys.readings, readings)
+    writeJSON(keys.settings, mergeSettings({ name: name || 'Family member' }))
+    if (!existing) setProfiles((list) => [...list, { id, kind: 'follow' }])
+    switchTo(id)
+  }
+  const activeProfile = profiles.find((p) => p.id === activeId) || { id: activeId }
+
+  return (
+    <>
+      <Diary key={activeId} profile={activeProfile} theme={theme} onProfiles={() => setSheetOpen(true)}
+        onStopFollowing={() => remove(activeProfile, { switchAway: true })} />
+      {sheetOpen && (
+        <ProfileSheet profiles={named} currentId={activeId} onSwitch={switchTo} onAdd={add} onRemove={(p) => remove(p)}
+          onClose={() => setSheetOpen(false)} canFollow={syncAvailable} onFollowed={follow} />
+      )}
     </>
   )
 }

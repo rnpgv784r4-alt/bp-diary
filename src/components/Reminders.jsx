@@ -5,7 +5,7 @@ import {
 import { btnPrimary, btnSecondary, card, iconBtn } from './ui.js'
 
 const timeCls =
-  'min-h-12 w-full rounded-2xl border-[3px] border-[#8b8473] bg-white px-3 text-xl font-extrabold text-ink focus:border-focus focus:outline-none'
+  'min-h-12 w-full rounded-2xl border-2 border-field-line bg-field px-3 text-xl font-extrabold text-ink focus:border-focus focus:outline-none'
 
 export default function Reminders({ settings, setSettings, toast, onClose }) {
   const r = settings.reminders
@@ -86,7 +86,7 @@ export default function Reminders({ settings, setSettings, toast, onClose }) {
             onChange={(e) => toggleNotif(e.target.checked)} />
         </label>
         {status && <p className="text-base text-ink-soft">{status}</p>}
-        <p className="rounded-2xl border-2 border-[#e0c27a] bg-[#fff8e6] p-3 text-base">
+        <p className="rounded-2xl border-2 border-due/50 bg-due-bg p-3 text-due-ink text-base">
           These arrive when the app is open or was used recently. Your phone may delay them when the app is closed,
           so the <b>Calendar alarms</b> are your best everyday reminder.
         </p>

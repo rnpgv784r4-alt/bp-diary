@@ -30,10 +30,10 @@ export default function Welcome({ onDone }) {
     <div className="fixed inset-0 z-50 overflow-y-auto bg-paper pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]">
       <main className="mx-auto flex min-h-full max-w-xl flex-col justify-center px-5 py-8 animate-reveal motion-reduce:animate-none">
         <div className="mb-6 text-center">
-          <div className="mx-auto mb-4 flex size-24 items-center justify-center rounded-3xl bg-brand text-5xl shadow-lg" aria-hidden="true">
+          <div className="mx-auto mb-4 flex size-24 items-center justify-center rounded-3xl bg-card border border-line text-5xl elev" aria-hidden="true">
             ❤️
           </div>
-          <h1 className="mb-2 text-3xl font-extrabold text-brand">Welcome to My BP Diary</h1>
+          <h1 className="mb-2 text-3xl font-extrabold text-ink">Welcome to My BP Diary</h1>
           <p className="text-lg text-ink-soft">A simple way to keep track of your blood pressure, morning and evening.</p>
         </div>
 
@@ -56,7 +56,7 @@ export default function Welcome({ onDone }) {
             onChange={(e) => { setName(e.target.value); setError('') }}
             aria-describedby={error ? 'welcome-hint welcome-error' : 'welcome-hint'}
             aria-invalid={error ? 'true' : undefined}
-            className="mb-3 h-16 w-full rounded-2xl border-[3px] border-[#8b8473] bg-white px-4 text-2xl font-bold text-ink focus:border-focus focus:outline-none aria-[invalid=true]:border-cr-bg"
+            className="mb-3 h-16 w-full rounded-2xl border-2 border-field-line bg-field px-4 text-2xl font-bold text-ink focus:border-focus focus:outline-none aria-[invalid=true]:border-cr-bg"
           />
           {error && (
             <p id="welcome-error" role="alert" className="mb-3 font-bold text-cr-bg">{error}</p>

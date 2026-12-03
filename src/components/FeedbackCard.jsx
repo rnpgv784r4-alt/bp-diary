@@ -6,7 +6,7 @@ export default function FeedbackCard({ reading, target }) {
   const key = categorize(reading.sys, reading.dia)
   const c = CATEGORIES[key]
   const crisis = key === 'crisis'
-  const tile = crisis ? 'border-white/40 bg-white/15' : 'border-black/15 bg-white/70'
+  const tile = crisis ? 'border-white/40 bg-white/15' : 'border-current/20 bg-card/60'
   const sysOk = reading.sys < target.sys
   const diaOk = reading.dia < target.dia
 

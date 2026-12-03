@@ -29,3 +29,14 @@ export const timeToday = (hhmm) => {
 
 /** "20:00" -> "8:00 PM" */
 export const fmtClock = (hhmm) => fmtTime(timeToday(hhmm))
+
+/** "just now", "5 min ago", "2 hr ago", "Dec 1" */
+export function fmtAgo(ts, now = Date.now()) {
+  if (!ts) return ''
+  const m = Math.round((now - ts) / 60000)
+  if (m < 1) return 'just now'
+  if (m < 60) return `${m} min ago`
+  const h = Math.round(m / 60)
+  if (h < 24) return `${h} hr ago`
+  return new Date(ts).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
+}

@@ -1,0 +1,268 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { supabase, syncAvailable } from './supabase.js'
+import { useStoredState } from './storage.js'
+
+/*
+ * Family sync (offline first)
+ * ---------------------------
+ * The phone's localStorage stays the source of truth. Mom's phone uploads any reading
+ * the server hasn't seen yet, plus deletions, whenever it's online. Family phones
+ * download her readings (view only) and refresh live when her phone sends a ping.
+ *
+ * Stored per profile under keys.sync:
+ *   Mom (owner):     { code, ownerKey, pushed: [ids], deletes: [readings], name, lastSync }
+ *   Family (follow): { code, follow: true, lastSync }
+ */
+
+// ------------------------------------------------------------ codes ----
+const ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789' // no 0/O, 1/I/L to avoid mix-ups
+const randomChars = (n) => {
+  const buf = new Uint32Array(n)
+  crypto.getRandomValues(buf)
+  return Array.from(buf, (x) => ALPHABET[x % ALPHABET.length]).join('')
+}
+export const normCode = (s = '') => s.toUpperCase().replace(/[^A-Z0-9]/g, '')
+export const fmtCode = (s = '') => (normCode(s).match(/.{1,4}/g) || []).join('-')
+export const isCodeShape = (s) => normCode(s).length === 12
+const newFamilyCode = () => fmtCode(randomChars(12)) // ~59 bits: not guessable
+const newOwnerKey = () => randomChars(32)
+
+async function sha256hex(text) {
+  const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text))
+  return [...new Uint8Array(d)].map((b) => b.toString(16).padStart(2, '0')).join('')
+}
+// Live-update channel name derived from the code (the code itself is never sent to Realtime)
+const channelFor = async (code) => `bp-${(await sha256hex(`channel:${normCode(code)}`)).slice(0, 32)}`
+
+// ------------------------------------------------------ row mapping ----
+/** Same limits the database enforces, so one odd reading can't block a whole upload. */
+export const validForSync = (r) =>
+  r && typeof r.id === 'string' && (r.session === 'morning' || r.session === 'evening') &&
+  Number.isFinite(r.sys) && r.sys >= 40 && r.sys <= 300 &&
+  Number.isFinite(r.dia) && r.dia >= 20 && r.dia <= 200 &&
+  (r.pulse == null || (Number.isFinite(r.pulse) && r.pulse >= 25 && r.pulse <= 250))
+
+const toRow = (r, deleted = false) => ({
+  id: r.id, taken_at: r.ts, day: r.date, session: r.session,
+  systolic: r.sys, diastolic: r.dia, pulse: r.pulse ?? null, tags: r.tags || [], deleted,
+})
+const fromRow = (x) => ({
+  id: x.id, ts: new Date(x.taken_at).toISOString(), date: String(x.day).slice(0, 10), session: x.session,
+  sys: x.systolic, dia: x.diastolic, pulse: x.pulse ?? null, tags: x.tags || [],
+})
+
+// ------------------------------------------------------------- server ----
+async function rpc(fn, args) {
+  if (!supabase) throw Object.assign(new Error('Family sync is not set up.'), { kind: 'off' })
+  if (!navigator.onLine) throw Object.assign(new Error('offline'), { kind: 'offline' })
+  let res
+  try {
+    res = await supabase.rpc(fn, args)
+  } catch {
+    throw Object.assign(new Error('offline'), { kind: 'offline' })
+  }
+  if (res.error) {
+    const offline = /fetch|network|Failed to fetch|Load failed/i.test(res.error.message || '')
+    throw Object.assign(new Error(res.error.message), { kind: offline ? 'offline' : 'error', code: res.error.code })
+  }
+  return res.data
+}
+
+/** Used when someone types a family code: checks it and returns that person's diary. */
+export async function fetchFamily(code) {
+  const data = await rpc('get_family', { p_code: normCode(code) })
+  if (!data) throw Object.assign(new Error('That code didn’t match anyone. Check it and try again.'), { kind: 'invalid' })
+  return { name: data.name || '', readings: (data.readings || []).map(fromRow) }
+}
+
+/** Live "something changed" pings between Mom's phone and family phones. */
+function useBroadcast(code, onPing) {
+  const chRef = useRef(null)
+  const cb = useRef(onPing)
+  cb.current = onPing
+  useEffect(() => {
+    if (!supabase || !code) return undefined
+    let ch = null
+    let cancelled = false
+    channelFor(code).then((name) => {
+      if (cancelled) return
+      ch = supabase.channel(name, { config: { broadcast: { self: false } } })
+      ch.on('broadcast', { event: 'changed' }, () => cb.current?.())
+      ch.subscribe()
+      chRef.current = ch
+    })
+    return () => {
+      cancelled = true
+      if (ch) supabase.removeChannel(ch)
+      chRef.current = null
+    }
+  }, [code])
+  return useCallback(() => {
+    chRef.current?.send({ type: 'broadcast', event: 'changed', payload: { at: Date.now() } })
+  }, [])
+}
+
+// --------------------------------------------------------------- hook ----
+/**
+ * @param kind 'own' | 'follow'
+ * Returns { available, sync, status, pending, enable, rotate, disable, refresh, noteDelete }
+ */
+export function useFamilySync({ kind, keys, readings, setReadings, name, setSettings }) {
+  const [sync, setSync] = useStoredState(keys.sync, null)
+  const [status, setStatus] = useState(() => ({ state: sync?.code ? 'idle' : 'off', at: sync?.lastSync || null }))
+  const busy = useRef(false)
+  const ref = useRef({})
+  ref.current = { sync, readings, name }
+
+  const sharing = kind === 'own' && !!sync?.code && !sync?.follow
+  const following = kind === 'follow' && !!sync?.code
+
+  const fail = (e) =>
+    setStatus((s) => ({ ...s, state: e.kind === 'offline' ? 'offline' : e.code === '42501' ? 'denied' : 'error', message: e.message }))
+
+  /* ---------- Mom's phone: upload ---------- */
+  const pending = useMemo(() => {
+    if (!sharing) return 0
+    const pushed = new Set(sync.pushed || [])
+    return readings.filter((r) => !pushed.has(r.id) && validForSync(r)).length + (sync.deletes || []).length
+  }, [sharing, sync, readings])
+
+  const pingRef = useRef(null)
+  const doPush = useCallback(async () => {
+    const { sync: s, readings: rs, name: nm } = ref.current
+    if (!syncAvailable || kind !== 'own' || !s?.code || busy.current) return
+    const pushed = new Set(s.pushed || [])
+    const ups = rs.filter((r) => !pushed.has(r.id) && validForSync(r))
+    const dels = (s.deletes || []).filter(validForSync)
+    const wantName = nm || null
+    if (!ups.length && !dels.length && s.name === wantName) {
+      setStatus({ state: 'synced', at: s.lastSync || Date.now() })
+      return
+    }
+    busy.current = true
+    setStatus((st) => ({ ...st, state: 'syncing' }))
+    try {
+      await rpc('push_readings', {
+        p_code: normCode(s.code), p_owner_key: s.ownerKey,
+        p_rows: [...ups.map((r) => toRow(r)), ...dels.map((r) => toRow(r, true))],
+        p_name: wantName,
+      })
+      const at = Date.now()
+      const live = new Set(ref.current.readings.map((r) => r.id))
+      setSync((cur) => (cur && cur.code === s.code
+        ? {
+            ...cur,
+            pushed: [...new Set([...(cur.pushed || []), ...ups.map((r) => r.id)])].filter((id) => live.has(id)),
+            deletes: (cur.deletes || []).filter((d) => !dels.some((x) => x.id === d.id)),
+            name: wantName,
+            lastSync: at,
+          }
+        : cur))
+      setStatus({ state: 'synced', at })
+      pingRef.current?.()
+    } catch (e) {
+      fail(e)
+    } finally {
+      busy.current = false
+    }
+  }, [kind, setSync]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  /* ---------- Family phone: download ---------- */
+  const refresh = useCallback(async () => {
+    const s = ref.current.sync
+    if (!syncAvailable || kind !== 'follow' || !s?.code || busy.current) return
+    busy.current = true
+    setStatus((st) => ({ ...st, state: 'syncing' }))
+    try {
+      const fam = await fetchFamily(s.code)
+      setReadings(fam.readings)
+      if (fam.name) setSettings((cur) => ({ ...cur, name: fam.name }))
+      const at = Date.now()
+      setSync((cur) => (cur ? { ...cur, lastSync: at } : cur))
+      setStatus({ state: 'synced', at })
+    } catch (e) {
+      if (e.kind === 'invalid') setStatus((st) => ({ ...st, state: 'invalid', message: 'This family code no longer works. Ask for the new code.' }))
+      else fail(e)
+    } finally {
+      busy.current = false
+    }
+  }, [kind, setReadings, setSettings, setSync]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  pingRef.current = useBroadcast(sharing || following ? sync.code : null, following ? refresh : null)
+
+  // Upload shortly after any change (new reading, deletion, name change)
+  useEffect(() => {
+    if (!sharing) return undefined
+    const t = setTimeout(doPush, 800)
+    return () => clearTimeout(t)
+  }, [sharing, readings, name, sync?.deletes?.length, doPush])
+
+  // Retry / refresh when the phone comes back online or the app is reopened, and every few minutes
+  useEffect(() => {
+    if (!sharing && !following) return undefined
+    const run = () => (sharing ? doPush() : refresh())
+    const onVis = () => !document.hidden && run()
+    window.addEventListener('online', run)
+    document.addEventListener('visibilitychange', onVis)
+    const id = setInterval(run, sharing ? 60000 : 300000)
+    if (following) run()
+    return () => {
+      window.removeEventListener('online', run)
+      document.removeEventListener('visibilitychange', onVis)
+      clearInterval(id)
+    }
+  }, [sharing, following, doPush, refresh])
+
+  /* ---------- Actions ---------- */
+  const enable = useCallback(async () => {
+    const code = newFamilyCode()
+    const ownerKey = newOwnerKey()
+    setStatus({ state: 'syncing' })
+    try {
+      await rpc('create_family', { p_code: normCode(code), p_owner_key: ownerKey, p_name: ref.current.name || null })
+      setSync({ code, ownerKey, pushed: [], deletes: [], name: null, lastSync: null }) // the upload effect sends everything
+      return code
+    } catch (e) {
+      fail(e)
+      throw e
+    }
+  }, [setSync]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  const rotate = useCallback(async () => {
+    const s = ref.current.sync
+    const code = newFamilyCode()
+    await rpc('rotate_code', { p_code: normCode(s.code), p_owner_key: s.ownerKey, p_new_code: normCode(code) })
+    setSync((cur) => ({ ...cur, code }))
+    return code
+  }, [setSync])
+
+  const disable = useCallback(async () => {
+    const s = ref.current.sync
+    if (s?.code && s.ownerKey) {
+      await rpc('delete_family', { p_code: normCode(s.code), p_owner_key: s.ownerKey })
+    }
+    setSync(null)
+    setStatus({ state: 'off' })
+  }, [setSync])
+
+  /** Call before removing a reading so the deletion reaches family phones too. */
+  const noteDelete = useCallback((r) => {
+    const s = ref.current.sync
+    if (kind !== 'own' || !s?.code || !(s.pushed || []).includes(r.id)) return
+    setSync((cur) => ({ ...cur, deletes: [...(cur.deletes || []).filter((d) => d.id !== r.id), r] }))
+  }, [kind, setSync])
+
+  return {
+    available: syncAvailable,
+    sync,
+    sharing,
+    following,
+    status: sharing || following ? status : { state: 'off' },
+    pending,
+    enable,
+    rotate,
+    disable,
+    refresh: following ? refresh : doPush,
+    noteDelete,
+  }
+}

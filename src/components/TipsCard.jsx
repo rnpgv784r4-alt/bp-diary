@@ -10,9 +10,9 @@ const TIPS = [
 
 export default function TipsCard() {
   return (
-    <details className="group mb-5 rounded-3xl border-2 border-brand-line bg-brand-soft">
+    <details className="group mb-5 rounded-3xl border border-line bg-card elev">
       <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 px-5 py-3 font-extrabold">
-        <span>💡 Tips for an Accurate Reading</span>
+        <span>💡 Tips for an accurate reading</span>
         <span className="text-base text-brand group-open:hidden">Show ▾</span>
         <span className="hidden text-base text-brand group-open:inline">Hide ▴</span>
       </summary>

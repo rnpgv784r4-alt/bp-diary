@@ -1,0 +1,82 @@
+// Hand-drawn icon set: rounded 2px strokes on a 24px grid, so every icon matches.
+
+const Svg = ({ children, size = 28, stroke = 2, className = '', fill = 'none' }) => (
+  <svg viewBox="0 0 24 24" width={size} height={size} fill={fill} stroke="currentColor" strokeWidth={stroke}
+    strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className={className}>
+    {children}
+  </svg>
+)
+
+/** Today: a sun rising over the horizon */
+export const TodayIcon = (p) => (
+  <Svg {...p}>
+    <path d="M3 18h18" /><path d="M7 18a5 5 0 0 1 10 0" /><path d="M12 6V4" /><path d="m5.6 9.6-1.4-1.4" />
+    <path d="m18.4 9.6 1.4-1.4" /><path d="M3 14h1.5" /><path d="M19.5 14H21" />
+  </Svg>
+)
+
+/** History: a calendar page with a pulse line */
+export const HistoryIcon = (p) => (
+  <Svg {...p}>
+    <rect x="3.5" y="5" width="17" height="15.5" rx="3" /><path d="M8 3v4" /><path d="M16 3v4" />
+    <path d="M6.5 14h2.5l1.5-3 2.5 6 1.5-3h3" />
+  </Svg>
+)
+
+/** Doctor: a stethoscope */
+export const DoctorIcon = (p) => (
+  <Svg {...p}>
+    <path d="M6 3H5a1 1 0 0 0-1 1v4a5 5 0 0 0 10 0V4a1 1 0 0 0-1-1h-1" />
+    <path d="M9 13v1.5a5.5 5.5 0 0 0 11 0V13" /><circle cx="20" cy="11" r="2" />
+  </Svg>
+)
+
+/** Me: a person */
+export const MeIcon = (p) => (
+  <Svg {...p}>
+    <circle cx="12" cy="8" r="4" /><path d="M4.5 20.5a7.5 7.5 0 0 1 15 0" />
+  </Svg>
+)
+
+export const SunIcon = (p) => (
+  <Svg {...p}>
+    <circle cx="12" cy="12" r="4.2" /><path d="M12 2.5v2" /><path d="M12 19.5v2" /><path d="m4.9 4.9 1.4 1.4" />
+    <path d="m17.7 17.7 1.4 1.4" /><path d="M2.5 12h2" /><path d="M19.5 12h2" /><path d="m4.9 19.1 1.4-1.4" /><path d="m17.7 6.3 1.4-1.4" />
+  </Svg>
+)
+
+export const MoonIcon = (p) => (
+  <Svg {...p}>
+    <path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5Z" />
+  </Svg>
+)
+
+export const ChevronIcon = (p) => <Svg stroke={2.5} {...p}><path d="m9 5 7 7-7 7" /></Svg>
+export const CheckIcon = (p) => <Svg stroke={3} {...p}><path d="m5 12.5 4.5 4.5L19 7.5" /></Svg>
+export const PlusIcon = (p) => <Svg stroke={3} {...p}><path d="M12 5v14" /><path d="M5 12h14" /></Svg>
+export const MinusIcon = (p) => <Svg stroke={3} {...p}><path d="M5 12h14" /></Svg>
+export const CloseIcon = (p) => <Svg stroke={2.5} {...p}><path d="M6 6l12 12" /><path d="M18 6 6 18" /></Svg>
+
+export const ShareIcon = (p) => (
+  <Svg {...p}>
+    <path d="M12 3v12" /><path d="M7.5 7.5 12 3l4.5 4.5" /><path d="M5 11v8a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-8" />
+  </Svg>
+)
+
+export const AlarmIcon = (p) => (
+  <Svg {...p}>
+    <circle cx="12" cy="13" r="7.5" /><path d="M12 9.5V13l2.5 2" /><path d="M4 4.5 6.5 2.5" /><path d="M20 4.5 17.5 2.5" />
+  </Svg>
+)
+
+export const FlameIcon = (p) => (
+  <Svg {...p}>
+    <path d="M12 21.5c-4 0-7-2.8-7-6.6 0-3.6 2.6-5.6 3.8-8.4.4 2 1.6 3.2 2.7 3.6C11.5 7 12.8 4.3 15.6 2.5c-.3 3 1 5 2.2 6.8 1 1.4 1.2 2.7 1.2 4.6 0 4.6-3 7.6-7 7.6Z" />
+  </Svg>
+)
+
+export const HeartIcon = (p) => (
+  <Svg {...p}>
+    <path d="M12 20.5s-8-4.6-8-10.4A4.6 4.6 0 0 1 12 7a4.6 4.6 0 0 1 8 3.1c0 5.8-8 10.4-8 10.4Z" />
+  </Svg>
+)

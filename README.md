@@ -14,6 +14,8 @@ A simple, private blood pressure diary for twice-a-day readings, built for older
 - Evening Blessing: a comforting verse each night (KJV, with a link to the NKJV) and saved favorites
 - Reminders: daily calendar alarms (`.ics`) and app notifications
 - Backup and restore (JSON)
+- Day / Night mode and family profiles on one phone
+- **Family sharing (optional):** family members can follow her readings live, view only, using a private family code (Supabase)
 
 ---
 
@@ -49,6 +51,54 @@ Also upload the hidden `.github` folder. On a Mac, press **Cmd + Shift + .** in 
 4. Your app is live at **https://YOUR-USERNAME.github.io/bp-diary/**
 
 Every time you push a change, the site rebuilds automatically.
+
+---
+
+## Family sharing with Supabase (optional, free)
+
+Her phone stays the source of truth and works offline. When sharing is on, new readings upload in the background,
+and family phones that follow her code update within seconds. Family members can only **view**: adding and deleting
+need a hidden key that exists only on her phone.
+
+### 1. Create the database (about 5 minutes)
+1. Sign up at **supabase.com** (the free plan is plenty) and click **New project**. Pick any name and a strong database password.
+2. When the project is ready, open **SQL Editor → New query**, paste everything from `supabase/schema.sql`, and click **Run**.
+   You should see "Success. No rows returned".
+3. Open **Project Settings → API** (or the **Connect** button) and copy:
+   - **Project URL**, for example `https://abcd1234.supabase.co`
+   - **anon public** key (newer projects call it the **publishable** key)
+
+These two values are meant to be public. The tables are locked, and the database functions check the family code and owner key.
+
+### 2. Give the keys to GitHub
+In your repository on github.com, open **Settings → Secrets and variables → Actions → New repository secret** and add:
+
+| Name | Value |
+|---|---|
+| `VITE_SUPABASE_URL` | your Project URL |
+| `VITE_SUPABASE_ANON_KEY` | your anon / publishable key |
+
+Then rebuild: **Actions → Deploy to GitHub Pages → Run workflow** (or push any change).
+
+Or with the GitHub CLI:
+```bash
+gh secret set VITE_SUPABASE_URL --body "https://abcd1234.supabase.co"
+gh secret set VITE_SUPABASE_ANON_KEY --body "your-anon-key"
+gh workflow run "Deploy to GitHub Pages"
+```
+
+### 3. Use it
+- **On Mom's phone:** Me → Family sharing → **Turn on family sharing** → **Share the code**.
+- **On a family phone:** open the same app link, tap the name at the top → **Follow with a family code** → type the code.
+- If the code ever gets out: Me → Family sharing → **Make a new code** (the old one stops working right away).
+- **Stop sharing** removes her synced readings from Supabase. They stay on her phone.
+
+### Quick check after setup
+1. Turn sharing on with Mom's profile. The badge should say **Synced just now**.
+2. In Supabase → **Table Editor → readings**, her readings appear as rows.
+3. Follow the code on a second phone. Log a reading on her phone, and it appears on the second phone within a few seconds.
+
+To run it on your computer with sync: copy `.env.example` to `.env.local`, fill in the two values, then `npm install && npm run dev`.
 
 ---
 

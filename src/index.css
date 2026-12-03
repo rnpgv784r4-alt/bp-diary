@@ -1,81 +1,171 @@
 @import "tailwindcss";
 
-@theme {
-  --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+/* Night mode is switched by a "dark" class on <html> (set before first paint in index.html). */
+@custom-variant dark (&:where(.dark, .dark *));
 
-  --color-paper: #fbf8f2;
-  --color-card: #ffffff;
-  --color-ink: #161616;
-  --color-ink-soft: #3d3d3d;
-  --color-line: #c9c2b4;
-  --color-brand: #1f3a5f;
-  --color-brand-soft: #eef2f8;
-  --color-brand-line: #b9c6da;
-  --color-focus: #0b57d0;
+/*
+ * My BP Diary design system
+ * Every color is a CSS variable, so the whole app switches between Day and Night
+ * with one class. Tailwind names (bg-card, text-ink, ...) point at these variables.
+ */
+:root {
+  --c-paper: #f8fafc;       /* page */
+  --c-card: #ffffff;        /* cards */
+  --c-sunk: #f1f5f9;        /* soft fills, inactive chips */
+  --c-ink: #0f172a;         /* main text: deep charcoal */
+  --c-ink-soft: #475569;    /* secondary text (7.6:1 on white) */
+  --c-line: #e2e8f0;        /* card borders */
+  --c-line-strong: #cbd5e1; /* control borders */
+  --c-brand: #1e293b;       /* primary buttons: navy slate */
+  --c-on-brand: #ffffff;
+  --c-accent: #2f5bd3;      /* active tab, focus, selected states */
+  --c-field: #ffffff;
+  --c-field-line: #94a3b8;
+  --c-heart: #be123c;
+  --c-shadow: 15 23 42;
 
-  /* AHA category colors (all pairs pass WCAG AA contrast) */
-  --color-ok-bg: #e2f3e7;  --color-ok-ink: #14532d;  --color-ok-bd: #2f7d4a;
-  --color-el-bg: #fff3bf;  --color-el-ink: #5c4600;  --color-el-bd: #b38f00;
-  --color-s1-bg: #ffe2c4;  --color-s1-ink: #7a3a00;  --color-s1-bd: #c2620a;
-  --color-s2-bg: #ffd3c7;  --color-s2-ink: #8a1f00;  --color-s2-bd: #c43c12;
-  --color-cr-bg: #b3001b;  --color-cr-ink: #ffffff;  --color-cr-bd: #7a0012;
-  --color-lo-bg: #dde8fb;  --color-lo-ink: #163f78;  --color-lo-bd: #3567b0;
+  --c-done: #16a34a;  --c-done-ink: #14532d;  --c-done-bg: #dcfce7;
+  --c-due: #d97706;   --c-due-ink: #78350f;   --c-due-bg: #fef3c7;
 
-  --color-night: #142039;
-  --color-gold: #ffd98a;
+  --c-ok-bg: #dcfce7;  --c-ok-ink: #14532d;  --c-ok-bd: #16a34a;
+  --c-el-bg: #fef9c3;  --c-el-ink: #713f12;  --c-el-bd: #ca8a04;
+  --c-s1-bg: #ffedd5;  --c-s1-ink: #7c2d12;  --c-s1-bd: #ea580c;
+  --c-s2-bg: #fee2e2;  --c-s2-ink: #7f1d1d;  --c-s2-bd: #dc2626;
+  --c-cr-bg: #b91c1c;  --c-cr-ink: #ffffff;  --c-cr-bd: #7f1d1d;
+  --c-lo-bg: #dbeafe;  --c-lo-ink: #1e3a8a;  --c-lo-bd: #2563eb;
+
+  color-scheme: light;
+}
+
+/* Night: deep slate, muted text, warm low-glare accents for evening use */
+.dark {
+  --c-paper: #0f172a;
+  --c-card: #1e293b;
+  --c-sunk: #273449;
+  --c-ink: #e2e8f0;
+  --c-ink-soft: #94a3b8;
+  --c-line: #334155;
+  --c-line-strong: #475569;
+  --c-brand: #f0c27f;       /* warm sand instead of bright blue/white */
+  --c-on-brand: #1c1406;
+  --c-accent: #f0c27f;
+  --c-field: #0f172a;
+  --c-field-line: #64748b;
+  --c-heart: #fda4af;
+  --c-shadow: 0 0 0;
+
+  --c-done: #34d399;  --c-done-ink: #a7f3d0;  --c-done-bg: #0d3328;
+  --c-due: #f5b453;   --c-due-ink: #fde3b0;   --c-due-bg: #3a2a10;
+
+  --c-ok-bg: #0d3328;  --c-ok-ink: #a7f3d0;  --c-ok-bd: #34d399;
+  --c-el-bg: #3a3210;  --c-el-ink: #fde68a;  --c-el-bd: #eab308;
+  --c-s1-bg: #3d2410;  --c-s1-ink: #fdba74;  --c-s1-bd: #f97316;
+  --c-s2-bg: #401818;  --c-s2-ink: #fca5a5;  --c-s2-bd: #ef4444;
+  --c-cr-bg: #b91c1c;  --c-cr-ink: #ffffff;  --c-cr-bd: #f87171;
+  --c-lo-bg: #132a4d;  --c-lo-ink: #bfdbfe;  --c-lo-bd: #60a5fa;
+
+  color-scheme: dark;
+}
+
+@theme inline {
+  --font-sans: "Figtree Variable", "Figtree", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+
+  --color-paper: var(--c-paper);
+  --color-card: var(--c-card);
+  --color-sunk: var(--c-sunk);
+  --color-ink: var(--c-ink);
+  --color-ink-soft: var(--c-ink-soft);
+  --color-line: var(--c-line);
+  --color-line-strong: var(--c-line-strong);
+  --color-brand: var(--c-brand);
+  --color-on-brand: var(--c-on-brand);
+  --color-brand-soft: var(--c-sunk);
+  --color-brand-line: var(--c-line-strong);
+  --color-accent: var(--c-accent);
+  --color-focus: var(--c-accent);
+  --color-field: var(--c-field);
+  --color-field-line: var(--c-field-line);
+  --color-heart: var(--c-heart);
+
+  --color-done: var(--c-done);  --color-done-ink: var(--c-done-ink);  --color-done-bg: var(--c-done-bg);
+  --color-due: var(--c-due);    --color-due-ink: var(--c-due-ink);    --color-due-bg: var(--c-due-bg);
+
+  --color-ok-bg: var(--c-ok-bg);  --color-ok-ink: var(--c-ok-ink);  --color-ok-bd: var(--c-ok-bd);
+  --color-el-bg: var(--c-el-bg);  --color-el-ink: var(--c-el-ink);  --color-el-bd: var(--c-el-bd);
+  --color-s1-bg: var(--c-s1-bg);  --color-s1-ink: var(--c-s1-ink);  --color-s1-bd: var(--c-s1-bd);
+  --color-s2-bg: var(--c-s2-bg);  --color-s2-ink: var(--c-s2-ink);  --color-s2-bd: var(--c-s2-bd);
+  --color-cr-bg: var(--c-cr-bg);  --color-cr-ink: var(--c-cr-ink);  --color-cr-bd: var(--c-cr-bd);
+  --color-lo-bg: var(--c-lo-bg);  --color-lo-ink: var(--c-lo-ink);  --color-lo-bd: var(--c-lo-bd);
+
+  /* Fixed colors used by the always-dark Evening Blessing scene */
+  --color-night: #0f172a;
+  --color-gold: #ffd27a;
 
   --animate-ring: ring 2.6s ease-in-out infinite;
   --animate-twinkle: twinkle 4s ease-in-out infinite;
-  --animate-reveal: reveal 0.9s ease-out both;
+  --animate-reveal: reveal 0.6s cubic-bezier(.2,.8,.2,1) both;
+  --animate-pop: pop 0.45s cubic-bezier(.2,1.6,.4,1) both;
+  --animate-due: due 2s ease-in-out infinite;
 
   @keyframes ring {
     0%, 60%, 100% { transform: rotate(0); }
     5%, 15%, 25%, 35%, 45% { transform: rotate(-14deg); }
     10%, 20%, 30%, 40%, 50% { transform: rotate(14deg); }
   }
-  @keyframes twinkle {
-    0%, 100% { opacity: 0.25; }
-    50% { opacity: 1; }
-  }
+  @keyframes twinkle { 0%, 100% { opacity: .25; } 50% { opacity: 1; } }
   @keyframes reveal {
-    from { opacity: 0; transform: translateY(18px) scale(0.97); }
+    from { opacity: 0; transform: translateY(12px); }
     to { opacity: 1; transform: none; }
+  }
+  @keyframes pop {
+    0% { transform: scale(.4); opacity: 0; }
+    100% { transform: scale(1); opacity: 1; }
+  }
+  @keyframes due {
+    0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--c-due) 60%, transparent); }
+    50% { box-shadow: 0 0 0 7px transparent; }
   }
 }
 
 @layer base {
-  /* 20px base: every rem-based size in the app scales up from here. */
-  html { font-size: 20px; -webkit-text-size-adjust: 100%; }
+  /* 20px base: every rem-based size scales from here (senior-friendly, above the 18px minimum). */
+  html { font-size: 20px; -webkit-text-size-adjust: 100%; -webkit-tap-highlight-color: transparent; }
   body {
-    background: var(--color-paper);
-    color: var(--color-ink);
+    min-height: 100dvh;
+    background: var(--c-paper);
+    color: var(--c-ink);
     font-family: var(--font-sans);
     line-height: 1.5;
+    font-feature-settings: "tnum" 1; /* even-width numbers so readings line up */
+    transition: background-color .3s ease, color .3s ease;
   }
-  :focus-visible { outline: 4px solid var(--color-focus); outline-offset: 3px; }
+  h1, h2, h3 { letter-spacing: -0.015em; }
+  :focus-visible { outline: 4px solid var(--c-accent); outline-offset: 3px; border-radius: 12px; }
   h1[tabindex="-1"]:focus, h2[tabindex="-1"]:focus { outline: none; }
-  input[type="number"]::-webkit-inner-spin-button,
-  input[type="number"]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
-  input[type="number"] { -moz-appearance: textfield; }
   summary::-webkit-details-marker { display: none; }
+  button { cursor: pointer; }
 }
 
-/* Evening blessing scene */
-.night-bg {
-  background: radial-gradient(ellipse at 50% 0%, #2b3f6b 0%, #142039 55%, #0b1224 100%);
-}
+/* Soft elevation that adapts to Day/Night */
+.elev { box-shadow: 0 1px 2px rgb(var(--c-shadow) / .06), 0 8px 24px -12px rgb(var(--c-shadow) / .18); }
+.dark .elev { box-shadow: 0 1px 0 rgb(255 255 255 / .04) inset, 0 10px 28px -14px rgb(0 0 0 / .7); }
+
+/* Evening blessing scene (always dark) */
+.night-bg { background: radial-gradient(ellipse at 50% 0%, #26365e 0%, #142039 55%, #0b1224 100%); }
 .moon {
   background: radial-gradient(circle at 35% 35%, #fff8dc, #f3d98b 60%, #d9b860);
-  box-shadow: 0 0 60px 18px rgba(243, 217, 139, 0.35);
+  box-shadow: 0 0 60px 18px rgba(243, 217, 139, .35);
 }
 .breath {
-  background: radial-gradient(circle, rgba(160, 200, 255, 0.55), rgba(90, 130, 200, 0.25));
-  transform: scale(0.7);
+  background: radial-gradient(circle, rgba(160, 200, 255, .55), rgba(90, 130, 200, .25));
+  transform: scale(.7);
   transition: transform 4s ease-in-out;
 }
 .breath.in { transform: scale(1.05); transition-duration: 4s; }
-.breath.out { transform: scale(0.7); transition-duration: 6s; }
+.breath.out { transform: scale(.7); transition-duration: 6s; }
+
+.gauge-needle { transition: transform .45s cubic-bezier(.3, 1.4, .5, 1); }
 
 @media (prefers-reduced-motion: reduce) {
-  .breath, .breath.in, .breath.out { transition: none; }
+  *, *::before, *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important; }
 }

@@ -4,12 +4,13 @@ import { downloadBackup, mergeReadings, readBackupFile } from '../lib/backup.js'
 import { fmtClock } from '../lib/dates.js'
 import { mergeSettings } from '../lib/storage.js'
 import { btnPrimary, btnSecondary, card } from './ui.js'
+import Appearance from './Appearance.jsx'
 
 const textCls =
-  'min-h-12 w-full rounded-2xl border-[3px] border-[#8b8473] bg-white px-4 text-xl font-semibold text-ink focus:border-focus focus:outline-none'
+  'min-h-14 w-full rounded-2xl border-2 border-field-line bg-field px-4 text-xl font-semibold text-ink focus:border-accent focus:outline-none focus:ring-4 focus:ring-accent/20'
 const numCls = `${textCls} text-center font-extrabold`
 
-export default function Settings({ settings, setSettings, readings, setReadings, favorites, setFavorites, toast, onReminders }) {
+export default function Settings({ settings, setSettings, readings, setReadings, favorites, setFavorites, toast, onReminders, theme, familySlot }) {
   const [form, setForm] = useState({
     name: settings.name,
     doctorName: settings.doctorName,
@@ -58,6 +59,8 @@ export default function Settings({ settings, setSettings, readings, setReadings,
     <section aria-labelledby="me-h">
       <h1 id="me-h" tabIndex={-1} className="mb-4 text-2xl font-extrabold">Me</h1>
 
+      {theme && <Appearance theme={theme} />}
+
       <form onSubmit={save} className={`${card} mb-5 space-y-4`}>
         <div>
           <label htmlFor="s-name" className="mb-1 block text-lg font-extrabold">What should we call you?</label>
@@ -86,6 +89,8 @@ export default function Settings({ settings, setSettings, readings, setReadings,
         <button type="submit" className={btnPrimary}>Save</button>
       </form>
 
+      {familySlot}
+
       <div className={`${card} mb-5`}>
         <h2 className="mb-1 text-lg font-extrabold">⏰ Reminders</h2>
         <p className="text-base">
@@ -98,16 +103,16 @@ export default function Settings({ settings, setSettings, readings, setReadings,
         <h2 className="mb-2 text-lg font-extrabold">♥ My favorite verses</h2>
         {!favVerses.length && <p className="m-0 text-base text-ink-soft">Tap ♡ Save Favorite on an Evening Blessing to keep it here.</p>}
         {favVerses.map((v) => (
-          <figure key={v.ref} className="mx-0 mb-3 mt-0 rounded-2xl border-2 border-[#f3c1cb] bg-[#fff5f7] p-4">
+          <figure key={v.ref} className="mx-0 mb-3 mt-0 rounded-2xl border-2 border-line bg-sunk p-4">
             <blockquote className="m-0 font-serif text-lg">&ldquo;{v.text}&rdquo;</blockquote>
             <figcaption className="mt-2">
               <span className="block font-bold">{v.ref} <span className="font-normal text-ink-soft">({TRANSLATION})</span></span>
               <span className="mt-2 flex gap-2">
                 <a href={nkjvLink(v.ref)} target="_blank" rel="noopener noreferrer"
-                  className="flex min-h-12 flex-1 items-center justify-center rounded-xl border-2 border-line bg-white px-3 text-base font-bold text-brand">Read in NKJV ↗</a>
+                  className="flex min-h-12 flex-1 items-center justify-center rounded-xl border-2 border-line-strong bg-card px-3 text-base font-bold text-brand">Read in NKJV ↗</a>
                 <button type="button" aria-label={`Remove ${v.ref} from favorites`}
                   onClick={() => setFavorites((f) => f.filter((x) => x !== v.ref))}
-                  className="flex size-12 items-center justify-center rounded-xl border-2 border-[#ff8fa3] bg-white text-xl text-[#c2185b]">♥</button>
+                  className="flex size-12 items-center justify-center rounded-xl border-2 border-heart/50 bg-card text-xl text-heart">♥</button>
               </span>
             </figcaption>
           </figure>

@@ -51,7 +51,7 @@ export default function HistoryList({ readings, target, onDelete }) {
             const c = CATEGORIES[categorize(r.sys, r.dia)]
             const extra = [r.pulse && `Pulse ${r.pulse}`, ...(r.tags || []).map(tagLabel)].filter(Boolean).join(' · ')
             return (
-              <div key={r.id} className="border-b border-[#e6e0d4] py-3">
+              <div key={r.id} className="border-b border-line py-3">
                 <div className="flex items-center gap-3">
                   <div className="min-w-0 flex-1">
                     <span className="block text-base font-bold text-ink-soft">
@@ -62,11 +62,11 @@ export default function HistoryList({ readings, target, onDelete }) {
                       <span className={`rounded-full border-2 px-2.5 py-0.5 text-sm font-extrabold whitespace-nowrap ${c.chip}`}>{c.short}</span>
                     </span>
                   </div>
-                  <button type="button" onClick={() => onDelete(r)}
+                  {onDelete && <button type="button" onClick={() => onDelete(r)}
                     aria-label={`Delete reading ${r.sys} over ${r.dia} from ${fmtShortDate(new Date(r.ts))}`}
-                    className="flex size-12 shrink-0 items-center justify-center rounded-xl border-2 border-line bg-white text-xl">
+                    className="flex size-12 shrink-0 items-center justify-center rounded-xl border-2 border-line bg-card text-xl">
                     🗑️
-                  </button>
+                  </button>}
                 </div>
                 {extra && <span className="mt-1 block text-base text-ink-soft">{extra}</span>}
               </div>

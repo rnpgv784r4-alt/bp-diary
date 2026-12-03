@@ -1,36 +1,34 @@
+import { AlarmIcon, MoonIcon, ShareIcon, SunIcon } from './Icons.jsx'
 import { iconBtn } from './ui.js'
 
-function ShareIcon() {
-  return (
-    <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" strokeWidth="2.2"
-      strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d="M12 3v12" />
-      <path d="M7.5 7.5 12 3l4.5 4.5" />
-      <path d="M5 11v8a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-8" />
-    </svg>
-  )
-}
+export const initialOf = (name) => (name?.trim()?.[0] || '?').toUpperCase()
 
-export default function Header({ clockRinging, clockOn, clockLabel, onReminders, onShare }) {
+export default function Header({ name, onProfiles, dark, onToggleTheme, clockRinging, clockOn, clockLabel, onReminders, onShare, showClock = true }) {
   return (
-    <header className="sticky top-0 z-20 border-b-2 border-line bg-paper/95 pt-[env(safe-area-inset-top)] backdrop-blur print:hidden">
-      <div className="mx-auto flex max-w-xl items-center justify-between gap-3 px-4 py-2">
-        <div className="flex items-center gap-2">
-          <img src="./icons/icon-192.png" alt="" className="size-10 shrink-0 rounded-xl" />
-          <span className="whitespace-nowrap text-xl font-extrabold text-brand">My BP Diary</span>
-        </div>
-        <div className="flex shrink-0 gap-2">
-          <button
-            type="button"
-            onClick={onReminders}
-            aria-label={clockLabel}
-            className={`${iconBtn} ${clockRinging ? 'animate-ring border-s1-bd bg-s1-bg motion-reduce:animate-none' : ''}`}
-          >
-            <span aria-hidden="true">⏰</span>
-            {clockOn && <span className="absolute right-0.5 top-0.5 size-3.5 rounded-full border-2 border-white bg-ok-bd" />}
+    <header className="sticky top-0 z-20 border-b border-line bg-paper/90 pt-[env(safe-area-inset-top)] backdrop-blur-lg print:hidden">
+      <div className="mx-auto flex max-w-xl items-center justify-between gap-2 px-4 py-2.5">
+        {/* Family profile switcher */}
+        <button type="button" onClick={onProfiles}
+          aria-label={`Switch person. Now showing ${name || 'this diary'}.`}
+          className="flex min-h-12 min-w-0 items-center gap-2 rounded-full border border-line-strong bg-card py-1 pl-1 pr-4 text-ink transition active:scale-[.97]">
+          <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-brand text-lg font-extrabold text-on-brand">
+            {initialOf(name)}
+          </span>
+          <span className="truncate text-lg font-bold">{name || 'Me'}</span>
+        </button>
+
+        <div className="flex shrink-0 gap-1.5">
+          <button type="button" onClick={onToggleTheme} aria-label={dark ? 'Switch to Day mode' : 'Switch to Night mode'}
+            aria-pressed={dark} className={iconBtn}>
+            {dark ? <SunIcon size={26} /> : <MoonIcon size={24} />}
           </button>
-          <button type="button" onClick={onShare} aria-label="Share this app with a friend" className={`${iconBtn} text-brand`}>
-            <ShareIcon />
+          {showClock && <button type="button" onClick={onReminders} aria-label={clockLabel}
+            className={`${iconBtn} ${clockRinging ? 'animate-ring border-due bg-due-bg text-due-ink' : ''}`}>
+            <AlarmIcon size={26} />
+            {clockOn && <span className="absolute right-0 top-0 size-3.5 rounded-full bg-done ring-2 ring-paper" />}
+          </button>}
+          <button type="button" onClick={onShare} aria-label="Share this app with a friend" className={iconBtn}>
+            <ShareIcon size={24} />
           </button>
         </div>
       </div>
