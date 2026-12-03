@@ -254,7 +254,8 @@ function Diary({ profile, theme, onProfiles, onStopFollowing }) {
   return (
     <>
       <div className="min-h-dvh print:hidden">
-        <Header name={settings.name} onProfiles={onProfiles} dark={theme.dark} onAppearance={() => setSheet({ type: 'appearance' })} />
+        <Header name={settings.name} onProfiles={onProfiles} dark={theme.dark} onAppearance={() => setSheet({ type: 'appearance' })}
+          onShare={tab === 'today' ? () => setSheet({ type: 'share' }) : undefined} />
         <main className="mx-auto max-w-xl px-4 pb-[calc(9rem+env(safe-area-inset-bottom))] pt-5">
           {content}
         </main>

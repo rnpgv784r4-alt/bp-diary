@@ -1,6 +1,34 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { MILESTONES } from '../lib/streak.js'
 import { TRANSLATION, nkjvLink } from '../data/verses.js'
+import { startCalmMusic, stopCalmMusic } from '../lib/calmMusic.js'
+import { readJSON, writeJSON } from '../lib/storage.js'
+
+const MUSIC_KEY = 'bpdiary.music'
+
+function MusicToggle() {
+  const [on, setOn] = useState(false)
+
+  useEffect(() => {
+    let alive = true
+    if (readJSON(MUSIC_KEY, true)) startCalmMusic().then((ok) => alive && setOn(ok))
+    const onHide = () => { if (document.hidden) { stopCalmMusic(); setOn(false) } }
+    document.addEventListener('visibilitychange', onHide)
+    return () => { alive = false; document.removeEventListener('visibilitychange', onHide); stopCalmMusic() }
+  }, [])
+
+  const toggle = async () => {
+    if (on) { stopCalmMusic(); setOn(false); writeJSON(MUSIC_KEY, false) }
+    else { const ok = await startCalmMusic(); setOn(ok); writeJSON(MUSIC_KEY, true) }
+  }
+
+  return (
+    <button type="button" onClick={toggle} aria-pressed={on}
+      className="relative z-10 ml-auto flex min-h-12 items-center gap-1.5 rounded-full border-2 border-[#582248]/40 bg-[#f4ecfb]/80 px-4 text-base font-bold text-[#582248] transition active:scale-[.97]">
+      <span aria-hidden="true">{on ? '♫' : '♪'}</span>{on ? 'Music on' : 'Play music'}
+    </button>
+  )
+}
 
 function Stars() {
   const stars = useMemo(
@@ -83,6 +111,7 @@ export default function EveningBlessing({ verse, isFavorite, onToggleFavorite, s
       className="night-bg fixed inset-0 z-[60] overflow-y-auto px-5 pb-[calc(24px+env(safe-area-inset-bottom))] pt-[calc(24px+env(safe-area-inset-top))] text-[#361631]">
       <Stars />
       <div className="relative mx-auto max-w-lg text-center">
+        <div className="flex justify-end"><MusicToggle /></div>
         <div className="moon mx-auto mb-5 mt-2 size-28 rounded-full" aria-hidden="true" />
         <h1 id="bless-h" tabIndex={-1} className="mb-2 text-3xl font-extrabold text-[#361631]">
           Good night{name ? `, ${name}` : ''}
@@ -131,7 +160,7 @@ export default function EveningBlessing({ verse, isFavorite, onToggleFavorite, s
 
         <button type="button" onClick={onClose}
           className="mt-5 flex min-h-12 w-full items-center justify-center rounded-2xl border-[3px] border-[#582248] bg-[#582248] px-5 text-lg font-extrabold text-white">
-          Sleep well 💤
+          Return home
         </button>
       </div>
     </div>
