@@ -114,7 +114,7 @@ export default function DoctorReport({ readings, settings, toast }) {
           <p className="mb-3 text-base text-ink-soft">
             {fmtDate(data.from)} – {fmtDate(data.to)} · {data.list.length} readings
           </p>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-[repeat(auto-fit,minmax(min(8.5rem,100%),1fr))] gap-3">
             {[
               ['Overall average', data.overall],
               ['Average pulse', data.pulse ? `${data.pulse} bpm` : '–'],
@@ -123,7 +123,7 @@ export default function DoctorReport({ readings, settings, toast }) {
             ].map(([k, v]) => (
               <div key={k} className="rounded-2xl border-2 border-brand-line bg-brand-soft p-3">
                 <span className="block text-base font-bold">{k}</span>
-                <span className="block text-2xl font-extrabold">{v}</span>
+                <span className="block whitespace-nowrap text-[min(1.5rem,6.4vw)] font-extrabold tabular-nums">{v}</span>
               </div>
             ))}
           </div>
