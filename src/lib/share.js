@@ -94,29 +94,63 @@ export async function deliverPdf(file) {
   return 'downloaded'
 }
 
-/**
- * Sends the family code with simple joining steps (share sheet, or copy as a fallback).
- * Must be called straight from a tap so the phone allows the share sheet.
- */
-export async function shareFamilyCode({ code, name, toast }) {
+/** First message: the invite and joining steps. The code itself follows in a second message. */
+export function familyInviteText(name) {
   const app = appUrl()
-  const text =
+  return (
+    `📩 Your family code is coming in a separate message right after this one.\n\n` +
     `${name ? `${name} invited you` : 'You’re invited'} to follow their blood pressure diary in My BP Diary.\n\n` +
-    `Family code: ${code}\n\n` +
     `How to join:\n` +
     `1. Open ${app} (on iPhone use Safari) and add it to your Home Screen.\n` +
     `2. Open it from the Home Screen and tap your name at the top.\n` +
-    `3. Tap “Follow with a family code”, paste the code, and tap Follow.\n` +
+    `3. Tap “Follow with a family code”, paste the code from the next message, and tap Follow.\n` +
     `4. Tap “Turn on notifications” to hear about each new reading.\n\n` +
-    `Full step-by-step guide: ${new URL('family-guide.html', app).href}\n\n` +
-    `Please keep this code private.`
+    `Step-by-step guide with pictures: ${new URL('family-guide.html', app).href}`
+  )
+}
+
+/** Second message: only the code, so it's easy to press, hold and copy. */
+export const familyCodeText = (code) => code
+
+/**
+ * Opens the phone's share sheet with `text`.
+ * Returns 'shared', 'cancelled', 'blocked' (the phone wants a fresh tap first),
+ * 'copied' (no share sheet on this device: copied instead) or 'failed'.
+ */
+export async function shareText(title, text, { copyFallback = true } = {}) {
   if (navigator.share) {
     try {
-      await navigator.share({ title: 'My BP Diary family code', text })
-      return
+      await navigator.share({ title, text })
+      return 'shared'
     } catch (e) {
-      if (e?.name === 'AbortError') return
+      if (e?.name === 'AbortError') return 'cancelled'
+      if (e?.name === 'NotAllowedError') return 'blocked'
     }
   }
-  toast((await copyText(text)) ? 'Code copied. Paste it into a message.' : code)
+  if (!copyFallback) return 'failed'
+  return (await copyText(text)) ? 'copied' : 'failed'
+}
+
+/**
+ * Sends the family invite, then the code as a second message, automatically.
+ * Call straight from a tap. Resolves 'done', or 'needs-tap' when the phone
+ * wouldn't open a second share sheet on its own (then show one "Send the code" button).
+ */
+export async function sendFamilyInvite({ code, name, toast }) {
+  const first = await shareText('My BP Diary invite', familyInviteText(name))
+  if (first === 'cancelled') return 'cancelled'
+  if (first === 'failed' || first === 'blocked') {
+    toast('Couldn’t open sharing. Please try again.')
+    return 'cancelled'
+  }
+  if (first === 'copied') {
+    toast('Invite copied. Paste it into a message, then send the code next.')
+    return 'needs-tap'
+  }
+  const second = await shareText('My BP Diary family code', familyCodeText(code), { copyFallback: false })
+  if (second === 'shared') {
+    toast('Invite and code sent')
+    return 'done'
+  }
+  return 'needs-tap'
 }

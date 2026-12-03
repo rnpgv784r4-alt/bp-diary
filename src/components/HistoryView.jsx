@@ -1,3 +1,4 @@
+import { EMOJI, ReactionChips } from './Reactions.jsx'
 import { useMemo, useState } from 'react'
 import { CATEGORIES, categorize } from '../lib/bpCategories.js'
 import { addDays, dayKey, fmtFullDate, fmtMonthDay, fmtTime, keyToDate, startOfDay } from '../lib/dates.js'
@@ -32,7 +33,7 @@ function Stars() {
   )
 }
 
-export default function HistoryView({ readings, now, onOpenReading }) {
+export default function HistoryView({ readings, now, onOpenReading, reactions = {}, myReactions = {} }) {
   const [rangeId, setRangeId] = useState('week')
   const [selected, setSelected] = useState(null)
   const range = RANGES.find((r) => r.id === rangeId)
@@ -182,6 +183,10 @@ export default function HistoryView({ readings, now, onOpenReading }) {
                           <span>{r.pulse ? <>Pulse <b>{r.pulse}</b> bpm</> : <span className="text-ink-soft">Pulse not recorded</span>}</span>
                         </span>
                         <span className="mt-1 block text-lg text-ink-soft">{notes.length ? notes.join(' · ') : 'No notes recorded'}</span>
+                        <ReactionChips list={reactions[r.id]} className="mt-2" />
+                        {myReactions[r.id] && (
+                          <span className="mt-2 block text-lg font-bold">You reacted {EMOJI[myReactions[r.id]]}</span>
+                        )}
                       </span>
                     </button>
                   </li>

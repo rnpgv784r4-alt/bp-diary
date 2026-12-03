@@ -8,6 +8,7 @@
 //   { action: 'key' }                                  → { publicKey }
 //   { action: 'notify', code, ownerKey, events: [...] } → { sent, failed }   (to followers)
 //   { action: 'followed', code, follower }              → { sent, failed }   (to the owner)
+//   { action: 'reacted', code, followerId, readingId }  → { sent, failed }   (to the owner)
 //
 // The notification keys are made automatically the first time and kept in the
 // database (table push_config), which only this function can read.
@@ -134,6 +135,18 @@ export function followedMessage(follower) {
   }
 }
 
+export function reactedMessage(job) {
+  const who = String(job.name || '').trim() || 'A family member'
+  const r = job.reading || {}
+  const session = r.session === 'evening' ? 'evening' : 'morning'
+  const nums = r.systolic ? ` (${r.systolic}/${r.diastolic})` : ''
+  return job.emoji === 'worried'
+    ? { type: 'family', tag: `bp-react-${who}`, title: `😳 ${who} is worried about your ${session} reading${nums}`,
+        body: 'They reacted with 😳. You might want to give them a call.' }
+    : { type: 'family', tag: `bp-react-${who}`, title: `❤️ ${who} loved your ${session} reading${nums}`,
+        body: 'They reacted with ❤️.' }
+}
+
 // ------------------------------------------------------------ database ----
 async function rpc(fn, args) {
   const url = Deno.env.get('SUPABASE_URL')
@@ -153,6 +166,29 @@ async function loadKeys() {
   if (cfg?.public_key) return cfg
   const made = await makeVapidKeys()
   return rpc('bp_push_config', { p_public_key: made.publicKey, p_private_jwk: made.privateJwk })
+}
+
+/** Sends one message to every phone in `subs`; forgets phones that are gone. */
+async function sendToAll(subs, msg, req) {
+  if (!subs.length || !msg) return { sent: 0, failed: 0 }
+  const keys = await loadKeys()
+  const origin = req.headers.get('origin') || ''
+  const subject = /^https:\/\//.test(origin) ? origin : 'mailto:bp-diary@users.noreply.github.com'
+  let sent = 0
+  let failed = 0
+  const gone = new Set()
+  await Promise.all(subs.map(async (sub) => {
+    try {
+      const res = await sendPush(sub, msg, keys, subject)
+      if (res.ok) sent++
+      else failed++
+      if (res.gone) gone.add(sub.endpoint)
+    } catch {
+      failed++
+    }
+  }))
+  if (gone.size) await rpc('bp_push_drop', { p_endpoints: [...gone] }).catch(() => {})
+  return { sent, failed }
 }
 
 // ------------------------------------------------------------- server ----
@@ -205,6 +241,16 @@ export async function handle(req) {
       })))
       if (gone.size) await rpc('bp_push_drop', { p_endpoints: [...gone] }).catch(() => {})
       return reply(200, { sent, failed })
+    }
+
+    if (body?.action === 'reacted') {
+      const { code, followerId, readingId } = body
+      if (typeof code !== 'string' || code.length > 40 || typeof followerId !== 'string' || followerId.length > 64 ||
+          typeof readingId !== 'string' || readingId.length > 64) {
+        return reply(400, { error: 'bad request' })
+      }
+      const job = await rpc('bp_react_job', { p_code: code, p_follower_id: followerId, p_reading_id: readingId })
+      return reply(200, await sendToAll(job?.subs || [], job?.subs?.length ? reactedMessage(job) : null, req))
     }
 
     if (body?.action === 'followed') {

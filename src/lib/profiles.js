@@ -34,3 +34,13 @@ export function deleteProfileData(id) {
     try { localStorage.removeItem(k) } catch { /* ignore */ }
   })
 }
+
+/** This phone's own name (first diary that isn't someone you follow), for "who's following" and reactions. */
+export function myName() {
+  const list = loadProfiles(readJSON(PROFILES_KEY, null))
+  const own = list.find((p) => p.kind !== 'follow')
+  return own ? profileName(own.id) : ''
+}
+
+export const newFollowerId = () =>
+  (crypto.randomUUID ? crypto.randomUUID() : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 14)}`)

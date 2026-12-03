@@ -1,7 +1,6 @@
 import { useState } from 'react'
 import { turnOffFollowerNotices, turnOnFollowerNotices } from '../lib/push.js'
 import { useStoredState } from '../lib/storage.js'
-import { shareFamilyCode } from '../lib/share.js'
 import { fmtCode } from '../lib/sync.js'
 import SyncBadge from './SyncBadge.jsx'
 import { btnPrimary, btnSecondary, card } from './ui.js'
@@ -16,7 +15,7 @@ const why = (e) =>
  * Owner: turn sharing on/off, see + share the code, make a new code.
  * Follower: shows whose diary this is, refresh, stop following.
  */
-export default function FamilySharing({ fam, name, toast, onStopFollowing, alertsKey }) {
+export default function FamilySharing({ fam, name, toast, onStopFollowing, alertsKey, onShareCode }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [followAlerts, setFollowAlerts] = useStoredState(alertsKey || 'bpdiary.ownerAlerts.unused', false)
@@ -62,7 +61,7 @@ export default function FamilySharing({ fam, name, toast, onStopFollowing, alert
   /* ---------- Mom's phone ---------- */
   const code = fam.sync?.code ? fmtCode(fam.sync.code) : ''
 
-  const shareCode = () => shareFamilyCode({ code, name, toast })
+  const shareCode = () => onShareCode?.()
 
   if (!fam.sharing) {
     return (
@@ -97,7 +96,7 @@ export default function FamilySharing({ fam, name, toast, onStopFollowing, alert
       {error && <p role="alert" className="mb-3 rounded-2xl bg-s2-bg p-3 font-bold text-s2-ink">{error}</p>}
 
       <p className="mb-4 text-base text-ink-soft">
-        &ldquo;Share the code&rdquo; sends the code with simple joining steps.{' '}
+        &ldquo;Share the code&rdquo; sends an invite with simple joining steps, then your code as a second message.{' '}
         <a href="./family-guide.html" target="_blank" rel="noopener" className="font-bold text-brand underline underline-offset-4">
           See what they&rsquo;ll be asked to do
         </a>

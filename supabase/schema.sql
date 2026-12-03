@@ -190,6 +190,7 @@ begin
   update public.families set share_code_hash = public.bp_hash(p_new_code), updated_at = now() where id = fid;
   -- Phones that followed with the old code stop getting notifications too.
   delete from public.push_subs where family_id = fid and role = 'follower';
+  delete from public.followers where family_id = fid;
   return true;
 end;
 $$;
@@ -368,7 +369,7 @@ begin
     raise exception 'not allowed' using errcode = '42501';
   end if;
   delete from public.follow_notices n where n.at < now() - interval '1 day';
-  if (select count(*) from public.follow_notices n where n.family_id = fid and n.at > now() - interval '1 hour') >= 10 then
+  if (select count(*) from public.follow_notices n where n.family_id = fid and n.kind = 'follow' and n.at > now() - interval '1 hour') >= 10 then
     return jsonb_build_object('subs', '[]'::jsonb);
   end if;
   insert into public.follow_notices (family_id) values (fid);
@@ -416,3 +417,163 @@ revoke all on function public.bp_follow_job(text) from public, anon, authenticat
 grant execute on function public.bp_follow_job(text) to service_role;
 grant execute on function public.owner_push(text, text, text, text, text) to anon, authenticated;
 grant execute on function public.owner_unpush(text, text, text) to anon, authenticated;
+
+-- =========================================== followers and reactions ====
+-- Each phone that follows a family has a random follower id and a display name,
+-- so the diary owner can see who follows and who reacted to a reading.
+
+alter table public.follow_notices add column if not exists kind text not null default 'follow';
+
+create table if not exists public.followers (
+  family_id   uuid not null references public.families(id) on delete cascade,
+  follower_id text not null check (length(follower_id) between 16 and 64),
+  name        text not null default '' check (length(name) <= 40),
+  since       timestamptz not null default now(),
+  last_seen   timestamptz not null default now(),
+  primary key (family_id, follower_id)
+);
+
+create table if not exists public.reactions (
+  family_id   uuid not null references public.families(id) on delete cascade,
+  reading_id  text not null check (length(reading_id) <= 64),
+  follower_id text not null check (length(follower_id) between 16 and 64),
+  name        text not null default '' check (length(name) <= 40),
+  emoji       text not null check (emoji in ('heart', 'worried')),
+  at          timestamptz not null default now(),
+  primary key (family_id, reading_id, follower_id)
+);
+create index if not exists reactions_family_at on public.reactions (family_id, at);
+
+alter table public.followers enable row level security;
+alter table public.reactions enable row level security;
+revoke all on public.followers from anon, authenticated;
+revoke all on public.reactions from anon, authenticated;
+
+-- A family member's phone says who it is (called when following and on each refresh).
+create or replace function public.register_follower(p_code text, p_follower_id text, p_name text)
+returns boolean
+language plpgsql security definer
+set search_path = ''
+as $$
+declare
+  fid uuid := (select f.id from public.families f where f.share_code_hash = public.bp_hash(p_code));
+  nm text := left(btrim(regexp_replace(coalesce(p_name, ''), '[[:cntrl:]<>]', '', 'g')), 40);
+begin
+  if fid is null then
+    raise exception 'not allowed' using errcode = '42501';
+  end if;
+  if not exists (select 1 from public.followers x where x.family_id = fid and x.follower_id = p_follower_id)
+     and (select count(*) from public.followers x where x.family_id = fid) >= 50 then
+    raise exception 'too many followers' using errcode = '53400';
+  end if;
+  insert into public.followers (family_id, follower_id, name)
+  values (fid, p_follower_id, nm)
+  on conflict (family_id, follower_id) do update set name = excluded.name, last_seen = now();
+  update public.reactions r set name = nm where r.family_id = fid and r.follower_id = p_follower_id and r.name <> nm;
+  return true;
+end;
+$$;
+
+-- A family member stops following.
+create or replace function public.unregister_follower(p_code text, p_follower_id text)
+returns boolean
+language sql security definer
+set search_path = ''
+as $$
+  delete from public.followers x
+  using public.families f
+  where x.family_id = f.id and f.share_code_hash = public.bp_hash(p_code) and x.follower_id = p_follower_id
+  returning true
+$$;
+
+-- A family member reacts to a reading: 'heart' (glad), 'worried', or null to take it back.
+create or replace function public.react(p_code text, p_follower_id text, p_reading_id text, p_emoji text)
+returns boolean
+language plpgsql security definer
+set search_path = ''
+as $$
+declare
+  fid uuid := (select f.id from public.families f where f.share_code_hash = public.bp_hash(p_code));
+  nm text;
+begin
+  select x.name into nm from public.followers x where x.family_id = fid and x.follower_id = p_follower_id;
+  if fid is null or nm is null then
+    raise exception 'not allowed' using errcode = '42501';
+  end if;
+  if not exists (select 1 from public.readings r where r.family_id = fid and r.id = p_reading_id and not r.deleted) then
+    raise exception 'no such reading' using errcode = '22023';
+  end if;
+  if p_emoji is null then
+    delete from public.reactions r where r.family_id = fid and r.reading_id = p_reading_id and r.follower_id = p_follower_id;
+  else
+    insert into public.reactions (family_id, reading_id, follower_id, name, emoji)
+    values (fid, p_reading_id, p_follower_id, nm, p_emoji)
+    on conflict (family_id, reading_id, follower_id) do update set emoji = excluded.emoji, name = excluded.name, at = now();
+  end if;
+  return true;
+end;
+$$;
+
+-- The diary owner: who follows, and recent reactions (needs the owner key).
+create or replace function public.owner_feed(p_code text, p_owner_key text)
+returns jsonb
+language plpgsql stable security definer
+set search_path = ''
+as $$
+declare
+  fid uuid := public.bp_owner_family(p_code, p_owner_key);
+begin
+  if fid is null then
+    raise exception 'not allowed' using errcode = '42501';
+  end if;
+  return jsonb_build_object(
+    'followers', coalesce((
+      select jsonb_agg(jsonb_build_object('id', x.follower_id, 'name', x.name, 'since', x.since, 'last_seen', x.last_seen) order by x.since)
+      from public.followers x where x.family_id = fid), '[]'::jsonb),
+    'reactions', coalesce((
+      select jsonb_agg(jsonb_build_object('reading_id', r.reading_id, 'follower_id', r.follower_id, 'name', r.name, 'emoji', r.emoji, 'at', r.at) order by r.at)
+      from public.reactions r where r.family_id = fid and r.at > now() - interval '400 days'), '[]'::jsonb)
+  );
+end;
+$$;
+
+-- Server only: a family member just reacted. Returns who, what, and the owner's phones
+-- (no phones after 30 reaction notices in an hour).
+create or replace function public.bp_react_job(p_code text, p_follower_id text, p_reading_id text)
+returns jsonb
+language plpgsql security definer
+set search_path = ''
+as $$
+declare
+  fid uuid := (select f.id from public.families f where f.share_code_hash = public.bp_hash(p_code));
+  rx record;
+begin
+  if fid is null then
+    raise exception 'not allowed' using errcode = '42501';
+  end if;
+  select r.name, r.emoji into rx from public.reactions r
+  where r.family_id = fid and r.reading_id = p_reading_id and r.follower_id = p_follower_id;
+  if rx.emoji is null then
+    return jsonb_build_object('subs', '[]'::jsonb);
+  end if;
+  if (select count(*) from public.follow_notices n where n.family_id = fid and n.kind = 'react' and n.at > now() - interval '1 hour') >= 30 then
+    return jsonb_build_object('subs', '[]'::jsonb);
+  end if;
+  insert into public.follow_notices (family_id, kind) values (fid, 'react');
+  return jsonb_build_object(
+    'name', rx.name,
+    'emoji', rx.emoji,
+    'reading', (select jsonb_build_object('session', r.session, 'systolic', r.systolic, 'diastolic', r.diastolic)
+                from public.readings r where r.family_id = fid and r.id = p_reading_id),
+    'subs', coalesce((
+      select jsonb_agg(jsonb_build_object('endpoint', s.endpoint, 'p256dh', s.p256dh, 'auth', s.auth))
+      from public.push_subs s where s.family_id = fid and s.role = 'owner'), '[]'::jsonb));
+end;
+$$;
+
+revoke all on function public.bp_react_job(text, text, text) from public, anon, authenticated;
+grant execute on function public.bp_react_job(text, text, text) to service_role;
+grant execute on function public.register_follower(text, text, text) to anon, authenticated;
+grant execute on function public.unregister_follower(text, text) to anon, authenticated;
+grant execute on function public.react(text, text, text, text) to anon, authenticated;
+grant execute on function public.owner_feed(text, text) to anon, authenticated;

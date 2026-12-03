@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { supabase, syncAvailable } from './supabase.js'
 import { useStoredState } from './storage.js'
+import { myName, newFollowerId } from './profiles.js'
 
 /*
  * Family sync (offline first)
@@ -11,7 +12,8 @@ import { useStoredState } from './storage.js'
  *
  * Stored per profile under keys.sync:
  *   Mom (owner):     { code, ownerKey, pushed: [ids], deletes: [readings], name, lastSync }
- *   Family (follow): { code, follow: true, lastSync }
+ *   Family (follow): { code, follow: true, lastSync, followerId, reactions: { readingId: 'heart' | 'worried' } }
+ * The owner's view of followers and reactions is cached under keys.sync + '.feed'.
  */
 
 // ------------------------------------------------------------ codes ----
@@ -100,6 +102,12 @@ function useBroadcast(code, onPing) {
   return useCallback(() => {
     chRef.current?.send({ type: 'broadcast', event: 'changed', payload: { at: Date.now() } })
   }, [])
+}
+
+/** Best effort: tell the diary owner this phone stopped following. */
+export function unregisterFollower(code, followerId) {
+  if (!syncAvailable || !code || !followerId) return
+  rpc('unregister_follower', { p_code: normCode(code), p_follower_id: followerId }).catch(() => {})
 }
 
 /** Best effort: if the notification service isn't set up yet, readings still sync normally. */
@@ -192,6 +200,10 @@ export function useFamilySync({ kind, keys, readings, setReadings, name, setSett
     try {
       const fam = await fetchFamily(s.code)
       setReadings(fam.readings)
+      // Say who this phone is, so the diary owner can see their followers.
+      const followerId = s.followerId || newFollowerId()
+      if (!s.followerId) setSync((cur) => (cur ? { ...cur, followerId } : cur))
+      rpc('register_follower', { p_code: normCode(s.code), p_follower_id: followerId, p_name: s.myName || myName() || 'Family member' }).catch(() => {})
       if (fam.name) setSettings((cur) => ({ ...cur, name: fam.name }))
       const at = Date.now()
       setSync((cur) => (cur ? { ...cur, lastSync: at } : cur))
@@ -204,7 +216,26 @@ export function useFamilySync({ kind, keys, readings, setReadings, name, setSett
     }
   }, [kind, setReadings, setSettings, setSync]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  pingRef.current = useBroadcast(sharing || following ? sync.code : null, following ? refresh : null)
+  /* ---------- Mom's phone: who follows, and their reactions ---------- */
+  const [feed, setFeed] = useStoredState(`${keys.sync}.feed`, { followers: [], reactions: [] })
+  const loadFeed = useCallback(async () => {
+    const s = ref.current.sync
+    if (!syncAvailable || kind !== 'own' || !s?.code || !s.ownerKey) return
+    try {
+      const data = await rpc('owner_feed', { p_code: normCode(s.code), p_owner_key: s.ownerKey })
+      if (data) setFeed({ followers: data.followers || [], reactions: data.reactions || [] })
+    } catch { /* keep the last list */ }
+  }, [kind, setFeed])
+
+  const reactions = useMemo(() => {
+    const map = {}
+    if (sharing) {
+      for (const r of feed.reactions || []) (map[r.reading_id] ||= []).push({ name: r.name, emoji: r.emoji, at: r.at })
+    }
+    return map
+  }, [sharing, feed])
+
+  pingRef.current = useBroadcast(sharing || following ? sync.code : null, following ? refresh : sharing ? loadFeed : null)
 
   // Upload shortly after any change (new reading, deletion, name change)
   useEffect(() => {
@@ -216,7 +247,7 @@ export function useFamilySync({ kind, keys, readings, setReadings, name, setSett
   // Retry / refresh when the phone comes back online or the app is reopened, and every few minutes
   useEffect(() => {
     if (!sharing && !following) return undefined
-    const run = () => (sharing ? doPush() : refresh())
+    const run = () => (sharing ? (doPush(), loadFeed()) : refresh())
     const onVis = () => !document.hidden && run()
     window.addEventListener('online', run)
     document.addEventListener('visibilitychange', onVis)
@@ -227,7 +258,7 @@ export function useFamilySync({ kind, keys, readings, setReadings, name, setSett
       document.removeEventListener('visibilitychange', onVis)
       clearInterval(id)
     }
-  }, [sharing, following, doPush, refresh])
+  }, [sharing, following, doPush, refresh, loadFeed])
 
   /* ---------- Actions ---------- */
   const enable = useCallback(async () => {
@@ -258,8 +289,9 @@ export function useFamilySync({ kind, keys, readings, setReadings, name, setSett
       await rpc('delete_family', { p_code: normCode(s.code), p_owner_key: s.ownerKey })
     }
     setSync(null)
+    setFeed({ followers: [], reactions: [] })
     setStatus({ state: 'off' })
-  }, [setSync])
+  }, [setSync, setFeed])
 
   /** Call after saving ('new') or editing ('edit') a reading: re-uploads it and notifies family phones. */
   const noteChange = useCallback((id, change) => {
@@ -270,6 +302,29 @@ export function useFamilySync({ kind, keys, readings, setReadings, name, setSett
       pushed: change === 'edit' ? (cur.pushed || []).filter((x) => x !== id) : cur.pushed,
       notify: [...(cur.notify || []).filter((n) => n.id !== id), { id, kind: change }].slice(-10),
     } : cur))
+  }, [kind, setSync])
+
+  /** Family member: react to a reading with 'heart', 'worried', or null to take it back. */
+  const react = useCallback(async (readingId, emoji) => {
+    const s = ref.current.sync
+    if (kind !== 'follow' || !s?.code) return
+    const followerId = s.followerId || newFollowerId()
+    const prev = s.reactions?.[readingId] || null
+    setSync((cur) => (cur ? { ...cur, followerId, reactions: { ...(cur.reactions || {}), [readingId]: emoji || undefined } } : cur))
+    try {
+      const code = normCode(s.code)
+      if (!s.followerId) await rpc('register_follower', { p_code: code, p_follower_id: followerId, p_name: s.myName || myName() || 'Family member' })
+      await rpc('react', { p_code: code, p_follower_id: followerId, p_reading_id: readingId, p_emoji: emoji || null })
+      pingRef.current?.()
+      if (emoji) {
+        try {
+          supabase.functions.invoke('notify-family', { body: { action: 'reacted', code, followerId, readingId } }).catch(() => {})
+        } catch { /* optional */ }
+      }
+    } catch (e) {
+      setSync((cur) => (cur ? { ...cur, reactions: { ...(cur.reactions || {}), [readingId]: prev || undefined } } : cur))
+      throw e
+    }
   }, [kind, setSync])
 
   /** Call before removing a reading so the deletion reaches family phones too. */
@@ -292,5 +347,10 @@ export function useFamilySync({ kind, keys, readings, setReadings, name, setSett
     refresh: following ? refresh : doPush,
     noteDelete,
     noteChange,
+    followers: sharing ? feed.followers || [] : [],
+    reactions,
+    myReactions: following ? sync.reactions || {} : {},
+    react,
+    loadFeed,
   }
 }

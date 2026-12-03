@@ -25,13 +25,15 @@ import { dueSessions, notifSupported, showReminder, syncStateToSW } from './lib/
 import { shareApp } from './lib/share.js'
 import { mergeSettings, readJSON, useStoredState, writeJSON } from './lib/storage.js'
 import { useTheme } from './lib/theme.js'
-import { CURRENT_PROFILE_KEY, DEFAULT_PROFILE, PROFILES_KEY, deleteProfileData, keysFor, loadProfiles, newProfileId, profileName } from './lib/profiles.js'
+import { CURRENT_PROFILE_KEY, DEFAULT_PROFILE, PROFILES_KEY, deleteProfileData, keysFor, loadProfiles, newFollowerId, newProfileId, profileName } from './lib/profiles.js'
 import WhoIsCheckingModal from './components/WhoIsCheckingModal.jsx'
 import FamilySharing from './components/FamilySharing.jsx'
 import Appearance from './components/Appearance.jsx'
 import SyncBadge from './components/SyncBadge.jsx'
-import { fmtCode, normCode, useFamilySync } from './lib/sync.js'
-import { shareFamilyCode } from './lib/share.js'
+import { fmtCode, normCode, unregisterFollower, useFamilySync } from './lib/sync.js'
+import ShareCodeSheet from './components/ShareCodeSheet.jsx'
+import FollowersCard from './components/FollowersCard.jsx'
+import { sendFamilyInvite } from './lib/share.js'
 import { syncAvailable } from './lib/supabase.js'
 import { bestStreak, currentStreak, dayComplete, latestFor } from './lib/streak.js'
 
@@ -77,12 +79,19 @@ function Diary({ profile, theme, onProfiles, onStopFollowing }) {
     return () => window.removeEventListener('bpdiary:save-failed', warn)
   }, [toast])
 
+  // Invite + code, sent as two messages. Must run straight from the tap.
+  const inviteFamily = () => {
+    if (!fam.sync?.code) return
+    sendFamilyInvite({ code: fmtCode(fam.sync.code), name: settings.name, toast })
+      .then((r) => r === 'needs-tap' && setSheet({ type: 'sharecode' }))
+  }
+
   // "Share family code" from the Who's checking? panel.
   useEffect(() => {
     const onShare = () => {
       if (readOnly) return
       if (fam.sharing && fam.sync?.code) {
-        shareFamilyCode({ code: fmtCode(fam.sync.code), name: settings.name, toast })
+        inviteFamily()
         return
       }
       setScreen(null)
@@ -237,7 +246,8 @@ function Diary({ profile, theme, onProfiles, onStopFollowing }) {
   } else if (screen?.type === 'about') {
     content = <AboutTracker settings={settings} onClose={() => setScreen(null)} />
   } else if (tab === 'history') {
-    content = <HistoryView readings={readings} now={now} onOpenReading={(r) => setSheet({ type: 'reading', reading: r })} />
+    content = <HistoryView readings={readings} now={now} onOpenReading={(r) => setSheet({ type: 'reading', reading: r })}
+      reactions={fam.reactions} myReactions={fam.myReactions} />
   } else if (tab === 'doctor') {
     content = <DoctorReport readings={readings} settings={settings} toast={toast} />
   } else if (tab === 'me' && readOnly) {
@@ -252,7 +262,9 @@ function Diary({ profile, theme, onProfiles, onStopFollowing }) {
     content = (
       <Settings settings={settings} setSettings={setSettings} readings={readings} setReadings={setReadings}
         favorites={favorites} setFavorites={setFavorites} toast={toast} theme={theme} onReminders={() => setScreen({ type: 'reminders' })}
-        familySlot={<div id="family-sharing"><FamilySharing fam={fam} name={settings.name} toast={toast} alertsKey={`${KEYS.sync}.ownerAlerts`} /></div>} />
+        topSlot={fam.sharing ? <FollowersCard followers={fam.followers} onInvite={inviteFamily} /> : null}
+        familySlot={<div id="family-sharing"><FamilySharing fam={fam} name={settings.name} toast={toast} alertsKey={`${KEYS.sync}.ownerAlerts`}
+          onShareCode={inviteFamily} /></div>} />
     )
   } else {
     content = (
@@ -337,6 +349,9 @@ function Diary({ profile, theme, onProfiles, onStopFollowing }) {
         />
       )}
 
+      {sheet?.type === 'sharecode' && fam.sync?.code && (
+        <ShareCodeSheet code={fmtCode(fam.sync.code)} toast={toast} onClose={() => setSheet(null)} />
+      )}
       {sheet?.type === 'appearance' && <AppearanceSheet theme={theme} onClose={() => setSheet(null)} />}
       {sheet?.type === 'share' && (
         <ShareSheet onClose={() => setSheet(null)} familyAvailable={syncAvailable} readOnly={readOnly}
@@ -348,7 +363,10 @@ function Diary({ profile, theme, onProfiles, onStopFollowing }) {
           onApp={() => { setSheet(null); onShare() }} />
       )}
       {sheet?.type === 'reading' && (
-        <ReadingDetails reading={sheet.reading} onClose={() => setSheet(null)} onDelete={readOnly ? null : deleteReading} />
+        <ReadingDetails reading={sheet.reading} onClose={() => setSheet(null)} onDelete={readOnly ? null : deleteReading}
+          reactions={fam.reactions[sheet.reading.id]} who={settings.name} toast={toast}
+          mine={readOnly && fam.following ? fam.myReactions[sheet.reading.id] || null : undefined}
+          onReact={readOnly && fam.following ? fam.react : null} />
       )}
 
       <Toast message={toastMsg} />
@@ -383,7 +401,9 @@ export default function App() {
       : `Remove ${who} and all of their readings from this phone? This can't be undone.`
     if (!window.confirm(msg)) return
     if (p.kind === 'follow') {
-      const code = readJSON(keysFor(p.id).sync, {})?.code
+      const fs = readJSON(keysFor(p.id).sync, {}) || {}
+      unregisterFollower(fs.code, fs.followerId)
+      const code = fs.code
       if (code && readJSON(`${keysFor(p.id).sync}.alerts`, false)) turnOffFamilyNotifications(code).catch(() => {})
       try { localStorage.removeItem(`${keysFor(p.id).sync}.alerts`) } catch { /* ignore */ }
     }
@@ -398,14 +418,18 @@ export default function App() {
     const existing = profiles.find((p) => p.kind === 'follow' && normCode(readJSON(keysFor(p.id).sync, {})?.code || '') === normCode(code))
     const id = existing?.id || newProfileId()
     const keys = keysFor(id)
-    writeJSON(keys.sync, { code, follow: true, lastSync: Date.now() })
+    const prev = existing ? readJSON(keys.sync, {}) : {}
+    // The name family will see: this phone's own diary that was open when following.
+    const me = profiles.find((p) => p.id === activeId && p.kind !== 'follow') || profiles.find((p) => p.kind !== 'follow')
+    const myName = (me ? profileName(me.id) : '') || prev?.myName || ''
+    writeJSON(keys.sync, { code, follow: true, lastSync: Date.now(), followerId: prev?.followerId || newFollowerId(),
+      reactions: prev?.reactions || {}, myName })
     writeJSON(keys.readings, readings)
     writeJSON(keys.settings, mergeSettings({ name: name || 'Family member' }))
     if (!existing) {
       setProfiles((list) => [...list, { id, kind: 'follow' }])
       // Let the diary owner know someone new is following (with this phone's own name).
-      const me = profiles.find((p) => p.id === activeId && p.kind !== 'follow') || profiles.find((p) => p.kind !== 'follow')
-      noticeFollowed(code, me ? profileName(me.id) : '')
+      noticeFollowed(code, myName)
     }
     switchTo(id)
   }

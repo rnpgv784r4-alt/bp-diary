@@ -3,6 +3,7 @@ import { addDays, dayKey, fmtClock, fmtDayShort, fmtFullDate, fmtTime, timeToday
 import { tagLabel } from '../lib/summaryText.js'
 import { AlarmIcon, CheckIcon, ChevronIcon, FlameIcon, MoonSolidIcon, PencilIcon, PlusIcon, ShareIcon, SunSolidIcon } from './Icons.jsx'
 import FamilyAlerts from './FamilyAlerts.jsx'
+import { ReactionBar, ReactionChips } from './Reactions.jsx'
 import InstallPrompt from './InstallPrompt.jsx'
 import SceneArt from './SceneArt.jsx'
 import SyncBadge from './SyncBadge.jsx'
@@ -115,6 +116,12 @@ export default function TodayView({
               </span>
             </p>
             <p className="m-0 mt-2 text-lg text-ink-soft">{notes.length ? notes.join(' · ') : 'No notes recorded'}</p>
+            {fam.reactions?.[last.id]?.length > 0 && (
+              <span className="mt-3 block">
+                <span className="mb-1 block text-lg text-ink-soft">Family reactions</span>
+                <ReactionChips list={fam.reactions[last.id]} />
+              </span>
+            )}
           </div>
           <SceneArt dark={dark} />
         </button>
@@ -128,6 +135,10 @@ export default function TodayView({
           </div>
           <SceneArt dark={dark} />
         </div>
+      )}
+
+      {last && readOnly && fam.following && (
+        <ReactionBar reading={last} who={name} mine={fam.myReactions[last.id] || null} onReact={fam.react} toast={toast} />
       )}
 
       {/* The answer to "When do I take the next one?" */}

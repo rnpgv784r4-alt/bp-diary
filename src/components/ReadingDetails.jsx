@@ -3,9 +3,10 @@ import { fmtFullDate, fmtTime } from '../lib/dates.js'
 import { tagLabel } from '../lib/summaryText.js'
 import { TrashIcon } from './Icons.jsx'
 import Sheet from './Sheet.jsx'
+import { ReactionBar, ReactionChips } from './Reactions.jsx'
 
 /** Everything about one reading. Delete lives here (with confirmation), away from the list. */
-export default function ReadingDetails({ reading: r, onClose, onDelete }) {
+export default function ReadingDetails({ reading: r, onClose, onDelete, reactions, mine, onReact, who, toast }) {
   const d = new Date(r.ts)
   const cat = CATEGORIES[categorize(r.sys, r.dia)]
   const notes = (r.tags || []).map(tagLabel)
@@ -34,6 +35,17 @@ export default function ReadingDetails({ reading: r, onClose, onDelete }) {
           <dd className="m-0 text-xl">{notes.length ? notes.join(' · ') : 'No notes recorded'}</dd>
         </div>
       </dl>
+      {reactions?.length > 0 && (
+        <div className="mt-4">
+          <p className="m-0 mb-2 text-lg text-ink-soft">Family reactions</p>
+          <ReactionChips list={reactions} />
+        </div>
+      )}
+      {onReact && (
+        <div className="mt-5">
+          <ReactionBar reading={r} who={who} mine={mine} onReact={onReact} toast={toast} compact />
+        </div>
+      )}
       {onDelete && (
         <button type="button" onClick={() => onDelete(r)}
           className="mt-6 flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl border-2 border-s2-bd bg-paper px-4 text-lg font-bold text-s2-ink transition active:scale-[.98]">
