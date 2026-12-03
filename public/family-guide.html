@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'none'" />
+  <meta name="referrer" content="no-referrer" />
+  <meta name="theme-color" content="#fff7f0" />
+  <title>Following a family member · My BP Diary</title>
+  <link rel="icon" type="image/png" href="./icons/icon-192.png" />
+  <style>
+    :root { --paper:#fff7f0; --card:#fff0df; --sunk:#ffe2c8; --ink:#34152e; --soft:#6b4a63; --plum:#582248; --line:#e9c9a8; }
+    * { box-sizing: border-box; }
+    html { font-size: 20px; -webkit-text-size-adjust: 100%; }
+    body { margin: 0; background: var(--paper); color: var(--ink); line-height: 1.5;
+           font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+           padding: calc(16px + env(safe-area-inset-top)) 18px calc(32px + env(safe-area-inset-bottom)); }
+    main { max-width: 34rem; margin: 0 auto; }
+    .brand { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }
+    .brand img { width: 52px; height: 52px; border-radius: 12px; }
+    .brand span { font-weight: 800; font-size: 1.1rem; }
+    h1 { font-size: 1.9rem; line-height: 1.15; margin: 12px 0 6px; }
+    .lead { font-size: 1.05rem; color: var(--soft); margin: 0 0 20px; }
+    section { background: var(--card); border-radius: 24px; padding: 20px 20px 8px; margin: 0 0 16px; }
+    h2 { font-size: 1.3rem; margin: 0 0 10px; }
+    ol { margin: 0; padding: 0; list-style: none; counter-reset: step; }
+    ol li { counter-increment: step; position: relative; padding: 0 0 14px 2.6rem; }
+    ol li::before { content: counter(step); position: absolute; left: 0; top: 0; width: 1.8rem; height: 1.8rem;
+                    border-radius: 50%; background: var(--plum); color: #fff; font-weight: 800; font-size: .9rem;
+                    display: flex; align-items: center; justify-content: center; }
+    b { font-weight: 800; }
+    .note { font-size: .9rem; color: var(--soft); }
+    .tip { background: var(--sunk); border-radius: 16px; padding: 12px 14px; margin: 4px 0 14px; font-size: .95rem; }
+    ul { margin: 0 0 14px; padding-left: 1.2rem; }
+    ul li { margin-bottom: 8px; }
+    .open { display: block; text-align: center; background: var(--plum); color: #fff; text-decoration: none;
+            font-weight: 800; font-size: 1.1rem; border-radius: 18px; padding: 16px; margin: 4px 0 20px; }
+    .open:focus-visible { outline: 4px solid #c9b3e3; outline-offset: 3px; }
+    footer { font-size: .85rem; color: var(--soft); text-align: center; margin-top: 24px; }
+  </style>
+</head>
+<body>
+<main>
+  <div class="brand"><img src="./icons/icon-192.png" alt="" /><span>My BP Diary</span></div>
+  <h1>See a family member&rsquo;s blood pressure diary</h1>
+  <p class="lead">Someone shared their <b>family code</b> with you. With it you can see their readings on your phone and get a notification each time they log one. You can look, but you can&rsquo;t change anything.</p>
+
+  <a class="open" href="./">Open My BP Diary</a>
+
+  <section>
+    <h2>1. Put the app on your Home Screen</h2>
+    <p class="note" style="margin-top:0">iPhone</p>
+    <ol>
+      <li>Open the link in <b>Safari</b> (not Chrome or another app).</li>
+      <li>Tap the <b>Share</b> button (a square with an arrow pointing up).</li>
+      <li>Scroll down and tap <b>Add to Home Screen</b>, then <b>Add</b>.</li>
+    </ol>
+    <p class="note">Android</p>
+    <ol>
+      <li>Open the link in <b>Chrome</b>.</li>
+      <li>Tap the <b>&#8942;</b> menu at the top right, then <b>Add to Home screen</b> or <b>Install app</b>.</li>
+    </ol>
+    <div class="tip">Always open the app from the <b>heart-and-clock icon</b> on your Home Screen. On iPhone, notifications only work from there.</div>
+  </section>
+
+  <section>
+    <h2>2. Follow with the family code</h2>
+    <ol>
+      <li>In the message you were sent, press and hold the code (it looks like <b>ABCD-EFGH-JKMN</b>) and tap <b>Copy</b>.</li>
+      <li>Open My BP Diary from your Home Screen. If it asks your name, type it and tap <b>Continue</b>.</li>
+      <li>Tap <b>your name</b> at the top left. The &ldquo;Who&rsquo;s checking?&rdquo; panel opens.</li>
+      <li>Tap <b>Follow with a family code</b>, paste the code, and tap <b>Follow</b>.</li>
+    </ol>
+    <div class="tip">Their diary opens. A purple bar at the top says <b>&ldquo;Viewing [name] (Shared)&rdquo;</b> so you always know whose readings you&rsquo;re looking at.</div>
+  </section>
+
+  <section>
+    <h2>3. Turn on notifications</h2>
+    <ol>
+      <li>While viewing their diary, tap <b>Turn on notifications</b> on the Today page.</li>
+      <li>When your phone asks, tap <b>Allow</b>.</li>
+    </ol>
+    <div class="tip">You&rsquo;ll get a message like &ldquo;&#9728;&#65039; Mom logged the morning reading: 128/82&rdquo;, and another if a reading is changed. A very high reading adds &ldquo;Please check in.&rdquo;</div>
+  </section>
+
+  <section>
+    <h2>Good to know</h2>
+    <ul>
+      <li><b>Switch between diaries:</b> tap the name at the top, then tap whose diary you want. Your own readings are kept separate.</li>
+      <li><b>Stop following:</b> tap the name at the top, then the trash can next to their name.</li>
+      <li><b>&ldquo;This family code no longer works&rdquo;:</b> they made a new code. Ask them to send it again.</li>
+      <li><b>No notifications?</b> Make sure you opened the app from the Home Screen, and check <b>Settings &rarr; Notifications &rarr; BP Diary</b> is allowed. iPhones need iOS 16.4 or newer.</li>
+      <li><b>Keep the code private.</b> Anyone with it can see the readings, so don&rsquo;t post it publicly.</li>
+    </ul>
+  </section>
+
+  <p class="note">This diary is for keeping track at home and sharing with family. It doesn&rsquo;t replace medical care. In an emergency, call 911.</p>
+
+  <footer>My BP Diary</footer>
+</main>
+</body>
+</html>

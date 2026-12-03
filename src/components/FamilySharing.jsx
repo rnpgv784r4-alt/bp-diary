@@ -58,9 +58,17 @@ export default function FamilySharing({ fam, name, toast, onStopFollowing }) {
   const code = fam.sync?.code ? fmtCode(fam.sync.code) : ''
 
   async function shareCode() {
+    const app = appUrl()
     const text =
-      `Here’s my family code for My BP Diary, so you can see my blood pressure readings: ${code}\n\n` +
-      `Open ${appUrl()}, tap the name at the top, then “Follow with a family code”.`
+      `${name ? `${name} invited you` : 'You’re invited'} to follow their blood pressure diary in My BP Diary.\n\n` +
+      `Family code: ${code}\n\n` +
+      `How to join:\n` +
+      `1. Open ${app} (on iPhone use Safari) and add it to your Home Screen.\n` +
+      `2. Open it from the Home Screen and tap your name at the top.\n` +
+      `3. Tap “Follow with a family code”, paste the code, and tap Follow.\n` +
+      `4. Tap “Turn on notifications” to hear about each new reading.\n\n` +
+      `Full step-by-step guide: ${new URL('family-guide.html', app).href}\n\n` +
+      `Please keep this code private.`
     if (navigator.share) {
       try {
         await navigator.share({ title: 'My BP Diary family code', text })
@@ -103,6 +111,13 @@ export default function FamilySharing({ fam, name, toast, onStopFollowing }) {
       </div>
 
       {error && <p role="alert" className="mb-3 rounded-2xl bg-s2-bg p-3 font-bold text-s2-ink">{error}</p>}
+
+      <p className="mb-4 text-base text-ink-soft">
+        &ldquo;Share the code&rdquo; sends the code with simple joining steps.{' '}
+        <a href="./family-guide.html" target="_blank" rel="noopener" className="font-bold text-brand underline underline-offset-4">
+          See what they&rsquo;ll be asked to do
+        </a>
+      </p>
 
       <div className="space-y-3">
         <button type="button" className={btnPrimary} onClick={shareCode}>Share the code</button>
