@@ -7,6 +7,7 @@ import Footer from './components/Footer.jsx'
 import Header from './components/Header.jsx'
 import HistoryList from './components/HistoryList.jsx'
 import InstallPrompt from './components/InstallPrompt.jsx'
+import Welcome from './components/Welcome.jsx'
 import ReadingForm from './components/ReadingForm.jsx'
 import Reminders from './components/Reminders.jsx'
 import Settings from './components/Settings.jsx'
@@ -144,7 +145,9 @@ export default function App() {
     const blessing = r.session === 'evening' && cat !== 'crisis'
     content = (
       <section aria-labelledby="res-h">
-        <h1 id="res-h" tabIndex={-1} className="mb-4 text-2xl font-extrabold">Reading Saved ✓</h1>
+        <h1 id="res-h" tabIndex={-1} className="mb-4 text-2xl font-extrabold">
+          {settings.name ? `Thank you, ${settings.name}! Saved ✓` : 'Reading Saved ✓'}
+        </h1>
         <FeedbackCard reading={r} target={settings.target} />
         <div className="space-y-3">
           {cat === 'crisis' && (
@@ -244,6 +247,15 @@ export default function App() {
             setFavorites((f) => (f.includes(verse.ref) ? f.filter((x) => x !== verse.ref) : [...f, verse.ref]))
           }
           onClose={goHome}
+        />
+      )}
+
+      {!settings.name && (
+        <Welcome
+          onDone={(name) => {
+            setSettings((s) => ({ ...s, name }))
+            toast(`Nice to meet you, ${name}!`)
+          }}
         />
       )}
 

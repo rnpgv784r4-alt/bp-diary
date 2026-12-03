@@ -60,7 +60,7 @@ export default function Settings({ settings, setSettings, readings, setReadings,
 
       <form onSubmit={save} className={`${card} mb-5 space-y-4`}>
         <div>
-          <label htmlFor="s-name" className="mb-1 block text-lg font-extrabold">Your first name</label>
+          <label htmlFor="s-name" className="mb-1 block text-lg font-extrabold">What should we call you?</label>
           <input id="s-name" className={textCls} autoComplete="given-name" value={form.name} onChange={set('name')} />
         </div>
         <div>
