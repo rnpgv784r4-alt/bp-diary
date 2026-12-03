@@ -12,7 +12,7 @@ import ShareSheet from './components/ShareSheet.jsx'
 import ReadingDetails from './components/ReadingDetails.jsx'
 import Welcome from './components/Welcome.jsx'
 import ReadingForm from './components/ReadingForm.jsx'
-import { turnOffFamilyNotifications } from './lib/push.js'
+import { noticeFollowed, turnOffFamilyNotifications } from './lib/push.js'
 import Reminders from './components/Reminders.jsx'
 import Settings from './components/Settings.jsx'
 import { ChartIcon, ChevronIcon, DoctorIcon, HomeIcon, MeIcon } from './components/Icons.jsx'
@@ -252,7 +252,7 @@ function Diary({ profile, theme, onProfiles, onStopFollowing }) {
     content = (
       <Settings settings={settings} setSettings={setSettings} readings={readings} setReadings={setReadings}
         favorites={favorites} setFavorites={setFavorites} toast={toast} theme={theme} onReminders={() => setScreen({ type: 'reminders' })}
-        familySlot={<div id="family-sharing"><FamilySharing fam={fam} name={settings.name} toast={toast} /></div>} />
+        familySlot={<div id="family-sharing"><FamilySharing fam={fam} name={settings.name} toast={toast} alertsKey={`${KEYS.sync}.ownerAlerts`} /></div>} />
     )
   } else {
     content = (
@@ -401,7 +401,12 @@ export default function App() {
     writeJSON(keys.sync, { code, follow: true, lastSync: Date.now() })
     writeJSON(keys.readings, readings)
     writeJSON(keys.settings, mergeSettings({ name: name || 'Family member' }))
-    if (!existing) setProfiles((list) => [...list, { id, kind: 'follow' }])
+    if (!existing) {
+      setProfiles((list) => [...list, { id, kind: 'follow' }])
+      // Let the diary owner know someone new is following (with this phone's own name).
+      const me = profiles.find((p) => p.id === activeId && p.kind !== 'follow') || profiles.find((p) => p.kind !== 'follow')
+      noticeFollowed(code, me ? profileName(me.id) : '')
+    }
     switchTo(id)
   }
   const activeProfile = profiles.find((p) => p.id === activeId) || { id: activeId }

@@ -6,7 +6,8 @@
 // written with the built-in Web Crypto API, so there is nothing else to install.
 //
 //   { action: 'key' }                                  → { publicKey }
-//   { action: 'notify', code, ownerKey, events: [...] } → { sent, failed }
+//   { action: 'notify', code, ownerKey, events: [...] } → { sent, failed }   (to followers)
+//   { action: 'followed', code, follower }              → { sent, failed }   (to the owner)
 //
 // The notification keys are made automatically the first time and kept in the
 // database (table push_config), which only this function can read.
@@ -123,6 +124,16 @@ export function message(name, r, kind) {
         body: `${r.systolic}/${r.diastolic} (${cat})${pulse}.${severe}` }
 }
 
+export function followedMessage(follower) {
+  const who = String(follower || '').replace(/[\u0000-\u001f\u007f<>]/g, '').trim().slice(0, 40) || 'Someone'
+  return {
+    type: 'family',
+    tag: 'bp-follow',
+    title: `👋 ${who} is now following your diary`,
+    body: 'They can see your readings. Don’t recognize them? Make a new code under Me → Family sharing.',
+  }
+}
+
 // ------------------------------------------------------------ database ----
 async function rpc(fn, args) {
   const url = Deno.env.get('SUPABASE_URL')
@@ -192,6 +203,35 @@ export async function handle(req) {
           failed++
         }
       })))
+      if (gone.size) await rpc('bp_push_drop', { p_endpoints: [...gone] }).catch(() => {})
+      return reply(200, { sent, failed })
+    }
+
+    if (body?.action === 'followed') {
+      const { code, follower } = body
+      if (typeof code !== 'string' || code.length > 40 || (follower != null && typeof follower !== 'string')) {
+        return reply(400, { error: 'bad request' })
+      }
+      const job = await rpc('bp_follow_job', { p_code: code })
+      const subs = job?.subs || []
+      if (!subs.length) return reply(200, { sent: 0, failed: 0 })
+      const keys = await loadKeys()
+      const origin = req.headers.get('origin') || ''
+      const subject = /^https:\/\//.test(origin) ? origin : 'mailto:bp-diary@users.noreply.github.com'
+      const msg = followedMessage(follower)
+      let sent = 0
+      let failed = 0
+      const gone = new Set()
+      await Promise.all(subs.map(async (sub) => {
+        try {
+          const res = await sendPush(sub, msg, keys, subject)
+          if (res.ok) sent++
+          else failed++
+          if (res.gone) gone.add(sub.endpoint)
+        } catch {
+          failed++
+        }
+      }))
       if (gone.size) await rpc('bp_push_drop', { p_endpoints: [...gone] }).catch(() => {})
       return reply(200, { sent, failed })
     }

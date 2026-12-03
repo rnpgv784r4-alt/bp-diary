@@ -39,8 +39,8 @@ async function rpc(fn, args) {
   return data
 }
 
-/** Asks permission (must be called from a tap) and registers this phone for the family's notifications. */
-export async function turnOnFamilyNotifications(code) {
+/** Asks permission (must be called from a tap) and returns this phone's push subscription. */
+async function phoneSubscription() {
   if (!pushSupported()) {
     throw fail(isIos() && !isStandalone()
       ? 'On iPhone, open the app from your Home Screen first, then try again.'
@@ -54,15 +54,45 @@ export async function turnOnFamilyNotifications(code) {
     const key = await serverKey()
     sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64urlToBytes(key) })
   }
-  const j = sub.toJSON()
+  return sub.toJSON()
+}
+
+async function currentEndpoint() {
+  if (!pushSupported()) return null
+  const reg = await navigator.serviceWorker.ready
+  return (await reg.pushManager.getSubscription())?.endpoint || null
+}
+
+/** Family member: get a notification when the diary owner saves or edits a reading. */
+export async function turnOnFamilyNotifications(code) {
+  const j = await phoneSubscription()
   await rpc('follow_push', { p_code: normCode(code), p_endpoint: j.endpoint, p_p256dh: j.keys.p256dh, p_auth: j.keys.auth })
   return true
 }
 
 /** Stops this phone's notifications for one family (other families it follows keep theirs). */
 export async function turnOffFamilyNotifications(code) {
-  if (!pushSupported()) return
-  const reg = await navigator.serviceWorker.ready
-  const sub = await reg.pushManager.getSubscription()
-  if (sub) await rpc('unfollow_push', { p_code: normCode(code), p_endpoint: sub.endpoint })
+  const endpoint = await currentEndpoint()
+  if (endpoint) await rpc('unfollow_push', { p_code: normCode(code), p_endpoint: endpoint })
+}
+
+/** Diary owner: get a notification when someone starts following. */
+export async function turnOnFollowerNotices(code, ownerKey) {
+  const j = await phoneSubscription()
+  await rpc('owner_push', { p_code: normCode(code), p_owner_key: ownerKey, p_endpoint: j.endpoint, p_p256dh: j.keys.p256dh, p_auth: j.keys.auth })
+  return true
+}
+
+export async function turnOffFollowerNotices(code, ownerKey) {
+  const endpoint = await currentEndpoint()
+  if (endpoint) await rpc('owner_unpush', { p_code: normCode(code), p_owner_key: ownerKey, p_endpoint: endpoint })
+}
+
+/** Best effort: tells the diary owner that someone just followed them. */
+export function noticeFollowed(code, follower) {
+  try {
+    supabase?.functions
+      .invoke('notify-family', { body: { action: 'followed', code: normCode(code), follower: follower || '' } })
+      .catch(() => {})
+  } catch { /* optional */ }
 }

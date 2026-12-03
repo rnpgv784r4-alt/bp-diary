@@ -188,6 +188,8 @@ begin
     raise exception 'code too short' using errcode = '22023';
   end if;
   update public.families set share_code_hash = public.bp_hash(p_new_code), updated_at = now() where id = fid;
+  -- Phones that followed with the old code stop getting notifications too.
+  delete from public.push_subs where family_id = fid and role = 'follower';
   return true;
 end;
 $$;
@@ -233,6 +235,20 @@ create table if not exists public.push_subs (
   created_at timestamptz not null default now(),
   primary key (family_id, endpoint)
 );
+-- 'follower' = family member's phone; 'owner' = the diary owner's phone (told when someone follows).
+alter table public.push_subs add column if not exists role text not null default 'follower';
+do $$ begin
+  alter table public.push_subs add constraint push_subs_role check (role in ('follower', 'owner'));
+exception when duplicate_object then null; end $$;
+
+-- When someone followed (used to limit "new follower" notices to 10 an hour per family).
+create table if not exists public.follow_notices (
+  family_id uuid not null references public.families(id) on delete cascade,
+  at        timestamptz not null default now()
+);
+create index if not exists follow_notices_family_at on public.follow_notices (family_id, at);
+alter table public.follow_notices enable row level security;
+revoke all on public.follow_notices from anon, authenticated;
 
 -- The server's own notification keys (made automatically the first time they're needed).
 create table if not exists public.push_config (
@@ -301,8 +317,64 @@ begin
       where r.family_id = fid and r.id = any (p_ids[1:5]) and not r.deleted), '[]'::jsonb),
     'subs', coalesce((
       select jsonb_agg(jsonb_build_object('endpoint', s.endpoint, 'p256dh', s.p256dh, 'auth', s.auth))
-      from public.push_subs s where s.family_id = fid), '[]'::jsonb)
+      from public.push_subs s where s.family_id = fid and s.role = 'follower'), '[]'::jsonb)
   );
+end;
+$$;
+
+-- The owner's phone signs up to hear when someone follows (needs the owner key).
+create or replace function public.owner_push(p_code text, p_owner_key text, p_endpoint text, p_p256dh text, p_auth text)
+returns boolean
+language plpgsql security definer
+set search_path = ''
+as $$
+declare
+  fid uuid := public.bp_owner_family(p_code, p_owner_key);
+begin
+  if fid is null then
+    raise exception 'not allowed' using errcode = '42501';
+  end if;
+  if (select count(*) from public.push_subs s where s.family_id = fid and s.role = 'owner' and s.endpoint <> p_endpoint) >= 5 then
+    raise exception 'too many phones' using errcode = '53400';
+  end if;
+  insert into public.push_subs (family_id, endpoint, p256dh, auth, role)
+  values (fid, p_endpoint, p_p256dh, p_auth, 'owner')
+  on conflict (family_id, endpoint) do update set p256dh = excluded.p256dh, auth = excluded.auth, role = 'owner';
+  return true;
+end;
+$$;
+
+create or replace function public.owner_unpush(p_code text, p_owner_key text, p_endpoint text)
+returns boolean
+language sql security definer
+set search_path = ''
+as $$
+  delete from public.push_subs s
+  where s.family_id = public.bp_owner_family(p_code, p_owner_key) and s.endpoint = p_endpoint and s.role = 'owner'
+  returning true
+$$;
+
+-- Server only: someone just followed with this code. Returns the owner's phones
+-- (none if the code is wrong, or after 10 notices in the last hour).
+create or replace function public.bp_follow_job(p_code text)
+returns jsonb
+language plpgsql security definer
+set search_path = ''
+as $$
+declare
+  fid uuid := (select f.id from public.families f where f.share_code_hash = public.bp_hash(p_code));
+begin
+  if fid is null then
+    raise exception 'not allowed' using errcode = '42501';
+  end if;
+  delete from public.follow_notices n where n.at < now() - interval '1 day';
+  if (select count(*) from public.follow_notices n where n.family_id = fid and n.at > now() - interval '1 hour') >= 10 then
+    return jsonb_build_object('subs', '[]'::jsonb);
+  end if;
+  insert into public.follow_notices (family_id) values (fid);
+  return jsonb_build_object('subs', coalesce((
+    select jsonb_agg(jsonb_build_object('endpoint', s.endpoint, 'p256dh', s.p256dh, 'auth', s.auth))
+    from public.push_subs s where s.family_id = fid and s.role = 'owner'), '[]'::jsonb));
 end;
 $$;
 
@@ -340,3 +412,7 @@ grant execute on function public.bp_push_drop(text[]) to service_role;
 grant execute on function public.bp_push_config(text, jsonb) to service_role;
 grant execute on function public.follow_push(text, text, text, text) to anon, authenticated;
 grant execute on function public.unfollow_push(text, text) to anon, authenticated;
+revoke all on function public.bp_follow_job(text) from public, anon, authenticated;
+grant execute on function public.bp_follow_job(text) to service_role;
+grant execute on function public.owner_push(text, text, text, text, text) to anon, authenticated;
+grant execute on function public.owner_unpush(text, text, text) to anon, authenticated;
