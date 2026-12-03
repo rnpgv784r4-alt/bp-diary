@@ -30,7 +30,8 @@ import WhoIsCheckingModal from './components/WhoIsCheckingModal.jsx'
 import FamilySharing from './components/FamilySharing.jsx'
 import Appearance from './components/Appearance.jsx'
 import SyncBadge from './components/SyncBadge.jsx'
-import { normCode, useFamilySync } from './lib/sync.js'
+import { fmtCode, normCode, useFamilySync } from './lib/sync.js'
+import { shareFamilyCode } from './lib/share.js'
 import { syncAvailable } from './lib/supabase.js'
 import { bestStreak, currentStreak, dayComplete, latestFor } from './lib/streak.js'
 
@@ -75,6 +76,23 @@ function Diary({ profile, theme, onProfiles, onStopFollowing }) {
     window.addEventListener('bpdiary:save-failed', warn)
     return () => window.removeEventListener('bpdiary:save-failed', warn)
   }, [toast])
+
+  // "Share family code" from the Who's checking? panel.
+  useEffect(() => {
+    const onShare = () => {
+      if (readOnly) return
+      if (fam.sharing && fam.sync?.code) {
+        shareFamilyCode({ code: fmtCode(fam.sync.code), name: settings.name, toast })
+        return
+      }
+      setScreen(null)
+      setTab('me')
+      toast('Turn on family sharing first to get your code.')
+      setTimeout(() => document.getElementById('family-sharing')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 150)
+    }
+    window.addEventListener('bpdiary:share-code', onShare)
+    return () => window.removeEventListener('bpdiary:share-code', onShare)
+  }, [readOnly, fam.sharing, fam.sync, settings.name, toast])
 
   // Keep the screen fresh (greeting, ringing clock, new day) and check reminders every minute.
   useEffect(() => {
@@ -269,7 +287,9 @@ function Diary({ profile, theme, onProfiles, onStopFollowing }) {
     <>
       <div className="min-h-dvh print:hidden">
         <Header name={settings.name} onProfiles={onProfiles} dark={theme.dark} onAppearance={() => setSheet({ type: 'appearance' })}
-          onShare={tab === 'today' ? () => setSheet({ type: 'share' }) : undefined} shared={readOnly} />
+          onShare={tab === 'today' && !screen ? () => setSheet({ type: 'share' }) : undefined}
+          onHome={tab === 'today' && !screen ? undefined : () => { setSheet(null); goHome(); window.scrollTo(0, 0) }}
+          shared={readOnly} />
         <main className="mx-auto max-w-xl px-4 pb-[calc(9rem+env(safe-area-inset-bottom))] pt-5">
           {content}
         </main>
@@ -392,7 +412,11 @@ export default function App() {
         onStopFollowing={() => remove(activeProfile, { switchAway: true })} />
       {sheetOpen && (
         <WhoIsCheckingModal profiles={named} currentId={activeId} onSwitch={switchTo} onAdd={add} onRemove={(p) => remove(p)}
-          onClose={() => setSheetOpen(false)} canFollow={syncAvailable} onFollowed={follow} />
+          onClose={() => setSheetOpen(false)} canFollow={syncAvailable} onFollowed={follow}
+          onShareCode={activeProfile.kind === 'follow' ? undefined : () => {
+            setSheetOpen(false)
+            window.dispatchEvent(new CustomEvent('bpdiary:share-code'))
+          }} />
       )}
     </>
   )

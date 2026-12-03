@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { appUrl, copyText } from '../lib/share.js'
+import { shareFamilyCode } from '../lib/share.js'
 import { fmtCode } from '../lib/sync.js'
 import SyncBadge from './SyncBadge.jsx'
 import { btnPrimary, btnSecondary, card } from './ui.js'
@@ -57,28 +57,7 @@ export default function FamilySharing({ fam, name, toast, onStopFollowing }) {
   /* ---------- Mom's phone ---------- */
   const code = fam.sync?.code ? fmtCode(fam.sync.code) : ''
 
-  async function shareCode() {
-    const app = appUrl()
-    const text =
-      `${name ? `${name} invited you` : 'You’re invited'} to follow their blood pressure diary in My BP Diary.\n\n` +
-      `Family code: ${code}\n\n` +
-      `How to join:\n` +
-      `1. Open ${app} (on iPhone use Safari) and add it to your Home Screen.\n` +
-      `2. Open it from the Home Screen and tap your name at the top.\n` +
-      `3. Tap “Follow with a family code”, paste the code, and tap Follow.\n` +
-      `4. Tap “Turn on notifications” to hear about each new reading.\n\n` +
-      `Full step-by-step guide: ${new URL('family-guide.html', app).href}\n\n` +
-      `Please keep this code private.`
-    if (navigator.share) {
-      try {
-        await navigator.share({ title: 'My BP Diary family code', text })
-        return
-      } catch (e) {
-        if (e?.name === 'AbortError') return
-      }
-    }
-    toast((await copyText(text)) ? 'Code copied. Paste it into a message.' : code)
-  }
+  const shareCode = () => shareFamilyCode({ code, name, toast })
 
   if (!fam.sharing) {
     return (

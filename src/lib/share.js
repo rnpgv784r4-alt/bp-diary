@@ -93,3 +93,30 @@ export async function deliverPdf(file) {
   downloadBlob(file, file.name)
   return 'downloaded'
 }
+
+/**
+ * Sends the family code with simple joining steps (share sheet, or copy as a fallback).
+ * Must be called straight from a tap so the phone allows the share sheet.
+ */
+export async function shareFamilyCode({ code, name, toast }) {
+  const app = appUrl()
+  const text =
+    `${name ? `${name} invited you` : 'You’re invited'} to follow their blood pressure diary in My BP Diary.\n\n` +
+    `Family code: ${code}\n\n` +
+    `How to join:\n` +
+    `1. Open ${app} (on iPhone use Safari) and add it to your Home Screen.\n` +
+    `2. Open it from the Home Screen and tap your name at the top.\n` +
+    `3. Tap “Follow with a family code”, paste the code, and tap Follow.\n` +
+    `4. Tap “Turn on notifications” to hear about each new reading.\n\n` +
+    `Full step-by-step guide: ${new URL('family-guide.html', app).href}\n\n` +
+    `Please keep this code private.`
+  if (navigator.share) {
+    try {
+      await navigator.share({ title: 'My BP Diary family code', text })
+      return
+    } catch (e) {
+      if (e?.name === 'AbortError') return
+    }
+  }
+  toast((await copyText(text)) ? 'Code copied. Paste it into a message.' : code)
+}

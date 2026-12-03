@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import FollowFamily from './FollowFamily.jsx'
 import { initialOf } from './Header.jsx'
-import { CheckIcon, CloseIcon, PlusIcon, TrashIcon } from './Icons.jsx'
+import { CheckIcon, CloseIcon, PlusIcon, ShareIcon, TrashIcon } from './Icons.jsx'
 import { btnPrimary, btnSecondary, iconBtn } from './ui.js'
 
 /**
@@ -10,7 +10,7 @@ import { btnPrimary, btnSecondary, iconBtn } from './ui.js'
  *   Family members shared with me   – followed with a family code (view only)
  * One tap on a row switches straight to that diary.
  */
-export default function WhoIsCheckingModal({ profiles, currentId, onSwitch, onAdd, onRemove, onClose, canFollow, onFollowed }) {
+export default function WhoIsCheckingModal({ profiles, currentId, onSwitch, onAdd, onRemove, onClose, canFollow, onFollowed, onShareCode }) {
   const ref = useRef(null)
   const [following, setFollowing] = useState(false)
   useEffect(() => {
@@ -53,6 +53,12 @@ export default function WhoIsCheckingModal({ profiles, currentId, onSwitch, onAd
           {canFollow && (
             <button type="button" onClick={() => setFollowing(true)} className={btnSecondary}>
               Follow with a family code
+            </button>
+          )}
+          {canFollow && onShareCode && (
+            <button type="button" onClick={onShareCode}
+              className="flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl border-2 border-[#582248]/35 bg-[#efe3f8] px-5 py-3 text-xl font-bold text-[#582248] transition active:scale-[.98]">
+              <ShareIcon size={22} /> Share family code
             </button>
           )}
         </div>

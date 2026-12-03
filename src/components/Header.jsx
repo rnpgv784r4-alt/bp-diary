@@ -1,4 +1,4 @@
-import { ChevronIcon, MoonIcon, ShareIcon, SunIcon } from './Icons.jsx'
+import { ChevronIcon, HomeIcon, MoonIcon, ShareIcon, SunIcon } from './Icons.jsx'
 
 export const initialOf = (name) => (name?.trim()?.[0] || '?').toUpperCase()
 
@@ -6,7 +6,7 @@ export const initialOf = (name) => (name?.trim()?.[0] || '?').toUpperCase()
  * Name on the left (opens the family profile switcher),
  * the current appearance on the right as a labeled control ("Day mode" / "Night mode").
  */
-export default function Header({ name, onProfiles, dark, onAppearance, onShare, shared }) {
+export default function Header({ name, onProfiles, dark, onAppearance, onShare, onHome, shared }) {
   return (
     <header className="sticky top-0 z-40 bg-paper/95 pt-[env(safe-area-inset-top)] backdrop-blur-md print:hidden">
       <div className="mx-auto flex max-w-xl flex-wrap items-center justify-between gap-x-2 gap-y-2 px-4 py-2.5">
@@ -30,6 +30,12 @@ export default function Header({ name, onProfiles, dark, onAppearance, onShare, 
             {dark ? <MoonIcon size={16} /> : <SunIcon size={18} />}
             {dark ? 'Night' : 'Day'}
           </button>
+          {onHome && (
+            <button type="button" onClick={onHome} aria-label="Go to the home screen (Today)"
+              className="flex size-11 shrink-0 items-center justify-center rounded-full text-[#582248] transition active:scale-[.92] active:bg-sunk">
+              <HomeIcon size={28} />
+            </button>
+          )}
           {onShare && (
             <button type="button" onClick={onShare} aria-haspopup="dialog" aria-label="Share"
               className="flex size-11 shrink-0 items-center justify-center rounded-full text-[#582248] transition active:scale-[.92] active:bg-sunk">
