@@ -4,7 +4,8 @@ import { CATEGORIES, categorize } from '../lib/bpCategories.js'
 import { addDays, dayKey, fmtFullDate, fmtMonthDay, fmtTime, keyToDate, startOfDay } from '../lib/dates.js'
 import { tagLabel } from '../lib/summaryText.js'
 import BpChart, { BottomMark, TopMark } from './BpChart.jsx'
-import { ChevronIcon } from './Icons.jsx'
+import { ChevronIcon, MoonSolidIcon, SunSolidIcon } from './Icons.jsx'
+import { bestStreak } from '../lib/streak.js'
 
 const RANGES = [
   { id: 'week', label: '7 days', days: 7 },
@@ -33,7 +34,8 @@ function Stars() {
   )
 }
 
-export default function HistoryView({ readings, now, onOpenReading, reactions = {}, myReactions = {} }) {
+export default function HistoryView({ readings, now, onOpenReading, reactions = {}, myReactions = {}, target }) {
+  const best = useMemo(() => bestStreak(readings), [readings])
   const [rangeId, setRangeId] = useState('week')
   const [selected, setSelected] = useState(null)
   const range = RANGES.find((r) => r.id === rangeId)
@@ -143,6 +145,26 @@ export default function HistoryView({ readings, now, onOpenReading, reactions = 
           </div>
           <p className="m-0 mt-3 text-lg">
             Average: <b className="tabular-nums">{avg(list, 'sys')}/{avg(list, 'dia')}</b> mmHg from {list.length} {list.length === 1 ? 'reading' : 'readings'}
+          </p>
+          {/* Morning vs evening averages, target and best streak (restored from the first version) */}
+          <div className="mt-3 grid grid-cols-[repeat(auto-fit,minmax(min(8.5rem,100%),1fr))] gap-3">
+            {[['morning', SunSolidIcon, 'Morning'], ['evening', MoonSolidIcon, 'Evening']].map(([s, Icon, label]) => {
+              const part = list.filter((r) => r.session === s)
+              return (
+                <div key={s} className="rounded-2xl border-2 border-line bg-paper p-3">
+                  <span className="flex items-center gap-1.5 text-base font-bold">
+                    <span aria-hidden="true" className={s === 'morning' ? 'text-[#a86200]' : 'text-[#582248]'}><Icon size={20} /></span>
+                    {label} avg
+                  </span>
+                  <span className="block whitespace-nowrap text-[min(1.75rem,7vw)] font-extrabold tabular-nums">
+                    {part.length ? `${avg(part, 'sys')}/${avg(part, 'dia')}` : '–'}
+                  </span>
+                </div>
+              )
+            })}
+          </div>
+          <p className="m-0 mt-3 text-base text-ink-soft">
+            Target: under {target?.sys ?? 120}/{target?.dia ?? 80} · Best streak: {best} {best === 1 ? 'day' : 'days'}
           </p>
         </div>
       )}

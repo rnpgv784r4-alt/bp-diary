@@ -33,6 +33,7 @@ import SyncBadge from './components/SyncBadge.jsx'
 import { fmtCode, normCode, unregisterFollower, useFamilySync } from './lib/sync.js'
 import ShareCodeSheet from './components/ShareCodeSheet.jsx'
 import FollowersCard from './components/FollowersCard.jsx'
+import MyDoctors from './components/MyDoctors.jsx'
 import { sendFamilyInvite } from './lib/share.js'
 import { syncAvailable } from './lib/supabase.js'
 import { bestStreak, currentStreak, dayComplete, latestFor } from './lib/streak.js'
@@ -248,9 +249,10 @@ function Diary({ profile, theme, onProfiles, onStopFollowing }) {
     content = <AboutTracker settings={settings} onClose={() => setScreen(null)} />
   } else if (tab === 'history') {
     content = <HistoryView readings={readings} now={now} onOpenReading={(r) => setSheet({ type: 'reading', reading: r })}
-      reactions={fam.reactions} myReactions={fam.myReactions} />
+      reactions={fam.reactions} myReactions={fam.myReactions} target={settings.target} />
   } else if (tab === 'doctor') {
-    content = <DoctorReport readings={readings} settings={settings} toast={toast} />
+    content = <DoctorReport readings={readings} settings={settings} toast={toast}
+      doctorsSlot={readOnly ? null : <MyDoctors settings={settings} setSettings={setSettings} toast={toast} />} />
   } else if (tab === 'me' && readOnly) {
     content = (
       <section aria-labelledby="me-h">
@@ -263,6 +265,7 @@ function Diary({ profile, theme, onProfiles, onStopFollowing }) {
     content = (
       <Settings settings={settings} setSettings={setSettings} readings={readings} setReadings={setReadings}
         favorites={favorites} setFavorites={setFavorites} toast={toast} theme={theme} onReminders={() => setScreen({ type: 'reminders' })}
+        onDoctors={() => { setTab('doctor'); window.scrollTo(0, 0) }}
         topSlot={fam.sharing ? <FollowersCard followers={fam.followers} onInvite={inviteFamily} /> : null}
         familySlot={<div id="family-sharing"><FamilySharing fam={fam} name={settings.name} toast={toast} alertsKey={`${KEYS.sync}.ownerAlerts`}
           onShareCode={inviteFamily} /></div>} />

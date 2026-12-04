@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom'
 import { CATEGORIES, CATEGORY_ORDER } from '../lib/bpCategories.js'
 import { fmtDate } from '../lib/dates.js'
 import { makePdfReport, preloadPdf } from '../lib/pdfReport.js'
+import { doctorsOf, typeLabel } from '../lib/doctors.js'
 import { copyText, deliverPdf } from '../lib/share.js'
 import { RANGES, buildReportData, buildSummaryText, readingLine, rowFor } from '../lib/summaryText.js'
 import { btnPrimary, btnSecondary, card } from './ui.js'
@@ -18,6 +19,9 @@ function PrintReport({ data, settings }) {
         {fmtDate(data.from)} to {fmtDate(data.to)} · Generated {fmtDate(new Date())}
         {settings.doctorName && <> · Prepared for {settings.doctorName}</>}
       </p>
+      {doctorsOf(settings).length > 0 && (
+        <p className="m-0">Care team: {doctorsOf(settings).map((d) => `${typeLabel(d)}: ${d.name || '-'}${d.phone ? ` (${d.phone})` : ''}`).join(' · ')}</p>
+      )}
       <div className="my-3 grid grid-cols-3 gap-2 border border-black p-3">
         <div><b>Overall avg:</b> {data.overall} mmHg</div>
         <div><b>Morning avg:</b> {data.morning ?? '-'}</div>
@@ -48,7 +52,7 @@ function PrintReport({ data, settings }) {
   )
 }
 
-export default function DoctorReport({ readings, settings, toast }) {
+export default function DoctorReport({ readings, settings, toast, doctorsSlot }) {
   const [days, setDays] = useState(30)
   const [busy, setBusy] = useState(false)
   const [ready, setReady] = useState(null) // a finished PDF waiting for a second tap
@@ -94,6 +98,7 @@ export default function DoctorReport({ readings, settings, toast }) {
     <section aria-labelledby="doc-h">
       <h1 id="doc-h" tabIndex={-1} className="mb-1 text-2xl font-extrabold">Doctor Report</h1>
       <p className="mb-4">A clean report to upload to MyChart or another patient portal, or to bring to your visit.</p>
+      {doctorsSlot}
 
       <div role="group" aria-label="Which readings to include" className="mb-4 grid grid-cols-2 gap-3">
         {RANGES.map((r) => (

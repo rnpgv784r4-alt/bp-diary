@@ -73,6 +73,12 @@ export const PlusIcon = (p) => <Svg stroke={3} {...p}><path d="M12 5v14" /><path
 export const MinusIcon = (p) => <Svg stroke={3} {...p}><path d="M5 12h14" /></Svg>
 export const CloseIcon = (p) => <Svg stroke={2.5} {...p}><path d="M6 6l12 12" /><path d="M18 6 6 18" /></Svg>
 
+export const PhoneIcon = (p) => (
+  <Svg stroke={2.4} {...p}>
+    <path d="M5 3.5h3.2l1.6 4.2-2.2 1.4a11.5 11.5 0 0 0 7.3 7.3l1.4-2.2 4.2 1.6V19a2 2 0 0 1-2.2 2A17.5 17.5 0 0 1 3 5.7 2 2 0 0 1 5 3.5Z" />
+  </Svg>
+)
+
 export const PencilIcon = (p) => (
   <Svg stroke={2.4} {...p}>
     <path d="M15.5 4.5 19.5 8.5" /><path d="M4 20l1-4.5L16.8 3.7a1.9 1.9 0 0 1 2.7 0l.8.8a1.9 1.9 0 0 1 0 2.7L8.5 19 4 20Z" />

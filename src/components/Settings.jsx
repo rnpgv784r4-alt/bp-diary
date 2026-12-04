@@ -10,11 +10,9 @@ const textCls =
   'min-h-14 w-full rounded-2xl border-2 border-field-line bg-field px-4 text-xl font-semibold text-ink focus:border-accent focus:outline-none focus:ring-4 focus:ring-accent/20'
 const numCls = `${textCls} text-center font-extrabold`
 
-export default function Settings({ settings, setSettings, readings, setReadings, favorites, setFavorites, toast, onReminders, theme, familySlot, topSlot }) {
+export default function Settings({ settings, setSettings, readings, setReadings, favorites, setFavorites, toast, onReminders, theme, familySlot, topSlot, onDoctors }) {
   const [form, setForm] = useState({
     name: settings.name,
-    doctorName: settings.doctorName,
-    doctorPhone: settings.doctorPhone,
     targetSys: String(settings.target?.sys ?? 120),
     targetDia: String(settings.target?.dia ?? 80),
   })
@@ -29,7 +27,7 @@ export default function Settings({ settings, setSettings, readings, setReadings,
       sys: ts >= 90 && ts <= 180 ? Math.round(ts) : 120,
       dia: td >= 50 && td <= 110 ? Math.round(td) : 80,
     }
-    setSettings((s) => ({ ...s, name: form.name.trim(), doctorName: form.doctorName.trim(), doctorPhone: form.doctorPhone.trim(), target }))
+    setSettings((s) => ({ ...s, name: form.name.trim(), target }))
     setForm((f) => ({ ...f, targetSys: String(target.sys), targetDia: String(target.dia) }))
     toast('Saved')
   }
@@ -67,15 +65,10 @@ export default function Settings({ settings, setSettings, readings, setReadings,
           <label htmlFor="s-name" className="mb-1 block text-lg font-extrabold">What should we call you?</label>
           <input id="s-name" className={textCls} autoComplete="given-name" value={form.name} onChange={set('name')} />
         </div>
-        <div>
-          <label htmlFor="s-doc" className="mb-1 block text-lg font-extrabold">Doctor&rsquo;s name</label>
-          <input id="s-doc" className={textCls} autoComplete="off" value={form.doctorName} onChange={set('doctorName')} />
-        </div>
-        <div>
-          <label htmlFor="s-phone" className="block text-lg font-extrabold">Doctor&rsquo;s phone</label>
-          <span className="mb-1 block text-base text-ink-soft">For one-tap calling if a reading is very high</span>
-          <input id="s-phone" type="tel" inputMode="tel" className={textCls} autoComplete="off" value={form.doctorPhone} onChange={set('doctorPhone')} />
-        </div>
+        <p className="m-0 rounded-2xl bg-sunk p-3 text-lg">
+          Your doctors and their phone numbers are on the <b>Doctor</b> tab.
+          {onDoctors && <> <button type="button" onClick={onDoctors} className="font-bold text-brand underline underline-offset-4">Open my doctors</button></>}
+        </p>
         <fieldset>
           <legend className="text-lg font-extrabold">My target blood pressure</legend>
           <span className="mb-2 block text-base text-ink-soft">Usually under 120/80. Only change this if your doctor gave you a different goal.</span>
