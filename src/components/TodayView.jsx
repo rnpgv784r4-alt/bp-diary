@@ -2,6 +2,7 @@ import { CATEGORIES, categorize } from '../lib/bpCategories.js'
 import { addDays, dayKey, fmtClock, fmtDayShort, fmtFullDate, fmtTime, timeToday } from '../lib/dates.js'
 import { tagLabel } from '../lib/summaryText.js'
 import { AlarmIcon, CheckIcon, ChevronIcon, FlameIcon, MoonSolidIcon, PencilIcon, PlusIcon, ShareIcon, SunSolidIcon } from './Icons.jsx'
+import BreathingCard from './BreathingCard.jsx'
 import FamilyAlerts from './FamilyAlerts.jsx'
 import { ReactionBar, ReactionChips } from './Reactions.jsx'
 import InstallPrompt from './InstallPrompt.jsx'
@@ -153,6 +154,8 @@ export default function TodayView({
           <PlusIcon size={26} /> Log a reading
         </button>
       )}
+
+      {!readOnly && <BreathingCard onLogRested={(rested) => onLog(undefined, rested)} />}
 
       {/* Reward + streak (kept short) */}
       {!readOnly && (verseUnlocked ? (

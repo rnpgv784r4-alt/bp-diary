@@ -43,13 +43,13 @@ const sysZone = (v) => v == null ? null : v < 90 ? Z.low : v < 120 ? Z.normal : 
 const diaZone = (v) => v == null ? null : v < 60 ? Z.low : v < 80 ? Z.normal : v < 90 ? Z.stage1 : v <= 120 ? Z.stage2 : Z.crisis
 const pulseZone = (v) => v == null ? null : v < 50 ? { ...Z.low, label: 'Slow' } : v <= 100 ? { ...Z.normal, label: 'Typical' } : { ...Z.stage1, label: 'Fast' }
 
-export default function ReadingForm({ initialSession, lastReading, editing, onSave, onCancel }) {
+export default function ReadingForm({ initialSession, lastReading, editing, initialTags, onSave, onCancel }) {
   const [session, setSession] = useState(editing?.session || initialSession)
   // Boxes start empty so an old number can't be saved by mistake.
   const [sys, setSys] = useState(editing?.sys ?? null)
   const [dia, setDia] = useState(editing?.dia ?? null)
   const [pulse, setPulse] = useState(editing?.pulse ?? null)
-  const [tags, setTags] = useState(editing?.tags || [])
+  const [tags, setTags] = useState(editing?.tags || initialTags || [])
   const [problem, setProblem] = useState(null)
   const [confirmed, setConfirmed] = useState(false)
   const refs = { sys: useRef(null), dia: useRef(null), pulse: useRef(null) }

@@ -52,48 +52,6 @@ function Stars() {
   )
 }
 
-function Breathing() {
-  const [phase, setPhase] = useState('ready') // ready | in | out | done
-  const timer = useRef(null)
-  const cycles = useRef(0)
-
-  useEffect(() => () => clearTimeout(timer.current), [])
-
-  const breatheIn = () => {
-    if (cycles.current-- <= 0) return setPhase('done')
-    setPhase('in')
-    timer.current = setTimeout(breatheOut, 4000)
-  }
-  const breatheOut = () => {
-    setPhase('out')
-    timer.current = setTimeout(breatheIn, 6000)
-  }
-  const toggle = () => {
-    clearTimeout(timer.current)
-    if (phase === 'in' || phase === 'out') return setPhase('ready')
-    cycles.current = 6 // 6 × 10 seconds = 1 minute
-    breatheIn()
-  }
-
-  const label = { ready: 'Ready', in: 'Breathe in…', out: 'Breathe out…', done: 'Lovely 💙' }[phase]
-  return (
-    <div className="mt-4 rounded-3xl border-2 border-[#c9b3e3] bg-[#e1d1f0] p-5">
-      <h3 className="mb-1 text-xl font-extrabold text-[#361631]">Breathe with me</h3>
-      <p className="mb-3 text-base">A minute of slow breathing helps you wind down for sleep.</p>
-      <div className="flex justify-center py-2">
-        <div aria-live="polite"
-          className={`breath ${phase === 'in' ? 'in' : ''} ${phase === 'out' ? 'out' : ''} flex size-40 items-center justify-center rounded-full border-[3px] border-[#582248]/40 text-lg font-extrabold text-[#361631]`}>
-          {label}
-        </div>
-      </div>
-      <button type="button" onClick={toggle}
-        className="mt-3 flex min-h-12 w-full items-center justify-center rounded-2xl border-[3px] border-[#582248] px-5 font-extrabold text-[#582248]">
-        {phase === 'in' || phase === 'out' ? 'Stop' : phase === 'done' ? 'Again' : 'Start 1 minute'}
-      </button>
-    </div>
-  )
-}
-
 export default function EveningBlessing({ verse, isFavorite, onToggleFavorite, streak, dayDone, name, onClose }) {
   const [revealed, setRevealed] = useState(false)
 
@@ -155,8 +113,6 @@ export default function EveningBlessing({ verse, isFavorite, onToggleFavorite, s
             </div>
           </figure>
         )}
-
-        <Breathing />
 
         <button type="button" onClick={onClose}
           className="mt-5 flex min-h-12 w-full items-center justify-center rounded-2xl border-[3px] border-[#582248] bg-[#582248] px-5 text-lg font-extrabold text-white">

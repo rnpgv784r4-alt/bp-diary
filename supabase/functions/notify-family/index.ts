@@ -140,11 +140,16 @@ export function reactedMessage(job) {
   const r = job.reading || {}
   const session = r.session === 'evening' ? 'evening' : 'morning'
   const nums = r.systolic ? ` (${r.systolic}/${r.diastolic})` : ''
-  return job.emoji === 'worried'
-    ? { type: 'family', tag: `bp-react-${who}`, title: `😳 ${who} is worried about your ${session} reading${nums}`,
-        body: 'They reacted with 😳. You might want to give them a call.' }
-    : { type: 'family', tag: `bp-react-${who}`, title: `❤️ ${who} loved your ${session} reading${nums}`,
-        body: 'They reacted with ❤️.' }
+  if (job.emoji === 'worried') {
+    return { type: 'family', tag: `bp-react-${who}`, title: `😳 ${who} is worried about your ${session} reading${nums}`,
+      body: 'They reacted with 😳. You might want to give them a call.' }
+  }
+  if (job.emoji === 'better') {
+    return { type: 'family', tag: `bp-react-${who}`, title: `🤠 ${who} says your ${session} reading is looking better!${nums}`,
+      body: 'They reacted with 🤠. Keep it up!' }
+  }
+  return { type: 'family', tag: `bp-react-${who}`, title: `❤️ ${who} loved your ${session} reading${nums}`,
+    body: 'They reacted with ❤️.' }
 }
 
 // ------------------------------------------------------------ database ----

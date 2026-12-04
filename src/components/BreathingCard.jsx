@@ -1,0 +1,108 @@
+import { useEffect, useRef, useState } from 'react'
+
+const fmt = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
+
+/**
+ * Rest before a reading: guided slow breathing (in 4 s, out 6 s) with a countdown.
+ * Doctors ask for 5 quiet minutes before measuring; finishing offers to log with
+ * "Rested 5 min" already ticked.
+ */
+export default function BreathingCard({ onLogRested }) {
+  const [left, setLeft] = useState(0) // seconds remaining; 0 = not running
+  const [total, setTotal] = useState(300)
+  const [phase, setPhase] = useState('ready') // ready | in | out | done
+  const tick = useRef(null)
+  const breath = useRef(null)
+
+  const stopTimers = () => {
+    clearInterval(tick.current)
+    clearTimeout(breath.current)
+  }
+  useEffect(() => stopTimers, [])
+
+  const breatheIn = () => {
+    setPhase('in')
+    breath.current = setTimeout(() => {
+      setPhase('out')
+      breath.current = setTimeout(breatheIn, 6000)
+    }, 4000)
+  }
+
+  function start(seconds) {
+    stopTimers()
+    setTotal(seconds)
+    setLeft(seconds)
+    breatheIn()
+    const ends = Date.now() + seconds * 1000
+    tick.current = setInterval(() => {
+      const s = Math.max(0, Math.round((ends - Date.now()) / 1000))
+      setLeft(s)
+      if (s === 0) {
+        stopTimers()
+        setPhase('done')
+        try { navigator.vibrate?.([200, 100, 200]) } catch { /* not supported */ }
+      }
+    }, 500)
+  }
+
+  function stop() {
+    stopTimers()
+    setLeft(0)
+    setPhase('ready')
+  }
+
+  const running = phase === 'in' || phase === 'out'
+  const label = { ready: 'Ready', in: 'Breathe in…', out: 'Breathe out…', done: 'All set' }[phase]
+
+  return (
+    <section aria-labelledby="breathe-h" className="rounded-3xl bg-card p-5 elev">
+      <h2 id="breathe-h" className="m-0 text-xl font-extrabold">Rest before your reading</h2>
+      <p className="m-0 mt-1 text-lg text-ink-soft">
+        Sit quietly with your feet flat and your arm resting at heart level. Five calm minutes give a truer reading.
+      </p>
+
+      <div className="flex flex-col items-center py-4">
+        <div aria-live="polite"
+          className={`breath breath-day ${phase === 'in' ? 'in' : ''} ${phase === 'out' ? 'out' : ''} flex size-40 items-center justify-center rounded-full border-[3px] border-brand/40 text-center text-lg font-extrabold text-ink`}>
+          {label}
+        </div>
+        {running && (
+          <p className="m-0 mt-3 text-2xl font-extrabold tabular-nums" aria-label={`${fmt(left)} left`}>
+            {fmt(left)} <span className="text-lg font-bold text-ink-soft">left</span>
+          </p>
+        )}
+      </div>
+
+      {phase === 'done' ? (
+        <div className="space-y-3">
+          <p className="m-0 text-center text-lg font-bold">
+            {total >= 300 ? 'Five minutes done. Take your reading now.' : 'Nicely done. A few more quiet minutes help if you can.'}
+          </p>
+          <button type="button" onClick={() => onLogRested(total >= 300)}
+            className="flex min-h-14 w-full items-center justify-center rounded-2xl bg-brand px-5 text-xl font-extrabold text-on-brand">
+            Log a reading now
+          </button>
+          <button type="button" onClick={stop} className="min-h-11 w-full text-lg font-bold text-brand underline underline-offset-4">
+            Breathe again
+          </button>
+        </div>
+      ) : running ? (
+        <button type="button" onClick={stop}
+          className="flex min-h-14 w-full items-center justify-center rounded-2xl border-[3px] border-brand px-5 text-xl font-extrabold text-brand">
+          Stop
+        </button>
+      ) : (
+        <div className="flex flex-wrap gap-3">
+          <button type="button" onClick={() => start(300)}
+            className="flex min-h-14 min-w-[min(10rem,100%)] flex-[2] items-center justify-center rounded-2xl bg-brand px-5 text-xl font-extrabold text-on-brand">
+            Start 5 minutes
+          </button>
+          <button type="button" onClick={() => start(60)}
+            className="flex min-h-14 min-w-[min(8rem,100%)] flex-1 items-center justify-center rounded-2xl border-[3px] border-brand px-4 text-xl font-extrabold text-brand">
+            1 minute
+          </button>
+        </div>
+      )}
+    </section>
+  )
+}
