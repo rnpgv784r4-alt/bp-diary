@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { supabase, syncAvailable } from './supabase.js'
 import { useStoredState } from './storage.js'
 import { myName, newFollowerId } from './profiles.js'
+import { withDoctors } from './doctors.js'
 
 /*
  * Family sync (offline first)
@@ -74,7 +75,7 @@ async function rpc(fn, args) {
 export async function fetchFamily(code) {
   const data = await rpc('get_family', { p_code: normCode(code) })
   if (!data) throw Object.assign(new Error('That code didn’t match anyone. Check it and try again.'), { kind: 'invalid' })
-  return { name: data.name || '', readings: (data.readings || []).map(fromRow) }
+  return { name: data.name || '', readings: (data.readings || []).map(fromRow), doctors: Array.isArray(data.doctors) ? data.doctors : [] }
 }
 
 /** Live "something changed" pings between Mom's phone and family phones. */
@@ -125,7 +126,7 @@ function notifyFamily(code, ownerKey, events) {
  * @param kind 'own' | 'follow'
  * Returns { available, sync, status, pending, enable, rotate, disable, refresh, noteDelete }
  */
-export function useFamilySync({ kind, keys, readings, setReadings, name, setSettings }) {
+export function useFamilySync({ kind, keys, readings, setReadings, name, setSettings, doctors }) {
   const [sync, setSync] = useStoredState(keys.sync, null)
   const [status, setStatus] = useState(() => ({ state: sync?.code ? 'idle' : 'off', at: sync?.lastSync || null }))
   const busy = useRef(false)
@@ -205,6 +206,8 @@ export function useFamilySync({ kind, keys, readings, setReadings, name, setSett
       if (!s.followerId) setSync((cur) => (cur ? { ...cur, followerId } : cur))
       rpc('register_follower', { p_code: normCode(s.code), p_follower_id: followerId, p_name: s.myName || myName() || 'Family member' }).catch(() => {})
       if (fam.name) setSettings((cur) => ({ ...cur, name: fam.name }))
+      // Her care team, read-only on family phones.
+      setSettings((cur) => withDoctors(cur, fam.doctors))
       const at = Date.now()
       setSync((cur) => (cur ? { ...cur, lastSync: at } : cur))
       setStatus({ state: 'synced', at })
@@ -215,6 +218,21 @@ export function useFamilySync({ kind, keys, readings, setReadings, name, setSett
       busy.current = false
     }
   }, [kind, setReadings, setSettings, setSync]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  /* ---------- Mom's phone: share her doctors with family ---------- */
+  const doctorsJson = JSON.stringify(doctors || [])
+  useEffect(() => {
+    if (!syncAvailable || !sharing || !sync?.ownerKey) return undefined
+    if (sync.doctorsSent === doctorsJson) return undefined
+    const t = setTimeout(async () => {
+      try {
+        await rpc('set_family_doctors', { p_code: normCode(sync.code), p_owner_key: sync.ownerKey, p_doctors: JSON.parse(doctorsJson) })
+        setSync((cur) => (cur ? { ...cur, doctorsSent: doctorsJson } : cur))
+        pingRef.current?.()
+      } catch { /* tried again on the next change or app open */ }
+    }, 800)
+    return () => clearTimeout(t)
+  }, [sharing, sync?.code, sync?.ownerKey, sync?.doctorsSent, doctorsJson, setSync])
 
   /* ---------- Mom's phone: who follows, and their reactions ---------- */
   const [feed, setFeed] = useStoredState(`${keys.sync}.feed`, { followers: [], reactions: [] })

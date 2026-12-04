@@ -34,6 +34,7 @@ import { fmtCode, normCode, unregisterFollower, useFamilySync } from './lib/sync
 import ShareCodeSheet from './components/ShareCodeSheet.jsx'
 import FollowersCard from './components/FollowersCard.jsx'
 import MyDoctors from './components/MyDoctors.jsx'
+import { doctorsOf } from './lib/doctors.js'
 import { sendFamilyInvite } from './lib/share.js'
 import { syncAvailable } from './lib/supabase.js'
 import { bestStreak, currentStreak, dayComplete, latestFor } from './lib/streak.js'
@@ -58,7 +59,8 @@ function Diary({ profile, theme, onProfiles, onStopFollowing }) {
   const setSettings = useCallback((fn) => setSettingsRaw((s) => mergeSettings(typeof fn === 'function' ? fn(s) : fn)), [setSettingsRaw])
 
   // Family sync: uploads from Mom's phone, view-only downloads on family phones
-  const fam = useFamilySync({ kind: readOnly ? 'follow' : 'own', keys: KEYS, readings, setReadings, name: settings.name, setSettings })
+  const fam = useFamilySync({ kind: readOnly ? 'follow' : 'own', keys: KEYS, readings, setReadings, name: settings.name, setSettings,
+    doctors: readOnly ? null : doctorsOf(settings) })
 
   const [tab, setTab] = useState('today')
   const [screen, setScreen] = useState(null) // { type: 'log' | 'result' | 'reminders' | 'blessing', ... }
@@ -252,7 +254,7 @@ function Diary({ profile, theme, onProfiles, onStopFollowing }) {
       reactions={fam.reactions} myReactions={fam.myReactions} target={settings.target} />
   } else if (tab === 'doctor') {
     content = <DoctorReport readings={readings} settings={settings} toast={toast}
-      doctorsSlot={readOnly ? null : <MyDoctors settings={settings} setSettings={setSettings} toast={toast} />} />
+      doctorsSlot={<MyDoctors settings={settings} setSettings={setSettings} toast={toast} readOnly={readOnly} who={settings.name} />} />
   } else if (tab === 'me' && readOnly) {
     content = (
       <section aria-labelledby="me-h">

@@ -68,7 +68,7 @@ export default function FamilySharing({ fam, name, toast, onStopFollowing, alert
       <div className={`${card} mb-5`}>
         <h2 className="mb-1 text-xl font-extrabold">Family sharing</h2>
         <p className="mb-4 text-base text-ink-soft">
-          Let people you trust see your readings on their own phone. They can look, but can&rsquo;t change anything.
+          Let people you trust see your readings and your doctors&rsquo; names and phone numbers on their own phone. They can look, but can&rsquo;t change anything.
         </p>
         {error && <p role="alert" className="mb-3 rounded-2xl bg-s2-bg p-3 font-bold text-s2-ink">{error}</p>}
         <button type="button" className={btnPrimary} disabled={busy} onClick={() => run(fam.enable, 'Family sharing is on')}>
@@ -84,7 +84,7 @@ export default function FamilySharing({ fam, name, toast, onStopFollowing, alert
         <h2 className="m-0 text-xl font-extrabold">Family sharing</h2>
         <SyncBadge status={fam.status} pending={fam.pending} />
       </div>
-      <p className="mb-3 text-base text-ink-soft">Give this code only to people you trust. Anyone with it can see your readings.</p>
+      <p className="mb-3 text-base text-ink-soft">Give this code only to people you trust. Anyone with it can see your readings and your doctors.</p>
 
       <div className="mb-4 rounded-2xl border-2 border-dashed border-line-strong bg-sunk p-4 text-center">
         <span className="block text-base font-semibold text-ink-soft">Your family code</span>

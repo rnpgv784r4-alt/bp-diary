@@ -8,7 +8,7 @@ const field =
   'min-h-14 w-full rounded-2xl border-2 border-field-line bg-field px-4 text-xl font-semibold text-ink focus:border-accent focus:outline-none focus:ring-4 focus:ring-accent/20'
 
 /** Doctor tab: the care team, each with a one-tap Call button. */
-export default function MyDoctors({ settings, setSettings, toast, readOnly }) {
+export default function MyDoctors({ settings, setSettings, toast, readOnly, who }) {
   const list = doctorsOf(settings)
   const [editing, setEditing] = useState(null) // a doctor object, or null
 
@@ -27,11 +27,16 @@ export default function MyDoctors({ settings, setSettings, toast, readOnly }) {
 
   return (
     <section aria-labelledby="docs-h" className="mb-6 rounded-3xl bg-card p-5 elev">
-      <h2 id="docs-h" className="m-0 text-xl font-extrabold">My doctors</h2>
+      <h2 id="docs-h" className="m-0 text-xl font-extrabold">{readOnly ? `${who || 'Their'}${who ? '’s' : ''} doctors` : 'My doctors'}</h2>
       {list.length === 0 && (
         <p className="m-0 mt-1 text-lg text-ink-soft">
-          Add your doctors so you can call them with one tap, and so their names go on your report.
+          {readOnly
+            ? `${who || 'They'} hasn’t added any doctors yet.`
+            : 'Add your doctors so you can call them with one tap, and so their names go on your report.'}
         </p>
+      )}
+      {!readOnly && list.length > 0 && (
+        <p className="m-0 mt-1 text-base text-ink-soft">If you share with family, they see these doctors too.</p>
       )}
 
       <ul className="m-0 mt-3 list-none space-y-3 p-0">

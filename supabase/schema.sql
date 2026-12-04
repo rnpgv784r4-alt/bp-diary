@@ -24,6 +24,8 @@ create table if not exists public.families (
   created_at      timestamptz not null default now(),
   updated_at      timestamptz not null default now()
 );
+-- Her care team (type, name, phone), shown on family phones' Doctor tab.
+alter table public.families add column if not exists doctors jsonb not null default '[]'::jsonb;
 
 create table if not exists public.readings (
   family_id   uuid not null references public.families(id) on delete cascade,
@@ -159,6 +161,7 @@ as $$
   select jsonb_build_object(
     'name', f.display_name,
     'updated_at', f.updated_at,
+    'doctors', coalesce(f.doctors, '[]'::jsonb),
     'readings', coalesce((
       select jsonb_agg(jsonb_build_object(
                'id', r.id, 'taken_at', r.taken_at, 'day', r.day, 'session', r.session,
@@ -581,3 +584,38 @@ grant execute on function public.owner_feed(text, text) to anon, authenticated;
 -- Reactions: ❤️ heart (looks good), 🤠 better (looking better!), 😳 worried.
 alter table public.reactions drop constraint if exists reactions_emoji_check;
 alter table public.reactions add constraint reactions_emoji_check check (emoji in ('heart', 'better', 'worried'));
+
+-- ================================================= shared care team ====
+-- Mom's phone saves her doctors (needs the owner key); family phones read them
+-- through get_family. Cleaned here: known fields only, at most 12 doctors.
+create or replace function public.set_family_doctors(p_code text, p_owner_key text, p_doctors jsonb)
+returns boolean
+language plpgsql security definer
+set search_path = ''
+as $$
+declare
+  fid uuid := public.bp_owner_family(p_code, p_owner_key);
+  clean jsonb;
+begin
+  if fid is null then
+    raise exception 'not allowed' using errcode = '42501';
+  end if;
+  if jsonb_typeof(p_doctors) <> 'array' then
+    raise exception 'bad doctors' using errcode = '22023';
+  end if;
+  select coalesce(jsonb_agg(jsonb_build_object(
+           'id',    left(coalesce(d->>'id', ''), 40),
+           'type',  case when d->>'type' in ('primary','cardiologist','neurologist','nephrologist','endocrinologist','other')
+                         then d->>'type' else 'other' end,
+           'other', left(regexp_replace(coalesce(d->>'other', ''), '[[:cntrl:]<>]', '', 'g'), 40),
+           'name',  left(regexp_replace(coalesce(d->>'name', ''), '[[:cntrl:]<>]', '', 'g'), 60),
+           'phone', left(regexp_replace(coalesce(d->>'phone', ''), '[^0-9+()., #*xX-]', '', 'g'), 30)
+         ) order by n), '[]'::jsonb)
+    into clean
+  from jsonb_array_elements(p_doctors) with ordinality as t(d, n)
+  where n <= 12 and jsonb_typeof(d) = 'object';
+  update public.families set doctors = clean, updated_at = now() where id = fid;
+  return true;
+end;
+$$;
+grant execute on function public.set_family_doctors(text, text, jsonb) to anon, authenticated;
