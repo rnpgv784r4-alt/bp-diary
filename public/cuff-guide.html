@@ -1,0 +1,249 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'none'" />
+  <meta name="referrer" content="no-referrer" />
+  <meta name="theme-color" content="#fff7f0" />
+  <title>Set up your Bluetooth cuff · My BP Diary</title>
+  <link rel="icon" type="image/png" href="./icons/icon-192.png" />
+  <style>
+    :root { --paper:#fff7f0; --card:#fff0df; --sunk:#ffe2c8; --ink:#34152e; --soft:#6b4a63; --plum:#582248; --line:#e9c9a8;
+            --act:#ffffff; --chip:#e6dcf3; --chipink:#4a2a78; }
+    * { box-sizing: border-box; }
+    html { font-size: 20px; -webkit-text-size-adjust: 100%; }
+    body { margin: 0; overflow-wrap: anywhere; background: var(--paper); color: var(--ink); line-height: 1.5;
+           font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+           padding: calc(16px + env(safe-area-inset-top)) 18px calc(32px + env(safe-area-inset-bottom)); }
+    main { max-width: 34rem; margin: 0 auto; }
+    .brand { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }
+    .brand img { width: 52px; height: 52px; border-radius: 12px; }
+    .brand span { font-weight: 800; font-size: 1.1rem; }
+    h1 { font-size: 1.9rem; line-height: 1.15; margin: 12px 0 6px; }
+    .lead { font-size: 1.05rem; color: var(--soft); margin: 0 0 20px; }
+    section { background: var(--card); border-radius: 24px; padding: 20px 20px 8px; margin: 0 0 16px; }
+    h2 { font-size: 1.3rem; margin: 0 0 10px; }
+    h3 { font-size: 1.05rem; margin: 14px 0 8px; }
+    ol { margin: 0; padding: 0; list-style: none; counter-reset: step; }
+    ol li { counter-increment: step; position: relative; padding: 0 0 14px 2.6rem; }
+    ol li::before { content: counter(step); position: absolute; left: 0; top: 0; width: 1.8rem; height: 1.8rem;
+                    border-radius: 50%; background: var(--plum); color: #fff; font-weight: 800; font-size: .9rem;
+                    display: flex; align-items: center; justify-content: center; }
+    b { font-weight: 800; }
+    .note { font-size: .9rem; color: var(--soft); }
+    .where { display: inline-block; font-size: .8rem; font-weight: 800; color: var(--plum); border: 2px solid var(--plum);
+             border-radius: 10px; padding: 1px 8px; margin: 0 0 10px; }
+    .tip { background: var(--sunk); border-radius: 16px; padding: 12px 14px; margin: 4px 0 14px; font-size: .95rem; }
+    ul { margin: 0 0 14px; padding-left: 1.2rem; }
+    ul li { margin-bottom: 8px; }
+    .open { display: block; text-align: center; background: var(--plum); color: #fff; text-decoration: none;
+            font-weight: 800; font-size: 1.1rem; border-radius: 18px; padding: 16px; margin: 4px 0 20px; }
+    .open:focus-visible { outline: 4px solid #c9b3e3; outline-offset: 3px; }
+    code, .k { font-family: inherit; font-weight: 800; background: var(--sunk); border-radius: 6px; padding: 0 5px; }
+
+    /* How it flows */
+    .flow { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 6px; margin: 0 0 14px; font-weight: 800; font-size: .95rem; }
+    .flow span { white-space: nowrap; max-width: 100%; overflow-wrap: anywhere; white-space: normal; }
+    .flow i { font-style: normal; color: var(--soft); }
+
+    /* Drawings of the finished Shortcut steps */
+    .sc { background: #f2f0f7; border-radius: 20px; padding: 12px; margin: 4px 0 6px; }
+    .act { background: var(--act); border-radius: 14px; padding: 10px 12px; margin: 0 0 8px; font-size: .9rem; line-height: 1.6;
+           box-shadow: 0 1px 3px rgba(52, 21, 46, .1); }
+    .act:last-child { margin-bottom: 0; }
+    .act .n { font-weight: 800; }
+    .act.in { margin-left: 22px; border-left: 4px solid #c9b3e3; }
+    .act.end { font-weight: 800; color: var(--soft); background: transparent; box-shadow: none; padding: 2px 12px; }
+    .chip { display: inline-block; background: var(--chip); color: var(--chipink); font-weight: 800; border-radius: 8px; padding: 0 7px; margin: 1px 0; }
+    .row { display: flex; justify-content: space-between; gap: 10px; border-top: 1px solid #ece8f2; padding-top: 4px; margin-top: 4px; }
+    .row span:first-child { color: var(--soft); }
+    .cap { text-align: center; font-size: .85rem; color: var(--soft); margin: 0 0 16px; }
+    footer { font-size: .85rem; color: var(--soft); text-align: center; margin-top: 24px; }
+  </style>
+</head>
+<body>
+<main>
+  <div class="brand"><img src="./icons/icon-192.png" alt="" /><span>My BP Diary</span></div>
+  <h1>Set up your Bluetooth cuff</h1>
+  <p class="lead">After this one-time setup, readings from an Omron Bluetooth cuff (like the 3 Series BP7150) go into BP Diary on their own. Your family is notified, just like when you type a reading.</p>
+
+  <div class="flow" aria-label="Cuff, then OMRON connect, then Apple Health, then Shortcut, then BP Diary">
+    <span>Cuff</span><i>&rarr;</i><span>OMRON connect</span><i>&rarr;</i><span>Apple Health</span><i>&rarr;</i><span>Shortcut</span><i>&rarr;</i><span>BP Diary</span>
+  </div>
+
+  <section>
+    <h2>Every day, once it&rsquo;s set up</h2>
+    <ol>
+      <li>Take your reading with the cuff.</li>
+      <li>Open the <b>OMRON connect</b> app and wait until the new reading shows.</li>
+      <li>Go back to your Home Screen. That&rsquo;s it.</li>
+    </ol>
+    <div class="tip">A few seconds later the reading is in BP Diary and your family gets a notification. Readings before 3 PM count as morning; after 3 PM, evening. You can still type readings by hand any time.</div>
+  </section>
+
+  <section>
+    <h2>Before you start</h2>
+    <ul>
+      <li>Do everything below on <b>her iPhone</b>, the one with BP Diary on the Home Screen. Her readings live in that phone&rsquo;s Apple Health.</li>
+      <li>Put the batteries in the cuff.</li>
+      <li>In BP Diary, <b>family sharing must be on</b> (Me tab). The cuff readings travel through it.</li>
+      <li>Allow about 30 to 45 minutes.</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>Part 1. Connect the cuff to Apple Health</h2>
+    <span class="where">About 10 minutes</span>
+    <ol>
+      <li>In the <b>App Store</b>, install <b>OMRON connect</b> (free) and open it.</li>
+      <li>Create an Omron account or sign in, and allow <b>Bluetooth</b> when asked.</li>
+      <li>Tap <b>Add device</b> (or <b>+</b>), choose <b>Blood pressure monitor</b>, then <b>3 Series</b> / <b>BP7150</b>. Follow the pictures on screen to pair the cuff.</li>
+      <li>Find the Apple Health setting. It&rsquo;s usually under <b>Profile &rarr; App settings &rarr; Apple Health</b> (or in the menu). Tap to link it.</li>
+      <li>On the Health screen that appears, tap <b>Turn On All</b>, then <b>Allow</b>. This lets Omron save blood pressure and pulse to Apple Health.</li>
+      <li>Take a test reading, then open OMRON connect so it shows up there.</li>
+      <li>Check it arrived: open the <b>Health</b> app, tap <b>Browse &rarr; Heart &rarr; Blood Pressure</b>. The test reading should be there.</li>
+    </ol>
+    <div class="tip">If the reading isn&rsquo;t in Health, go back to step 4 and make sure Apple Health is linked, then open OMRON connect again.</div>
+  </section>
+
+  <section>
+    <h2>Part 2. Copy her cuff link from BP Diary</h2>
+    <span class="where">1 minute</span>
+    <ol>
+      <li>Open <b>My BP Diary</b> from the Home Screen and tap <b>Me</b>.</li>
+      <li>Scroll to <b>Blood pressure cuff</b> and tap <b>Copy cuff link</b>.</li>
+    </ol>
+    <div class="tip">This link works like a key to her diary. Only paste it into the Shortcut, never in a text or email.</div>
+  </section>
+
+  <section>
+    <h2>Part 3. Build the Shortcut</h2>
+    <span class="where">About 15 to 20 minutes</span>
+    <p class="note" style="margin-top:0">Open the <b>Shortcuts</b> app (it comes with every iPhone). Tap <b>+</b> at the top right. To add each step, tap the <b>search box</b> at the bottom, type the step&rsquo;s name, and tap it.</p>
+    <p class="note">Here is what the finished Shortcut looks like. The steps below build it piece by piece. <span class="chip">Purple</span> pieces are ones you pick, not type.</p>
+
+    <div class="sc" role="img" aria-label="The finished Shortcut, 9 steps">
+      <div class="act"><span class="n">Find</span> All Health Samples where <span class="chip">Type</span> is <span class="chip">Blood Pressure Systolic</span>
+        <div class="row"><span>Start Date</span><span>is in the last <b>3 days</b></span></div>
+        <div class="row"><span>Sort by</span><span>Start Date &middot; Latest First &middot; Limit 20</span></div></div>
+      <div class="act"><span class="n">Repeat with each</span> item in <span class="chip">Health Samples</span></div>
+      <div class="act in"><span class="n">Text</span>&nbsp; <span class="chip">Repeat Item &rsaquo; Value</span><b>|</b><span class="chip">Repeat Item &rsaquo; Start Date</span></div>
+      <div class="act end">End Repeat</div>
+      <div class="act"><span class="n">Set variable</span> <span class="chip">Top</span> to <span class="chip">Repeat Results</span></div>
+      <div class="act"><span class="n">Find</span> All Health Samples where <span class="chip">Type</span> is <span class="chip">Blood Pressure Diastolic</span>
+        <div class="row"><span>(same settings as the first one)</span><span></span></div></div>
+      <div class="act"><span class="n">Repeat with each</span> item in <span class="chip">Health Samples</span></div>
+      <div class="act in"><span class="n">Text</span>&nbsp; <span class="chip">Repeat Item &rsaquo; Value</span><b>|</b><span class="chip">Repeat Item &rsaquo; Start Date</span></div>
+      <div class="act end">End Repeat</div>
+      <div class="act"><span class="n">Set variable</span> <span class="chip">Bottom</span> to <span class="chip">Repeat Results</span></div>
+      <div class="act"><span class="n">Get contents of</span> <span class="chip">her cuff link</span>
+        <div class="row"><span>Method</span><span>POST</span></div>
+        <div class="row"><span>Request Body</span><span>JSON</span></div>
+        <div class="row"><span>sys (Text)</span><span><span class="chip">Top</span></span></div>
+        <div class="row"><span>dia (Text)</span><span><span class="chip">Bottom</span></span></div></div>
+      <div class="act"><span class="n">Show</span> <span class="chip">Contents of URL</span> &nbsp;<span class="note">(for testing only)</span></div>
+    </div>
+    <p class="cap">The finished Shortcut. The Systolic and Diastolic halves are built the same way.</p>
+
+    <h3>The top number (systolic)</h3>
+    <ol>
+      <li>Add <b>Find Health Samples</b>. Tap the type (it may say <i>Active Energy</i>) and choose <b>Blood Pressure Systolic</b>. Typing &ldquo;systolic&rdquo; in its search box finds it fast.</li>
+      <li>Tap <b>Add Filter</b>. Set it to <b>Start Date</b> &middot; <b>is in the last</b> &middot; <b>3 days</b>.</li>
+      <li>Set <b>Sort by</b> to <b>Start Date</b>, <b>Order</b> to <b>Latest First</b>, turn <b>Limit</b> on, and set it to <b>20</b>.</li>
+      <li>Add <b>Repeat with Each</b>. It fills in <span class="chip">Health Samples</span> by itself.</li>
+      <li>Add <b>Text</b>. If it lands <i>below</i> &ldquo;End Repeat&rdquo;, press and hold it and drag it up so it sits <i>inside</i> the Repeat, like the drawing.</li>
+      <li>Tap in the Text box. In the bar above the keyboard, tap <span class="chip">Repeat Item</span>. Then tap the purple <span class="chip">Repeat Item</span> you just added and choose <b>Value</b>.</li>
+      <li>Type a straight line: <code>|</code> (on the keyboard, tap <b>123</b>, then <b>#+=</b>).</li>
+      <li>Add <span class="chip">Repeat Item</span> again, tap it, and choose <b>Start Date</b>. On the same screen, set <b>Date Format</b> to <b>ISO 8601</b> and turn on <b>Include ISO 8601 Time</b>.</li>
+      <li>Below &ldquo;End Repeat&rdquo;, add <b>Set Variable</b>. Name it <code>Top</code>. Its input should say <span class="chip">Repeat Results</span>.</li>
+    </ol>
+
+    <h3>The bottom number (diastolic)</h3>
+    <ol start="10" style="counter-reset: step 9">
+      <li>Do steps 1 to 9 again at the bottom of the Shortcut, but choose <b>Blood Pressure Diastolic</b> in step 1 and name the variable <code>Bottom</code> in step 9.</li>
+    </ol>
+    <div class="tip">Make sure the second Repeat uses the <i>second</i> <span class="chip">Health Samples</span> (the diastolic ones). Tap it to check: it should be the one just above it.</div>
+
+    <h3>Send to BP Diary</h3>
+    <ol start="11" style="counter-reset: step 10">
+      <li>Add <b>Get Contents of URL</b>. Tap <b>URL</b>, press and hold, and <b>Paste</b> her cuff link.</li>
+      <li>Tap the arrow (<b>&rsaquo;</b> or <b>Show More</b>). Set <b>Method</b> to <b>POST</b>.</li>
+      <li>Set <b>Request Body</b> to <b>JSON</b>. Tap <b>Add new field &rarr; Text</b>. Type <code>sys</code> as the key, then tap the value and pick the <span class="chip">Top</span> variable.</li>
+      <li>Add another <b>Text</b> field: key <code>dia</code>, value <span class="chip">Bottom</span>.</li>
+      <li>Add <b>Show Result</b> at the very end. It&rsquo;s just for testing, so you can see what BP Diary answers.</li>
+      <li>Tap the name at the top and call the Shortcut <code>Send BP to Diary</code>. Tap <b>Done</b>.</li>
+    </ol>
+  </section>
+
+  <section>
+    <h2>Part 4. Test it once by hand</h2>
+    <span class="where">2 minutes</span>
+    <ol>
+      <li>Open the Shortcut and tap the <b>&#9654;</b> play button at the bottom.</li>
+      <li>iPhone asks to let Shortcuts read Health data. Tap <b>Turn On All</b> (or turn on Systolic and Diastolic), then <b>Allow</b>.</li>
+      <li>If it asks to connect to a <b>supabase.co</b> address, tap <b>Always Allow</b>. This matters: without it, the automatic runs stop and wait.</li>
+      <li>You should see <b>&ldquo;Sent to BP Diary: 128/82&rdquo;</b> (her numbers). Open BP Diary: the reading is there, marked <b>From the cuff</b> when you tap it.</li>
+      <li>Now remove the <b>Show Result</b> step (swipe it left, or tap its &times;), so it doesn&rsquo;t pop up every day.</li>
+    </ol>
+    <div class="tip">If you see &ldquo;BP Diary is up to date&rdquo;, that reading was already sent (or she typed the same numbers). That&rsquo;s fine.</div>
+  </section>
+
+  <section>
+    <h2>Part 5. Make it run by itself</h2>
+    <span class="where">5 minutes</span>
+    <h3>Right after she checks OMRON connect</h3>
+    <ol>
+      <li>In Shortcuts, tap <b>Automation</b> at the bottom, then <b>+</b> (or <b>New Automation</b>).</li>
+      <li>Choose <b>App</b>. Tap <b>Choose</b>, pick <b>OMRON connect</b>, and tap <b>Done</b>.</li>
+      <li>Tick <b>Is Closed</b> and untick <b>Is Opened</b>.</li>
+      <li>Choose <b>Run Immediately</b>, and turn <b>Notify When Run</b> off.</li>
+      <li>Tap <b>Next</b> and pick <b>Send BP to Diary</b>.</li>
+    </ol>
+    <h3>A backup every evening</h3>
+    <ol start="6" style="counter-reset: step 5">
+      <li>Tap <b>+</b> again and choose <b>Time of Day</b>. Set <b>8:00 PM</b>, <b>Daily</b>.</li>
+      <li>Choose <b>Run Immediately</b>, tap <b>Next</b>, and pick <b>Send BP to Diary</b>.</li>
+    </ol>
+    <div class="tip">The evening run catches any reading that arrived in Apple Health later, for example if OMRON connect synced in the background.</div>
+  </section>
+
+  <section>
+    <h2>Optional: send her pulse too</h2>
+    <ol>
+      <li>Before <b>Get Contents of URL</b>, add <b>Find Health Samples</b> with type <b>Heart Rate</b>, the same 3-day filter, and add a second filter: <b>Source</b> &middot; <b>is</b> &middot; <b>OMRON connect</b>. This leaves out Apple Watch heart rates.</li>
+      <li>Add the same <b>Repeat</b> + <b>Text</b> steps, then <b>Set Variable</b> <code>Pulse</code>.</li>
+      <li>In <b>Get Contents of URL</b>, add a third Text field: key <code>pulse</code>, value <span class="chip">Pulse</span>.</li>
+    </ol>
+  </section>
+
+  <section>
+    <h2>If something&rsquo;s not right</h2>
+    <p class="note" style="margin-top:0">Put the <b>Show Result</b> step back and run the Shortcut. BP Diary answers in plain words:</p>
+    <ul>
+      <li><b>&ldquo;couldn&rsquo;t read the times&rdquo;</b>: in both Text steps, tap <span class="chip">Start Date</span> and set Date Format to <b>ISO 8601</b> with time included.</li>
+      <li><b>&ldquo;only got half of each reading&rdquo;</b>: the Diastolic part doesn&rsquo;t match the Systolic part. Check its type, and that the second Repeat uses the second Health Samples.</li>
+      <li><b>&ldquo;no cuff readings from the last few days&rdquo;</b>: Apple Health has none. Open OMRON connect and check Part 1, step 7.</li>
+      <li><b>&ldquo;this cuff link isn&rsquo;t right&rdquo;</b> or <b>&ldquo;doesn&rsquo;t work anymore&rdquo;</b>: copy the link again from BP Diary (Me &rarr; Blood pressure cuff) and paste it into Get Contents of URL. This happens if family sharing was turned off and on again.</li>
+      <li><b>The automation doesn&rsquo;t run:</b> open Shortcuts &rarr; Automation and check it says <b>Run Immediately</b>. Also run the Shortcut once by hand and tap <b>Always Allow</b> if asked.</li>
+      <li><b>A reading came in twice</b> (once typed, once from the cuff): BP Diary drops a cuff copy with the same numbers within 15 minutes. If the numbers differ, delete the one you don&rsquo;t want. A deleted cuff reading never comes back.</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>Good to know</h2>
+    <ul>
+      <li>Cuff readings come in without tags. To add &ldquo;Took meds&rdquo; or a note, tap the reading and use the pencil.</li>
+      <li>Making a new family code doesn&rsquo;t change the cuff link. Turning family sharing off stops it.</li>
+      <li>iPhone updates sometimes change Shortcuts. If it stops working after an update, run it by hand to see the message.</li>
+    </ul>
+  </section>
+
+  <a class="open" href="./">Back to My BP Diary</a>
+
+  <p class="note">This diary is for keeping track at home and sharing with family. It doesn&rsquo;t replace medical care. In an emergency, call 911.</p>
+
+  <footer>My BP Diary</footer>
+</main>
+</body>
+</html>

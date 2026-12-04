@@ -9,6 +9,8 @@
 //   { action: 'notify', code, ownerKey, events: [...] } → { sent, failed }   (to followers)
 //   { action: 'followed', code, follower }              → { sent, failed }   (to the owner)
 //   { action: 'reacted', code, followerId, readingId }  → { sent, failed }   (to the owner)
+//   POST ?cuff=<owner key>  { sys, dia, pulse? }         → plain-text result   (cuff readings
+//        from the iPhone Shortcut; each field is "value|ISO date" lines, see parseSamples)
 //
 // The notification keys are made automatically the first time and kept in the
 // database (table push_config), which only this function can read.
@@ -196,6 +198,162 @@ async function sendToAll(subs, msg, req) {
   return { sent, failed }
 }
 
+
+// ------------------------------------------------------ cuff import ----
+// The Shortcut sends Apple Health samples as text, one per line: "128|2026-12-04T09:15:02-06:00".
+// Systolic and diastolic halves of one reading share the same time, so they're matched on it.
+const ISO = /(\d{4})-(\d{2})-(\d{2})[T ](\d{1,2}):(\d{2})(?::(\d{2}))?(?:[.,]\d+)?\s*(Z|[+-]\d{2}:?\d{2})/i
+
+/** Local wall-clock parts of `ms` in time zone `tz` (only needed if a date came without an offset). */
+function wallClock(ms, tz, detailed = false) {
+  let p
+  try {
+    p = Object.fromEntries(new Intl.DateTimeFormat('en-US', {
+      timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23',
+    }).formatToParts(new Date(ms)).map((x) => [x.type, x.value]))
+  } catch {
+    const d = new Date(ms).toISOString()
+    p = { year: d.slice(0, 4), month: d.slice(5, 7), day: d.slice(8, 10), hour: d.slice(11, 13), minute: d.slice(14, 16), second: d.slice(17, 19) }
+  }
+  if (detailed) return { y: +p.year, mo: +p.month, d: +p.day, h: +p.hour % 24, mi: +p.minute, s: +p.second }
+  return { day: `${p.year}-${p.month}-${p.day}`, hour: Number(p.hour) % 24 }
+}
+
+// iPhone's default date style, in case the ISO 8601 setting was skipped: "Dec 4, 2026 at 9:15 AM".
+const US_DATE = /([A-Za-z]{3,9})\.?\s+(\d{1,2}),?\s+(\d{4})(?:,|\s+at)?\s+(\d{1,2}):(\d{2})(?::(\d{2}))?[\s  ]*([AaPp])\.?[Mm]\.?/
+const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec']
+
+/** Milliseconds for a wall-clock time in time zone `tz`. */
+function fromWallClock(y, mo, d, h, mi, sec, tz) {
+  const guess = Date.UTC(y, mo - 1, d, h, mi, sec)
+  let ms = guess
+  for (let i = 0; i < 3; i++) {
+    const w = wallClock(ms, tz, true)
+    const diff = Date.UTC(y, mo - 1, d, h, mi, sec) - Date.UTC(w.y, w.mo - 1, w.d, w.h, w.mi, w.s)
+    if (!diff) break
+    ms += diff
+  }
+  return ms
+}
+
+export function parseSamples(input, tz = 'America/Chicago') {
+  const lines = Array.isArray(input) ? input.map(String) : String(input ?? '').split(/[\r\n]+/)
+  const out = []
+  let unreadable = 0
+  for (const line of lines.slice(0, 400)) {
+    if (!line.trim()) continue
+    let ms
+    let local
+    let match
+    const m = ISO.exec(line)
+    if (m) {
+      match = m[0]
+      const [, y, mo, d, h, mi, sec = '0', off] = m
+      let offMin = 0
+      if (off.toUpperCase() !== 'Z') {
+        const o = off.replace(':', '')
+        offMin = (o[0] === '-' ? -1 : 1) * (Number(o.slice(1, 3)) * 60 + Number(o.slice(3, 5)))
+      }
+      ms = Date.UTC(+y, +mo - 1, +d, +h, +mi, +sec) - offMin * 60000
+      local = off.toUpperCase() === 'Z' ? wallClock(ms, tz) : { day: `${y}-${mo}-${d}`, hour: Number(h) }
+    } else {
+      const u = US_DATE.exec(line)
+      const month = u ? MONTHS.indexOf(u[1].slice(0, 3).toLowerCase()) + 1 : 0
+      if (!u || !month) { unreadable++; continue }
+      match = u[0]
+      let h = Number(u[4]) % 12
+      if (/p/i.test(u[7])) h += 12
+      ms = fromWallClock(+u[3], month, +u[2], h, +u[5], +(u[6] || 0), tz)
+      local = wallClock(ms, tz)
+    }
+    const num = /(\d{2,3}(?:\.\d+)?)/.exec(line.replace(match, ' '))
+    if (!num) { unreadable++; continue }
+    out.push({ value: Math.round(Number(num[1])), ms, day: local.day, hour: local.hour })
+  }
+  out.unreadable = unreadable
+  return out
+}
+
+/** Pairs systolic + diastolic (+ pulse) samples into BP Diary readings. */
+export function pairReadings(sysIn, diaIn, pulseIn, now = Date.now(), tz) {
+  const sys = parseSamples(sysIn, tz)
+  const dia = parseSamples(diaIn, tz)
+  const pulse = parseSamples(pulseIn, tz)
+  const rows = []
+  const seen = new Set()
+  for (const s of sys.sort((a, b) => a.ms - b.ms)) {
+    const d = dia.find((x) => Math.abs(x.ms - s.ms) <= 2000)
+    if (!d) continue
+    if (s.ms > now + 10 * 60000 || s.ms < now - 14 * 86400000) continue
+    if (s.value < 40 || s.value > 300 || d.value < 20 || d.value > 200 || d.value >= s.value) continue
+    const id = `hk-${Math.round(s.ms / 1000)}`
+    if (seen.has(id)) continue
+    seen.add(id)
+    let p = null
+    for (const x of pulse) {
+      const gap = Math.abs(x.ms - s.ms)
+      if (gap <= 120000 && x.value >= 25 && x.value <= 250 && (!p || gap < Math.abs(p.ms - s.ms))) p = x
+    }
+    rows.push({
+      id, taken_at: new Date(s.ms).toISOString(), day: s.day, session: s.hour < 15 ? 'morning' : 'evening',
+      systolic: s.value, diastolic: d.value, pulse: p ? p.value : null,
+    })
+  }
+  return { rows: rows.slice(-60), found: { sys: sys.length, dia: dia.length, pulse: pulse.length, unreadable: sys.unreadable + dia.unreadable } }
+}
+
+export function cuffOwnerMessage(added) {
+  const last = added[added.length - 1]
+  const cat = category(last.systolic, last.diastolic)
+  const more = added.length > 1 ? ` (and ${added.length - 1} more)` : ''
+  return {
+    type: 'family', tag: 'bp-cuff',
+    title: `🩺 Cuff reading saved: ${last.systolic}/${last.diastolic}${more}`,
+    body: `${cat}. It’s in your BP Diary${last.pulse ? ` with pulse ${last.pulse}` : ''}.`,
+  }
+}
+
+const text = (status, msg) =>
+  new Response(msg, { status, headers: { ...CORS, 'Content-Type': 'text/plain; charset=utf-8' } })
+
+async function handleImport(req, body, cuffKey) {
+  const key = String(cuffKey || '').trim()
+  if (!/^[A-Za-z0-9]{24,80}$/.test(key)) {
+    return text(403, 'BP Diary: this cuff link isn’t right. In BP Diary go to Me → Blood pressure cuff, tap Copy cuff link, and paste it again.')
+  }
+  const tz = typeof body?.tz === 'string' && body.tz.length < 60 ? body.tz : 'America/Chicago'
+  const { rows, found } = pairReadings(body?.sys, body?.dia, body?.pulse, Date.now(), tz)
+  if (!found.sys || !found.dia) {
+    return text(200, found.unreadable
+      ? 'BP Diary couldn’t read the times. In both Text steps, tap Start Date and set Date Format to ISO 8601 with time included.'
+      : found.sys + found.dia === 0
+      ? 'BP Diary: no cuff readings from the last few days were sent. Take a reading, open Omron Connect so it saves to Apple Health, then try again.'
+      : 'BP Diary only got half of each reading. Check the Diastolic steps match the Systolic ones.')
+  }
+  let job
+  try {
+    job = await rpc('bp_import', { p_owner_key: key, p_rows: rows })
+  } catch (e) {
+    if (e.code === '42501') {
+      return text(403, 'BP Diary: this cuff link doesn’t work anymore (family sharing may have been turned off). In BP Diary go to Me → Blood pressure cuff and copy the link again.')
+    }
+    throw e
+  }
+  const added = job?.added || []
+  if (!added.length) return text(200, 'BP Diary is up to date. No new cuff readings.')
+  // Family phones hear about the newest few, like a typed reading; her phone gets a "saved" note.
+  const recent = added.filter((r) => Date.now() - new Date(r.taken_at).getTime() < 12 * 3600000).slice(-3)
+  const followers = job.followers || []
+  await Promise.all([
+    ...recent.map((r) => sendToAll(followers, message(job.name, r, 'new'), req).catch(() => null)),
+    sendToAll(job.owners || [], cuffOwnerMessage(added), req).catch(() => null),
+  ])
+  const last = added[added.length - 1]
+  return text(200, added.length === 1
+    ? `Sent to BP Diary: ${last.systolic}/${last.diastolic}${last.pulse ? `, pulse ${last.pulse}` : ''}.`
+    : `Sent ${added.length} new readings to BP Diary. Latest: ${last.systolic}/${last.diastolic}.`)
+}
+
 // ------------------------------------------------------------- server ----
 const reply = (status, data) =>
   new Response(JSON.stringify(data), { status, headers: { ...CORS, 'Content-Type': 'application/json' } })
@@ -203,10 +361,18 @@ const reply = (status, data) =>
 export async function handle(req) {
   if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS })
   if (req.method !== 'POST') return reply(405, { error: 'POST only' })
+  const cuffKey = new URL(req.url).searchParams.get('cuff')
   let body
-  try { body = await req.json() } catch { return reply(400, { error: 'bad request' }) }
+  try { body = await req.json() } catch {
+    if (cuffKey) return text(400, 'BP Diary: the Shortcut didn’t send its readings. In “Get Contents of URL”, set Request Body to JSON.')
+    return reply(400, { error: 'bad request' })
+  }
 
   try {
+    if (cuffKey || body?.action === 'import') {
+      return await handleImport(req, body, cuffKey || body?.cuff)
+    }
+
     if (body?.action === 'key') {
       const keys = await loadKeys()
       return reply(200, { publicKey: keys.public_key })
@@ -289,6 +455,7 @@ export async function handle(req) {
 
     return reply(400, { error: 'unknown action' })
   } catch (e) {
+    if (cuffKey) return text(500, 'BP Diary’s server had a problem. It will try again next time.')
     return reply(e.code === '42501' ? 403 : 500, { error: e.code === '42501' ? 'not allowed' : 'server error' })
   }
 }

@@ -12,7 +12,7 @@ export default function ReadingDetails({ reading: r, onClose, onDelete, reaction
   const notes = (r.tags || []).map(tagLabel)
   return (
     <Sheet title={fmtFullDate(d)} onClose={onClose} labelId="detail-h">
-      <p className="m-0 text-xl text-ink-soft">{r.session === 'morning' ? 'Morning' : 'Evening'} reading · {fmtTime(d)}</p>
+      <p className="m-0 text-xl text-ink-soft">{r.session === 'morning' ? 'Morning' : 'Evening'} reading · {fmtTime(d)}{typeof r.id === 'string' && r.id.startsWith('hk-') ? ' · From the cuff' : ''}</p>
       <dl className="m-0 mt-3 space-y-4">
         <div>
           <dt className="text-lg text-ink-soft">Blood pressure</dt>

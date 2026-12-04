@@ -17,3 +17,5 @@ export const supabase =
     : null
 
 export const syncAvailable = !!supabase
+/** Project address, e.g. https://abc.supabase.co (used for the cuff Shortcut's link). */
+export const supabaseUrl = supabase ? String(url).replace(/\/+$/, '') : ''

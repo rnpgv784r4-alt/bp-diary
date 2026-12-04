@@ -619,3 +619,105 @@ begin
 end;
 $$;
 grant execute on function public.set_family_doctors(text, text, jsonb) to anon, authenticated;
+
+-- ================================================ Bluetooth cuff import ====
+-- Cuff → Omron Connect → Apple Health → iPhone Shortcut → notify-family (action
+-- "import") → here. The Shortcut only holds the owner key (not the family code),
+-- so it keeps working after she makes a new family code. Imported readings get
+-- ids starting with "hk-" and are never overwritten by a later import, so her
+-- edits, tags and deletions on the phone always win.
+create index if not exists families_owner_key on public.families (owner_key_hash);
+
+-- Server only (Edge Function): saves cuff readings, skips ones she already typed,
+-- and says who to notify. Rows are already paired and checked by the function.
+create or replace function public.bp_import(p_owner_key text, p_rows jsonb)
+returns jsonb
+language plpgsql security definer
+set search_path = ''
+as $$
+declare
+  fid uuid;
+  added jsonb;
+begin
+  if length(coalesce(p_owner_key, '')) < 24 then
+    raise exception 'not allowed' using errcode = '42501';
+  end if;
+  select f.id into fid from public.families f
+   where f.owner_key_hash = public.bp_hash(p_owner_key) limit 1;
+  if fid is null then
+    raise exception 'not allowed' using errcode = '42501';
+  end if;
+  if jsonb_typeof(p_rows) <> 'array' or jsonb_array_length(p_rows) > 60 then
+    raise exception 'bad rows' using errcode = '22023';
+  end if;
+
+  with incoming as (
+    select left(x->>'id', 64) as id,
+           (x->>'taken_at')::timestamptz as taken_at,
+           (x->>'day')::date as day,
+           x->>'session' as session,
+           (x->>'systolic')::smallint as systolic,
+           (x->>'diastolic')::smallint as diastolic,
+           nullif(x->>'pulse', '')::smallint as pulse
+      from jsonb_array_elements(p_rows) as x
+     where left(x->>'id', 3) = 'hk-'
+  ), fresh as (
+    -- Skip a cuff reading she already typed in by hand (same numbers within 15 minutes).
+    select i.* from incoming i
+     where not exists (
+       select 1 from public.readings r
+        where r.family_id = fid and not r.deleted
+          and r.systolic = i.systolic and r.diastolic = i.diastolic
+          and abs(extract(epoch from (r.taken_at - i.taken_at))) < 900)
+  ), ins as (
+    insert into public.readings (family_id, id, taken_at, day, session, systolic, diastolic, pulse, tags, deleted, updated_at)
+    select fid, id, taken_at, day, session, systolic, diastolic, pulse, '{}', false, now() from fresh
+    on conflict (family_id, id) do nothing
+    returning id, session, systolic, diastolic, pulse, taken_at
+  )
+  select coalesce(jsonb_agg(jsonb_build_object('id', id, 'session', session, 'systolic', systolic,
+                   'diastolic', diastolic, 'pulse', pulse, 'taken_at', taken_at) order by taken_at), '[]'::jsonb)
+    into added from ins;
+
+  if jsonb_array_length(added) > 0 then
+    update public.families set updated_at = now() where id = fid;
+  end if;
+
+  return jsonb_build_object(
+    'name', (select f.display_name from public.families f where f.id = fid),
+    'added', added,
+    'followers', coalesce((
+      select jsonb_agg(jsonb_build_object('endpoint', s.endpoint, 'p256dh', s.p256dh, 'auth', s.auth))
+      from public.push_subs s where s.family_id = fid and s.role = 'follower'), '[]'::jsonb),
+    'owners', coalesce((
+      select jsonb_agg(jsonb_build_object('endpoint', s.endpoint, 'p256dh', s.p256dh, 'auth', s.auth))
+      from public.push_subs s where s.family_id = fid and s.role = 'owner'), '[]'::jsonb)
+  );
+end;
+$$;
+revoke all on function public.bp_import(text, jsonb) from public, anon, authenticated;
+grant execute on function public.bp_import(text, jsonb) to service_role;
+
+-- Her phone picks up cuff readings it doesn't have yet (needs the owner key).
+create or replace function public.owner_imports(p_code text, p_owner_key text)
+returns jsonb
+language plpgsql stable security definer
+set search_path = ''
+as $$
+declare
+  fid uuid := public.bp_owner_family(p_code, p_owner_key);
+begin
+  if fid is null then
+    raise exception 'not allowed' using errcode = '42501';
+  end if;
+  return coalesce((
+    select jsonb_agg(jsonb_build_object(
+             'id', r.id, 'taken_at', r.taken_at, 'day', r.day, 'session', r.session,
+             'systolic', r.systolic, 'diastolic', r.diastolic, 'pulse', r.pulse, 'tags', r.tags)
+           order by r.taken_at)
+      from public.readings r
+     where r.family_id = fid and not r.deleted and left(r.id, 3) = 'hk-'
+       and r.taken_at > now() - interval '30 days'), '[]'::jsonb);
+end;
+$$;
+grant execute on function public.owner_imports(text, text) to anon, authenticated;

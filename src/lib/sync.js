@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { supabase, syncAvailable } from './supabase.js'
+import { supabase, supabaseUrl, syncAvailable } from './supabase.js'
 import { useStoredState } from './storage.js'
 import { myName, newFollowerId } from './profiles.js'
 import { withDoctors } from './doctors.js'
@@ -12,7 +12,7 @@ import { withDoctors } from './doctors.js'
  * download her readings (view only) and refresh live when her phone sends a ping.
  *
  * Stored per profile under keys.sync:
- *   Mom (owner):     { code, ownerKey, pushed: [ids], deletes: [readings], name, lastSync }
+ *   Mom (owner):     { code, ownerKey, pushed: [ids], deletes: [readings], name, lastSync, cuffSeen: [ids] }
  *   Family (follow): { code, follow: true, lastSync, followerId, reactions: { readingId: 'heart' | 'worried' } }
  * The owner's view of followers and reactions is cached under keys.sync + '.feed'.
  */
@@ -126,7 +126,7 @@ function notifyFamily(code, ownerKey, events) {
  * @param kind 'own' | 'follow'
  * Returns { available, sync, status, pending, enable, rotate, disable, refresh, noteDelete }
  */
-export function useFamilySync({ kind, keys, readings, setReadings, name, setSettings, doctors }) {
+export function useFamilySync({ kind, keys, readings, setReadings, name, setSettings, doctors, onImported }) {
   const [sync, setSync] = useStoredState(keys.sync, null)
   const [status, setStatus] = useState(() => ({ state: sync?.code ? 'idle' : 'off', at: sync?.lastSync || null }))
   const busy = useRef(false)
@@ -219,6 +219,47 @@ export function useFamilySync({ kind, keys, readings, setReadings, name, setSett
     }
   }, [kind, setReadings, setSettings, setSync]) // eslint-disable-line react-hooks/exhaustive-deps
 
+
+  /* ---------- Mom's phone: readings from her Bluetooth cuff ----------
+   * Cuff → Omron Connect → Apple Health → iPhone Shortcut → server (ids start with "hk-").
+   * Her phone adds the ones it hasn't seen. Each one is added once: if she deletes it,
+   * it stays deleted. If she already typed the same numbers in, the cuff copy is dropped. */
+  const importBusy = useRef(false)
+  const importedCb = useRef(onImported)
+  importedCb.current = onImported
+  const pullImports = useCallback(async () => {
+    const s = ref.current.sync
+    if (!syncAvailable || kind !== 'own' || !s?.code || !s.ownerKey || importBusy.current) return
+    importBusy.current = true
+    try {
+      const rows = await rpc('owner_imports', { p_code: normCode(s.code), p_owner_key: s.ownerKey })
+      const local = ref.current.readings
+      const have = new Set(local.map((r) => r.id))
+      const seen = new Set(ref.current.sync?.cuffSeen || [])
+      const fresh = (Array.isArray(rows) ? rows : []).map(fromRow)
+        .filter((r) => r.id.startsWith('hk-') && !have.has(r.id) && !seen.has(r.id) && validForSync(r))
+      if (!fresh.length) return
+      const typed = (r) => local.some((x) => x.sys === r.sys && x.dia === r.dia && Math.abs(Date.parse(x.ts) - Date.parse(r.ts)) < 15 * 60000)
+      const dupes = fresh.filter(typed)
+      const add = fresh.filter((r) => !typed(r)).map((r) => ({ ...r, source: 'cuff' }))
+      if (add.length) {
+        setReadings((list) => {
+          const ids = new Set(list.map((x) => x.id))
+          return [...list, ...add.filter((r) => !ids.has(r.id))].sort((a, b) => Date.parse(a.ts) - Date.parse(b.ts))
+        })
+      }
+      setSync((cur) => (cur && cur.code === s.code ? {
+        ...cur,
+        pushed: [...new Set([...(cur.pushed || []), ...add.map((r) => r.id)])],
+        deletes: [...(cur.deletes || []), ...dupes], // remove the extra copy from family phones too
+        cuffSeen: [...(cur.cuffSeen || []), ...fresh.map((r) => r.id)].slice(-400),
+      } : cur))
+      if (add.length) importedCb.current?.(add)
+    } catch { /* tried again in a minute, and whenever the app opens */ } finally {
+      importBusy.current = false
+    }
+  }, [kind, setReadings, setSync])
+
   /* ---------- Mom's phone: share her doctors with family ---------- */
   const doctorsJson = JSON.stringify(doctors || [])
   useEffect(() => {
@@ -265,18 +306,19 @@ export function useFamilySync({ kind, keys, readings, setReadings, name, setSett
   // Retry / refresh when the phone comes back online or the app is reopened, and every few minutes
   useEffect(() => {
     if (!sharing && !following) return undefined
-    const run = () => (sharing ? (doPush(), loadFeed()) : refresh())
+    const run = () => (sharing ? (doPush(), loadFeed(), pullImports()) : refresh())
     const onVis = () => !document.hidden && run()
     window.addEventListener('online', run)
     document.addEventListener('visibilitychange', onVis)
     const id = setInterval(run, sharing ? 60000 : 300000)
     if (following) run()
+    if (sharing) pullImports()
     return () => {
       window.removeEventListener('online', run)
       document.removeEventListener('visibilitychange', onVis)
       clearInterval(id)
     }
-  }, [sharing, following, doPush, refresh, loadFeed])
+  }, [sharing, following, doPush, refresh, loadFeed, pullImports])
 
   /* ---------- Actions ---------- */
   const enable = useCallback(async () => {
@@ -370,5 +412,8 @@ export function useFamilySync({ kind, keys, readings, setReadings, name, setSett
     myReactions: following ? sync.reactions || {} : {},
     react,
     loadFeed,
+    pullImports,
+    /** For the iPhone Shortcut: where to send cuff readings. Holds the owner key, so keep it private. */
+    cuffLink: sharing && sync.ownerKey && supabaseUrl ? `${supabaseUrl}/functions/v1/notify-family?cuff=${sync.ownerKey}` : '',
   }
 }

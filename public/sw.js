@@ -1,6 +1,6 @@
 /* BP Diary service worker: works offline and shows reminder notifications.
  * Bump VERSION whenever you publish changes so phones pick up the new version. */
-const VERSION = 'bpdiary-v4'
+const VERSION = 'bpdiary-v5'
 const SHELL = ['./', './index.html', './theme-init.js', './manifest.json', './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png']
 
 self.addEventListener('install', (event) => {
@@ -24,8 +24,12 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(
       fetch(req)
         .then((res) => {
-          const copy = res.clone()
-          caches.open(VERSION).then((c) => c.put('./index.html', copy))
+          // Only the app itself is saved as the offline page (not the guide pages).
+          const path = new URL(req.url).pathname
+          if (res.ok && (path.endsWith('/') || path.endsWith('/index.html'))) {
+            const copy = res.clone()
+            caches.open(VERSION).then((c) => c.put('./index.html', copy))
+          }
           return res
         })
         .catch(() => caches.match('./index.html')),

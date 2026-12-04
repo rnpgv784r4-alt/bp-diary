@@ -34,6 +34,7 @@ import { fmtCode, normCode, unregisterFollower, useFamilySync } from './lib/sync
 import ShareCodeSheet from './components/ShareCodeSheet.jsx'
 import FollowersCard from './components/FollowersCard.jsx'
 import MyDoctors from './components/MyDoctors.jsx'
+import CuffCard from './components/CuffCard.jsx'
 import { doctorsOf } from './lib/doctors.js'
 import { sendFamilyInvite } from './lib/share.js'
 import { syncAvailable } from './lib/supabase.js'
@@ -60,7 +61,11 @@ function Diary({ profile, theme, onProfiles, onStopFollowing }) {
 
   // Family sync: uploads from Mom's phone, view-only downloads on family phones
   const fam = useFamilySync({ kind: readOnly ? 'follow' : 'own', keys: KEYS, readings, setReadings, name: settings.name, setSettings,
-    doctors: readOnly ? null : doctorsOf(settings) })
+    doctors: readOnly ? null : doctorsOf(settings),
+    onImported: (added) => {
+      const r = added[added.length - 1]
+      toast(added.length === 1 ? `Cuff reading added: ${r.sys}/${r.dia}` : `${added.length} cuff readings added`)
+    } })
 
   const [tab, setTab] = useState('today')
   const [screen, setScreen] = useState(null) // { type: 'log' | 'result' | 'reminders' | 'blessing', ... }
@@ -270,7 +275,9 @@ function Diary({ profile, theme, onProfiles, onStopFollowing }) {
         onDoctors={() => { setTab('doctor'); window.scrollTo(0, 0) }}
         topSlot={fam.sharing ? <FollowersCard followers={fam.followers} onInvite={inviteFamily} /> : null}
         familySlot={<div id="family-sharing"><FamilySharing fam={fam} name={settings.name} toast={toast} alertsKey={`${KEYS.sync}.ownerAlerts`}
-          onShareCode={inviteFamily} /></div>} />
+          onShareCode={inviteFamily} />
+          <CuffCard fam={fam} readings={readings} toast={toast}
+            onFamilySharing={() => document.getElementById('family-sharing')?.scrollIntoView({ behavior: 'smooth', block: 'start' })} /></div>} />
     )
   } else {
     content = (
