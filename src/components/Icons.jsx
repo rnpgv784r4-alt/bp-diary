@@ -79,6 +79,14 @@ export const PhoneIcon = (p) => (
   </Svg>
 )
 
+/** Camera, for scanning a pill bottle label */
+export const CameraIcon = (p) => (
+  <Svg stroke={2.2} {...p}>
+    <path d="M4 8.5A2.5 2.5 0 0 1 6.5 6h1.8l1.4-2h4.6l1.4 2h1.8A2.5 2.5 0 0 1 20 8.5v8A2.5 2.5 0 0 1 17.5 19h-11A2.5 2.5 0 0 1 4 16.5Z" />
+    <circle cx="12" cy="12.3" r="3.4" />
+  </Svg>
+)
+
 export const PencilIcon = (p) => (
   <Svg stroke={2.4} {...p}>
     <path d="M15.5 4.5 19.5 8.5" /><path d="M4 20l1-4.5L16.8 3.7a1.9 1.9 0 0 1 2.7 0l.8.8a1.9 1.9 0 0 1 0 2.7L8.5 19 4 20Z" />

@@ -1,4 +1,5 @@
 import { doctorsOf, typeLabel } from './doctors.js'
+import { medLine, medsOf } from './meds.js'
 import { CATEGORIES, CATEGORY_ORDER } from './bpCategories.js'
 import { dayKey, fmtDate, fmtTime } from './dates.js'
 import { readingLine, rowFor } from './summaryText.js'
@@ -47,6 +48,12 @@ export async function makePdfReport(data, settings) {
   const team = doctorsOf(settings).map((d) => `${typeLabel(d)}: ${d.name || '-'}${d.phone ? ` (${d.phone})` : ''}`)
   if (team.length) {
     const lines = doc.splitTextToSize(ascii(`Care team: ${team.join('   |   ')}`), W - 2 * M)
+    doc.text(lines, M, y)
+    y += lines.length * 13 + 3
+  }
+  const meds = medsOf(settings).map(medLine)
+  if (meds.length) {
+    const lines = doc.splitTextToSize(ascii(`Medications: ${meds.join('   |   ')}`), W - 2 * M)
     doc.text(lines, M, y)
     y += lines.length * 13 + 3
   }

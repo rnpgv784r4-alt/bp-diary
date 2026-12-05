@@ -36,6 +36,8 @@ import FollowersCard from './components/FollowersCard.jsx'
 import MyDoctors from './components/MyDoctors.jsx'
 import CuffCard from './components/CuffCard.jsx'
 import { doctorsOf } from './lib/doctors.js'
+import { medsOf } from './lib/meds.js'
+import MyMeds from './components/MyMeds.jsx'
 import { sendFamilyInvite } from './lib/share.js'
 import { syncAvailable } from './lib/supabase.js'
 import { bestStreak, currentStreak, dayComplete, latestFor } from './lib/streak.js'
@@ -62,6 +64,7 @@ function Diary({ profile, theme, onProfiles, onStopFollowing }) {
   // Family sync: uploads from Mom's phone, view-only downloads on family phones
   const fam = useFamilySync({ kind: readOnly ? 'follow' : 'own', keys: KEYS, readings, setReadings, name: settings.name, setSettings,
     doctors: readOnly ? null : doctorsOf(settings),
+    meds: readOnly ? null : medsOf(settings),
     onImported: (added) => {
       const r = added[added.length - 1]
       toast(added.length === 1 ? `Cuff reading added: ${r.sys}/${r.dia}` : `${added.length} cuff readings added`)
@@ -259,7 +262,10 @@ function Diary({ profile, theme, onProfiles, onStopFollowing }) {
       reactions={fam.reactions} myReactions={fam.myReactions} target={settings.target} />
   } else if (tab === 'doctor') {
     content = <DoctorReport readings={readings} settings={settings} toast={toast}
-      doctorsSlot={<MyDoctors settings={settings} setSettings={setSettings} toast={toast} readOnly={readOnly} who={settings.name} />} />
+      doctorsSlot={<>
+        <MyDoctors settings={settings} setSettings={setSettings} toast={toast} readOnly={readOnly} who={settings.name} />
+        <MyMeds settings={settings} setSettings={setSettings} toast={toast} readOnly={readOnly} who={settings.name} scanCreds={fam.scanCreds} />
+      </>} />
   } else if (tab === 'me' && readOnly) {
     content = (
       <section aria-labelledby="me-h">

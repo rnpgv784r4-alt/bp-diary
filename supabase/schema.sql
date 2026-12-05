@@ -26,6 +26,7 @@ create table if not exists public.families (
 );
 -- Her care team (type, name, phone), shown on family phones' Doctor tab.
 alter table public.families add column if not exists doctors jsonb not null default '[]'::jsonb;
+alter table public.families add column if not exists meds jsonb not null default '[]'::jsonb;
 
 create table if not exists public.readings (
   family_id   uuid not null references public.families(id) on delete cascade,
@@ -162,6 +163,7 @@ as $$
     'name', f.display_name,
     'updated_at', f.updated_at,
     'doctors', coalesce(f.doctors, '[]'::jsonb),
+    'meds', coalesce(f.meds, '[]'::jsonb),
     'readings', coalesce((
       select jsonb_agg(jsonb_build_object(
                'id', r.id, 'taken_at', r.taken_at, 'day', r.day, 'session', r.session,
@@ -721,3 +723,73 @@ begin
 end;
 $$;
 grant execute on function public.owner_imports(text, text) to anon, authenticated;
+
+-- ======================================================= medications ====
+-- Mom's phone saves her medications (needs the owner key); family phones read
+-- them through get_family. Cleaned here: known fields only, at most 40.
+create or replace function public.set_family_meds(p_code text, p_owner_key text, p_meds jsonb)
+returns boolean
+language plpgsql security definer
+set search_path = ''
+as $$
+declare
+  fid uuid := public.bp_owner_family(p_code, p_owner_key);
+  clean jsonb;
+begin
+  if fid is null then
+    raise exception 'not allowed' using errcode = '42501';
+  end if;
+  if jsonb_typeof(p_meds) <> 'array' then
+    raise exception 'bad meds' using errcode = '22023';
+  end if;
+  select coalesce(jsonb_agg(jsonb_build_object(
+           'id',            left(coalesce(m->>'id', ''), 40),
+           'name',          left(regexp_replace(coalesce(m->>'name', ''), '[[:cntrl:]<>]', '', 'g'), 80),
+           'strength',      left(regexp_replace(coalesce(m->>'strength', ''), '[[:cntrl:]<>]', '', 'g'), 40),
+           'directions',    left(regexp_replace(coalesce(m->>'directions', ''), '[[:cntrl:]<>]', '', 'g'), 200),
+           'prescriber',    left(regexp_replace(coalesce(m->>'prescriber', ''), '[[:cntrl:]<>]', '', 'g'), 60),
+           'pharmacy',      left(regexp_replace(coalesce(m->>'pharmacy', ''), '[[:cntrl:]<>]', '', 'g'), 60),
+           'pharmacyPhone', left(regexp_replace(coalesce(m->>'pharmacyPhone', ''), '[^0-9+()., #*xX-]', '', 'g'), 30),
+           'rx',            left(regexp_replace(coalesce(m->>'rx', ''), '[[:cntrl:]<>]', '', 'g'), 30),
+           'refills',       left(regexp_replace(coalesce(m->>'refills', ''), '[[:cntrl:]<>]', '', 'g'), 60)
+         ) order by n), '[]'::jsonb)
+    into clean
+  from jsonb_array_elements(p_meds) with ordinality as t(m, n)
+  where n <= 40 and jsonb_typeof(m) = 'object';
+  update public.families set meds = clean, updated_at = now() where id = fid;
+  return true;
+end;
+$$;
+grant execute on function public.set_family_meds(text, text, jsonb) to anon, authenticated;
+
+-- Pill bottle scanner: the notify-family function checks the owner key here and
+-- keeps a count, so one family can't run up the label-reading bill (40 a day).
+create table if not exists public.scan_log (
+  family_id uuid not null references public.families(id) on delete cascade,
+  at timestamptz not null default now()
+);
+create index if not exists scan_log_family_at on public.scan_log (family_id, at);
+alter table public.scan_log enable row level security;
+revoke all on public.scan_log from anon, authenticated;
+
+create or replace function public.bp_scan_job(p_code text, p_owner_key text)
+returns text
+language plpgsql security definer
+set search_path = ''
+as $$
+declare
+  fid uuid := public.bp_owner_family(p_code, p_owner_key);
+begin
+  if fid is null then
+    return 'not_allowed';
+  end if;
+  delete from public.scan_log where at < now() - interval '7 days';
+  if (select count(*) from public.scan_log l where l.family_id = fid and l.at > now() - interval '1 day') >= 40 then
+    return 'limit';
+  end if;
+  insert into public.scan_log (family_id) values (fid);
+  return 'ok';
+end;
+$$;
+revoke all on function public.bp_scan_job(text, text) from public, anon, authenticated;
+grant execute on function public.bp_scan_job(text, text) to service_role;

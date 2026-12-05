@@ -1,3 +1,4 @@
+import { medLine, medsOf } from './meds.js'
 import { CATEGORIES, CATEGORY_ORDER, categorize } from './bpCategories.js'
 import { addDays, dayKey, fmtDate, fmtTime, keyToDate } from './dates.js'
 
@@ -76,6 +77,12 @@ export function buildSummaryText(data, settings) {
   )
   const dizzy = data.list.filter((r) => r.tags?.includes('dizzy')).length
   if (dizzy) lines.push(`Felt dizzy at ${dizzy} reading${dizzy === 1 ? '' : 's'}.`)
+  const meds = medsOf(settings)
+  if (meds.length) {
+    lines.push('')
+    lines.push('Current medications:')
+    meds.forEach((m) => lines.push(`- ${medLine(m)}`))
+  }
   lines.push('')
   lines.push('Self-measured at home with a personal blood pressure monitor.')
   return lines.join('\n')

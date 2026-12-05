@@ -4,6 +4,7 @@ import { CATEGORIES, CATEGORY_ORDER } from '../lib/bpCategories.js'
 import { fmtDate } from '../lib/dates.js'
 import { makePdfReport, preloadPdf } from '../lib/pdfReport.js'
 import { doctorsOf, typeLabel } from '../lib/doctors.js'
+import { medLine, medsOf } from '../lib/meds.js'
 import { copyText, deliverPdf } from '../lib/share.js'
 import { RANGES, buildReportData, buildSummaryText, readingLine, rowFor } from '../lib/summaryText.js'
 import { btnPrimary, btnSecondary, card } from './ui.js'
@@ -21,6 +22,9 @@ function PrintReport({ data, settings }) {
       </p>
       {doctorsOf(settings).length > 0 && (
         <p className="m-0">Care team: {doctorsOf(settings).map((d) => `${typeLabel(d)}: ${d.name || '-'}${d.phone ? ` (${d.phone})` : ''}`).join(' · ')}</p>
+      )}
+      {medsOf(settings).length > 0 && (
+        <p className="m-0">Medications: {medsOf(settings).map(medLine).join(' · ')}</p>
       )}
       <div className="my-3 grid grid-cols-3 gap-2 border border-black p-3">
         <div><b>Overall avg:</b> {data.overall} mmHg</div>

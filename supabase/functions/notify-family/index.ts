@@ -11,6 +11,8 @@
 //   { action: 'reacted', code, followerId, readingId }  → { sent, failed }   (to the owner)
 //   POST ?cuff=<owner key>  { sys, dia, pulse? }         → plain-text result   (cuff readings
 //        from the iPhone Shortcut; each field is "value|ISO date" lines, see parseSamples)
+//   { action: 'scan', code, ownerKey, image }          → { ok, fields, unreadable, isLabel }
+//        (reads a pill bottle photo; needs the ANTHROPIC_API_KEY secret, 40 scans a day)
 //
 // The notification keys are made automatically the first time and kept in the
 // database (table push_config), which only this function can read.
@@ -354,6 +356,101 @@ async function handleImport(req, body, cuffKey) {
     : `Sent ${added.length} new readings to BP Diary. Latest: ${last.systolic}/${last.diastolic}.`)
 }
 
+// ------------------------------------------------- pill bottle scanner ----
+export const SCAN_FIELDS = ['name', 'strength', 'directions', 'prescriber', 'pharmacy', 'pharmacyPhone', 'rx', 'refills']
+const SCAN_LIMITS = { name: 80, strength: 40, directions: 200, prescriber: 60, pharmacy: 60, pharmacyPhone: 30, rx: 30, refills: 60 }
+
+const SCAN_TOOL = {
+  name: 'record_label',
+  description: 'Record what is printed on the prescription label in the photo.',
+  input_schema: {
+    type: 'object',
+    properties: {
+      isLabel: { type: 'boolean', description: 'true if the photo shows a medicine or prescription label' },
+      name: { type: 'string', description: 'Medicine name as printed, e.g. "Lisinopril" or "Amlodipine Besylate". Empty if not readable.' },
+      strength: { type: 'string', description: 'Strength as printed, e.g. "10 mg". Empty if not readable.' },
+      directions: { type: 'string', description: 'Directions as printed, e.g. "Take 1 tablet by mouth once daily". Empty if not readable.' },
+      prescriber: { type: 'string', description: 'Prescribing doctor as printed, e.g. "Dr. Jane Patel". Empty if not readable.' },
+      pharmacy: { type: 'string', description: 'Pharmacy name. Empty if not readable.' },
+      pharmacyPhone: { type: 'string', description: 'Pharmacy phone number. Empty if not readable.' },
+      rx: { type: 'string', description: 'Prescription (Rx) number. Empty if not readable.' },
+      refills: { type: 'string', description: 'Refills as printed, e.g. "2 refills before 03/01/2027". Empty if not readable.' },
+      unreadable: {
+        type: 'array',
+        items: { type: 'string', enum: SCAN_FIELDS },
+        description: 'Fields that appear on the label but could not be read with confidence (blurry, cut off, glare, curved away).',
+      },
+    },
+    required: ['isLabel', 'unreadable'],
+  },
+}
+
+const SCAN_PROMPT =
+  'This is a photo of a prescription pill bottle, taken by an older adult for her medication list. ' +
+  'Copy what is printed on the label into record_label. Copy text exactly as printed. Never guess, never fill ' +
+  'anything in from your own knowledge of medicines, and never correct spelling: if a field is blurry, cut off, ' +
+  'covered by glare or curved out of view, leave it empty and list it in unreadable. A wrong value is worse ' +
+  'than an empty one, because she will type in anything that is missing.'
+
+/** Keeps only the known fields, as short plain text. */
+export function cleanScan(input) {
+  const fields = {}
+  for (const k of SCAN_FIELDS) {
+    let v = String(input?.[k] ?? '').replace(/[\u0000-\u001f<>]/g, ' ').replace(/\s+/g, ' ').trim()
+    if (k === 'pharmacyPhone') v = v.replace(/[^0-9+()., #*xX-]/g, '').replace(/[\s.,xX-]+$/, '').trim()
+    fields[k] = v.slice(0, SCAN_LIMITS[k])
+  }
+  const unreadable = Array.isArray(input?.unreadable) ? [...new Set(input.unreadable.filter((k) => SCAN_FIELDS.includes(k)))] : []
+  return { fields, unreadable, isLabel: input?.isLabel !== false }
+}
+
+async function handleScan(body) {
+  const { code, ownerKey, image } = body
+  if (typeof code !== 'string' || typeof ownerKey !== 'string' || code.length > 40 || ownerKey.length > 80 ||
+      typeof image !== 'string' || image.length < 100 || image.length > 4_000_000 || !/^[A-Za-z0-9+/]+=*$/.test(image)) {
+    return reply(400, { error: 'bad request' })
+  }
+  const apiKey = Deno.env.get('ANTHROPIC_API_KEY')
+  if (!apiKey) return reply(503, { error: 'not_configured' })
+  const gate = await rpc('bp_scan_job', { p_code: code, p_owner_key: ownerKey })
+  if (gate === 'not_allowed') return reply(403, { error: 'not_allowed' })
+  if (gate === 'limit') return reply(429, { error: 'limit' })
+  if (gate !== 'ok') return reply(500, { error: 'failed' })
+
+  const mediaType = image.startsWith('iVBOR') ? 'image/png' : image.startsWith('UklGR') ? 'image/webp' : 'image/jpeg'
+  let res
+  try {
+    res = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: { 'x-api-key': apiKey, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
+      body: JSON.stringify({
+        model: Deno.env.get('SCAN_MODEL') || 'claude-sonnet-5-5',
+        max_tokens: 1024,
+        tools: [SCAN_TOOL],
+        tool_choice: { type: 'tool', name: 'record_label' },
+        messages: [{
+          role: 'user',
+          content: [
+            { type: 'image', source: { type: 'base64', media_type: mediaType, data: image } },
+            { type: 'text', text: SCAN_PROMPT },
+          ],
+        }],
+      }),
+      signal: AbortSignal.timeout(45_000),
+    })
+  } catch {
+    return reply(502, { error: 'failed' })
+  }
+  const data = await res.json().catch(() => null)
+  if (!res.ok) {
+    console.error('label reader error', res.status, data?.error?.type, data?.error?.message)
+    return reply(502, { error: 'failed' })
+  }
+  const use = Array.isArray(data?.content) ? data.content.find((c) => c.type === 'tool_use' && c.name === 'record_label') : null
+  if (!use) return reply(502, { error: 'failed' })
+  return reply(200, { ok: true, ...cleanScan(use.input) })
+}
+
 // ------------------------------------------------------------- server ----
 const reply = (status, data) =>
   new Response(JSON.stringify(data), { status, headers: { ...CORS, 'Content-Type': 'application/json' } })
@@ -371,6 +468,10 @@ export async function handle(req) {
   try {
     if (cuffKey || body?.action === 'import') {
       return await handleImport(req, body, cuffKey || body?.cuff)
+    }
+
+    if (body?.action === 'scan') {
+      return await handleScan(body)
     }
 
     if (body?.action === 'key') {
