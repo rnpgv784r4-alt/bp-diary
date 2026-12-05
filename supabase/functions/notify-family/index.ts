@@ -427,7 +427,6 @@ async function handleScan(body) {
         model: Deno.env.get('SCAN_MODEL') || 'claude-sonnet-5-5',
         max_tokens: 1024,
         tools: [SCAN_TOOL],
-        tool_choice: { type: 'tool', name: 'record_label' },
         messages: [{
           role: 'user',
           content: [
