@@ -175,6 +175,7 @@ function MedSheet({ med, isNew, scanned, unreadable, photo, doctors, onSave, onR
   const flagged = (k) => scanned && unreadable.includes(k) && !String(m[k] || '').trim()
   const ok = String(m.name || '').trim()
   const names = [...new Set(doctors.map((d) => d.name).filter(Boolean))]
+  const needed = MED_FIELDS.filter((f) => flagged(f.key))
 
   if (step === 'confirm') {
     const shown = MED_FIELDS.filter((f) => f.key === 'name' || String(m[f.key] || '').trim())
@@ -206,6 +207,18 @@ function MedSheet({ med, isNew, scanned, unreadable, photo, doctors, onSave, onR
         e.preventDefault()
         if (ok) setStep('confirm')
       }}>
+        {scanned && needed.length > 0 && (
+          <div role="status" data-testid="needs-input" className="rounded-2xl border-4 border-due bg-due-bg p-4 text-due-ink">
+            <p className="m-0 text-xl font-extrabold">
+              {needed.length === 1 ? '1 box needs your input' : `${needed.length} boxes need your input`}
+            </p>
+            <p className="m-0 text-lg">The scan couldn’t read {needed.length === 1 ? 'this part' : 'these parts'} of the label:</p>
+            <ul className="m-0 mt-1 pl-6 text-lg font-bold">
+              {needed.map((f) => <li key={f.key}>{f.label}</li>)}
+            </ul>
+            <p className="m-0 mt-1 text-lg">Type {needed.length === 1 ? 'it' : 'them'} from the bottle, or leave blank if not on the label.</p>
+          </div>
+        )}
         {scanned && (
           <div className="rounded-2xl bg-sunk p-4">
             <p className="m-0 text-lg font-bold">Filled in from your photo.</p>
@@ -216,7 +229,8 @@ function MedSheet({ med, isNew, scanned, unreadable, photo, doctors, onSave, onR
         {MED_FIELDS.map((f) => {
           const id = `med-${f.key}`
           const warn = flagged(f.key)
-          const cls = `${field} ${warn ? '!border-due !bg-due-bg' : ''}`
+          const cls = `${field} ${warn ? '!border-4 !border-due !bg-due-bg placeholder:font-extrabold placeholder:tracking-wide placeholder:!text-due-ink' : ''}`
+          const ph = warn ? 'ADD INFORMATION' : f.placeholder
           return (
             <div key={f.key}>
               <label htmlFor={id} className="mb-1 block text-lg font-extrabold">{f.label}{f.key === 'name' && ' (needed)'}</label>
@@ -227,11 +241,11 @@ function MedSheet({ med, isNew, scanned, unreadable, photo, doctors, onSave, onR
               )}
               {f.long
                 ? (
-                  <textarea id={id} rows={3} className={`${cls} py-3`} placeholder={f.placeholder} maxLength={f.max}
+                  <textarea id={id} rows={3} className={`${cls} py-3`} placeholder={ph} maxLength={f.max}
                     value={m[f.key]} onChange={set(f.key)} aria-describedby={warn ? `${id}-warn` : undefined} />
                 )
                 : (
-                  <input id={id} className={cls} placeholder={f.placeholder} maxLength={f.max} autoComplete="off"
+                  <input id={id} className={cls} placeholder={ph} maxLength={f.max} autoComplete="off"
                     type={f.tel ? 'tel' : 'text'} inputMode={f.tel ? 'tel' : undefined}
                     value={m[f.key]} onChange={set(f.key)} aria-describedby={warn ? `${id}-warn` : undefined} />
                 )}
