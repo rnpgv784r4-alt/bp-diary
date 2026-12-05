@@ -410,7 +410,7 @@ async function handleScan(body) {
       typeof image !== 'string' || image.length < 100 || image.length > 4_000_000 || !/^[A-Za-z0-9+/]+=*$/.test(image)) {
     return reply(400, { error: 'bad request' })
   }
-  const apiKey = Deno.env.get('ANTHROPIC_API_KEY')
+  const apiKey = (Deno.env.get('ANTHROPIC_API_KEY') || '').trim()
   if (!apiKey) return reply(503, { error: 'not_configured' })
   const gate = await rpc('bp_scan_job', { p_code: code, p_owner_key: ownerKey })
   if (gate === 'not_allowed') return reply(403, { error: 'not_allowed' })
@@ -438,7 +438,8 @@ async function handleScan(body) {
       }),
       signal: AbortSignal.timeout(45_000),
     })
-  } catch {
+  } catch (e) {
+    console.error('label reader unreachable', String(e?.name || ''), String(e?.message || e).slice(0, 200))
     return reply(502, { error: 'failed' })
   }
   const data = await res.json().catch(() => null)
@@ -447,7 +448,10 @@ async function handleScan(body) {
     return reply(502, { error: 'failed' })
   }
   const use = Array.isArray(data?.content) ? data.content.find((c) => c.type === 'tool_use' && c.name === 'record_label') : null
-  if (!use) return reply(502, { error: 'failed' })
+  if (!use) {
+    console.error('label reader gave no answer', data?.stop_reason)
+    return reply(502, { error: 'failed' })
+  }
   return reply(200, { ok: true, ...cleanScan(use.input) })
 }
 
