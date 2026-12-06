@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react'
 import { doctorsOf, telHref } from '../lib/doctors.js'
 import { MED_FIELDS, blankMed, cleanMed, medsOf } from '../lib/meds.js'
-import { photoToJpeg, readLabel } from '../lib/scan.js'
+import { SUGGESTED_BOX, coverPhoto, photoToJpeg, readLabel } from '../lib/scan.js'
 import { CameraIcon, PencilIcon, PhoneIcon, PlusIcon } from './Icons.jsx'
 import Sheet from './Sheet.jsx'
 import { btnPrimary, btnSecondary, field } from './ui.js'
@@ -12,7 +12,7 @@ const NOT_SHARING = 'Scanning a label needs family sharing turned on (Me tab). Y
 export default function MyMeds({ settings, setSettings, toast, readOnly, who, scanCreds }) {
   const list = medsOf(settings)
   const [editing, setEditing] = useState(null) // { med, scanned, unreadable, photo }
-  const [scan, setScan] = useState(null) // { stage: 'reading' | 'fail', message?, photo? }
+  const [scan, setScan] = useState(null) // { stage: 'cover' | 'reading' | 'fail', message?, photo? }
   const fileRef = useRef(null)
 
   const save = (med) => {
@@ -42,12 +42,23 @@ export default function MyMeds({ settings, setSettings, toast, readOnly, who, sc
     e.target.value = '' // so the same photo can be picked again
     if (!file) return
     setScan({ stage: 'reading' })
-    let photo = null
     try {
       const jpeg = await photoToJpeg(file)
-      photo = jpeg.dataUrl
-      setScan({ stage: 'reading', photo })
-      const { fields, unreadable, isLabel } = await readLabel({ ...scanCreds, base64: jpeg.base64 })
+      // Nothing is sent yet: first she covers anything private.
+      setScan({ stage: 'cover', original: jpeg.dataUrl })
+    } catch (err) {
+      setScan({ stage: 'fail', message: err?.message === 'unreadable photo' ? 'That photo couldn’t be opened. Try taking it again, or type the medicine in.' : (err?.message || 'The label reader had a problem. Try again, or type the medicine in.') })
+    }
+  }
+
+  // Burns the black boxes into the picture, then sends only that covered picture.
+  const sendScan = async (original, boxes) => {
+    let photo = null
+    try {
+      const covered = await coverPhoto(original, boxes)
+      photo = covered.dataUrl
+      setScan({ stage: 'reading', photo, covered: boxes.length > 0 })
+      const { fields, unreadable, isLabel } = await readLabel({ ...scanCreds, base64: covered.base64 })
       const found = MED_FIELDS.some((f) => String(fields[f.key] || '').trim())
       if (!isLabel || !found) {
         setScan({
@@ -62,6 +73,7 @@ export default function MyMeds({ settings, setSettings, toast, readOnly, who, sc
       setEditing({
         med: { ...blankMed(), ...cleanMed({ ...fields, id: blankMed().id }) },
         scanned: true,
+        covered: boxes.length > 0,
         unreadable: [...new Set([...unreadable, ...missing])],
         photo,
       })
@@ -143,11 +155,20 @@ export default function MyMeds({ settings, setSettings, toast, readOnly, who, sc
         </div>
       )}
 
-      {scan && (
+      {scan?.stage === 'cover' && (
+        <CoverSheet original={scan.original} onScan={(boxes) => sendScan(scan.original, boxes)}
+          onRetake={startScan} onClose={() => setScan(null)} />
+      )}
+
+      {scan && scan.stage !== 'cover' && (
         <Sheet title={scan.stage === 'reading' ? 'Reading the label…' : 'Couldn’t read the label'} onClose={() => setScan(null)} labelId="scan-sheet-h">
           {scan.photo && <img src={scan.photo} alt="Your photo of the label" className="mx-auto mb-4 max-h-56 rounded-2xl object-contain" />}
           {scan.stage === 'reading'
-            ? <p className="m-0 text-xl" role="status">This takes a few seconds.</p>
+            ? (
+              <p className="m-0 text-xl" role="status">
+                This takes a few seconds.{scan.covered && ' Only this covered picture is sent.'}
+              </p>
+            )
             : (
               <div className="space-y-3">
                 <p className="m-0 text-xl" role="alert">{scan.message}</p>
@@ -168,7 +189,7 @@ export default function MyMeds({ settings, setSettings, toast, readOnly, who, sc
   )
 }
 
-function MedSheet({ med, isNew, scanned, unreadable, photo, doctors, onSave, onRemove, onClose }) {
+function MedSheet({ med, isNew, scanned, covered, unreadable, photo, doctors, onSave, onRemove, onClose }) {
   const [m, setM] = useState(med)
   const [step, setStep] = useState('edit') // 'edit' | 'confirm'
   const set = (k) => (e) => setM((x) => ({ ...x, [k]: e.target.value }))
@@ -212,7 +233,9 @@ function MedSheet({ med, isNew, scanned, unreadable, photo, doctors, onSave, onR
             <p className="m-0 text-xl font-extrabold">
               {needed.length === 1 ? '1 box needs your input' : `${needed.length} boxes need your input`}
             </p>
-            <p className="m-0 text-lg">The scan couldn’t read {needed.length === 1 ? 'this part' : 'these parts'} of the label:</p>
+            <p className="m-0 text-lg">
+              The scan couldn’t read {needed.length === 1 ? 'this part' : 'these parts'} of the label{covered && ', or you covered it'}:
+            </p>
             <ul className="m-0 mt-1 pl-6 text-lg font-bold">
               {needed.map((f) => <li key={f.key}>{f.label}</li>)}
             </ul>
@@ -270,6 +293,99 @@ function MedSheet({ med, isNew, scanned, unreadable, photo, doctors, onSave, onR
           </button>
         )}
       </form>
+    </Sheet>
+  )
+}
+
+/** Clamp a fraction to the photo. */
+const clamp = (v) => Math.min(1, Math.max(0, v))
+
+/**
+ * Before anything is sent: she drags a finger over private parts (name, address)
+ * and each drag becomes a solid black box. A tap drops a ready-made box there.
+ */
+function CoverSheet({ original, onScan, onRetake, onClose }) {
+  const [boxes, setBoxes] = useState([SUGGESTED_BOX])
+  const [draft, setDraft] = useState(null) // box being drawn
+  const start = useRef(null)
+  const imgRef = useRef(null)
+
+  const at = (e) => {
+    const r = imgRef.current.getBoundingClientRect()
+    return { x: clamp((e.clientX - r.left) / r.width), y: clamp((e.clientY - r.top) / r.height) }
+  }
+  const boxFrom = (a, b) => ({ x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), w: Math.abs(a.x - b.x), h: Math.abs(a.y - b.y) })
+
+  const down = (e) => {
+    e.preventDefault()
+    e.currentTarget.setPointerCapture?.(e.pointerId)
+    start.current = at(e)
+    setDraft(boxFrom(start.current, start.current))
+  }
+  const move = (e) => {
+    if (!start.current) return
+    setDraft(boxFrom(start.current, at(e)))
+  }
+  const up = (e) => {
+    if (!start.current) return
+    const a = start.current
+    start.current = null
+    setDraft(null)
+    let b = boxFrom(a, at(e))
+    if (b.w < 0.04 || b.h < 0.03) {
+      // A tap: drop a box about one line of label text tall, centred on the finger.
+      const w = 0.5
+      const h = 0.1
+      b = { x: clamp(a.x - w / 2), y: clamp(a.y - h / 2), w, h }
+      b.w = Math.min(w, 1 - b.x)
+      b.h = Math.min(h, 1 - b.y)
+    }
+    setBoxes((list) => [...list, b])
+  }
+
+  const pct = (b) => ({ left: `${b.x * 100}%`, top: `${b.y * 100}%`, width: `${b.w * 100}%`, height: `${b.h * 100}%` })
+  const n = boxes.length
+
+  return (
+    <Sheet title="Cover anything private" onClose={onClose} labelId="cover-sheet-h">
+      <p className="m-0 text-xl">Drag your finger over anything you don’t want sent, like your name or address. A black box covers it.</p>
+      <p className="m-0 mt-2 text-lg text-ink-soft">We started with a box over the top of the label, where your name usually is.</p>
+
+      <div className="my-4 flex justify-center">
+        <div
+          className="relative inline-block touch-none select-none overflow-hidden rounded-2xl border-2 border-line"
+          onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={() => { start.current = null; setDraft(null) }}
+          data-testid="cover-area" role="img"
+          aria-label={`Your photo of the label, with ${n} black ${n === 1 ? 'box' : 'boxes'}. Drag on it to cover more.`}
+        >
+          <img ref={imgRef} src={original} alt="" draggable={false} className="block max-h-[50dvh] w-auto max-w-full" />
+          {boxes.map((b, i) => (
+            <div key={i} data-testid="cover-box" className="pointer-events-none absolute bg-black" style={pct(b)} />
+          ))}
+          {draft && <div className="pointer-events-none absolute border-4 border-dashed border-due bg-black/60" style={pct(draft)} />}
+        </div>
+      </div>
+
+      <p className="m-0 mb-3 text-center text-lg font-bold" role="status">
+        {n === 0 ? 'Nothing is covered.' : n === 1 ? '1 black box' : `${n} black boxes`}
+      </p>
+
+      <div className="space-y-3">
+        <button type="button" className={btnPrimary} onClick={() => onScan(boxes)}>
+          {n === 0 ? 'Scan it, nothing covered' : 'Looks good, scan it'}
+        </button>
+        <div className="grid grid-cols-2 gap-3">
+          <button type="button" className={btnSecondary} disabled={n === 0} onClick={() => setBoxes((l) => l.slice(0, -1))}>
+            Undo last box
+          </button>
+          <button type="button" className={btnSecondary} disabled={n === 0} onClick={() => setBoxes([])}>
+            Clear all boxes
+          </button>
+        </div>
+        <button type="button" onClick={onRetake} className="min-h-12 w-full text-lg font-bold text-brand underline underline-offset-4">
+          Take another photo
+        </button>
+      </div>
     </Sheet>
   )
 }

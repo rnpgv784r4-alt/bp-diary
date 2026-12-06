@@ -24,6 +24,40 @@ export async function photoToJpeg(file, maxSide = 1600) {
   }
 }
 
+/** Box suggested over the top of the label, where the patient's name usually is (fractions of the photo). */
+export const SUGGESTED_BOX = { x: 0.04, y: 0.04, w: 0.92, h: 0.2 }
+
+/**
+ * Burns solid black boxes into the photo's pixels and re-encodes it, so covered text
+ * can't be recovered from what is sent. Boxes are fractions of the photo: { x, y, w, h }.
+ */
+export async function coverPhoto(dataUrl, boxes = []) {
+  const img = await new Promise((resolve, reject) => {
+    const el = new Image()
+    el.onload = () => resolve(el)
+    el.onerror = () => reject(new Error('unreadable photo'))
+    el.src = dataUrl
+  })
+  const w = img.naturalWidth
+  const h = img.naturalHeight
+  const canvas = document.createElement('canvas')
+  canvas.width = w
+  canvas.height = h
+  const ctx = canvas.getContext('2d')
+  ctx.drawImage(img, 0, 0, w, h)
+  ctx.fillStyle = '#000'
+  for (const b of boxes) {
+    // Round outward so no sliver of covered text survives at the edges.
+    const x0 = Math.max(0, Math.floor(b.x * w) - 2)
+    const y0 = Math.max(0, Math.floor(b.y * h) - 2)
+    const x1 = Math.min(w, Math.ceil((b.x + b.w) * w) + 2)
+    const y1 = Math.min(h, Math.ceil((b.y + b.h) * h) + 2)
+    ctx.fillRect(x0, y0, x1 - x0, y1 - y0)
+  }
+  const out = canvas.toDataURL('image/jpeg', 0.85)
+  return { dataUrl: out, base64: out.slice(out.indexOf(',') + 1) }
+}
+
 const MESSAGES = {
   not_configured: 'The label reader isn’t set up yet. You can type the medicine in instead.',
   limit: 'That’s a lot of scans today. Please type this one in, or try again tomorrow.',
