@@ -150,3 +150,35 @@ export function TwoReadingsInfo({ who }) {
     </section>
   )
 }
+
+/**
+ * On Today, for an hour after a very high reading: the same first step as the result screen,
+ * so it's there even after an edit or when she comes back to the app.
+ */
+export function SevereNow({ last, onRetest }) {
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 30000)
+    return () => clearInterval(t)
+  }, [])
+  const when = Date.parse(last?.editedAt || last?.ts || '')
+  if (!last || !(now - when < 60 * 60 * 1000)) return null
+  return (
+    <section className="rounded-3xl border-4 border-cr-bd bg-cr-bg p-5 text-white elev" aria-labelledby="severe-now-h">
+      <h2 id="severe-now-h" className="m-0 text-2xl font-extrabold">Very high reading: {last.sys}/{last.dia}</h2>
+      <a href="tel:911" aria-label="Having symptoms? Call 911"
+        className="mt-3 flex min-h-16 w-full flex-col items-center justify-center rounded-2xl bg-white px-5 py-2 leading-tight text-cr-bg no-underline elev">
+        <span className="text-lg font-bold">Having symptoms?</span>
+        <span className="text-2xl font-extrabold">📞 Call 911</span>
+      </a>
+      <p className="m-0 mt-2 text-lg font-semibold">
+        Chest pain, shortness of breath, back pain, numbness or weakness, vision changes, or trouble speaking.
+      </p>
+      <p className="m-0 mt-3 text-lg">No symptoms? Sit quietly, wait 1 minute and test again. If it&rsquo;s still that high, call your doctor right away.</p>
+      <button type="button" onClick={onRetest}
+        className="mt-3 flex min-h-14 w-full items-center justify-center rounded-2xl border-[3px] border-white px-5 text-xl font-extrabold text-white">
+        Log my re-test
+      </button>
+    </section>
+  )
+}

@@ -196,8 +196,14 @@ function Diary({ profile, theme, onProfiles, onStopFollowing }) {
       const updated = { ...old, session, sys, dia, pulse, tags, editedAt: new Date().toISOString() }
       setReadings((list) => list.map((x) => (x.id === old.id ? updated : x)))
       fam.noteChange(updated.id, 'edit')
-      goHome()
       toast('Reading updated')
+      if (categorize(sys, dia) === 'crisis') {
+        // Changed to a very high reading: show the same steps as a new one (911 if symptoms, re-test, doctor).
+        const next = readings.map((x) => (x.id === old.id ? updated : x))
+        setScreen({ type: 'result', reading: updated, dayDone: dayComplete(next, updated.date), check: null, offerSecond: false })
+        return
+      }
+      goHome()
       return
     }
     const t = new Date()

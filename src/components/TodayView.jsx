@@ -2,7 +2,7 @@ import { CATEGORIES, categorize } from '../lib/bpCategories.js'
 import { addDays, dayKey, fmtClock, fmtDayShort, fmtFullDate, fmtTime, timeToday } from '../lib/dates.js'
 import { tagLabel } from '../lib/summaryText.js'
 import { checkOf } from '../lib/checks.js'
-import { SecondReadingNudge, TwoReadingsInfo } from './SecondReading.jsx'
+import { SecondReadingNudge, SevereNow, TwoReadingsInfo } from './SecondReading.jsx'
 import { AlarmIcon, CheckIcon, ChevronIcon, FlameIcon, MoonSolidIcon, PencilIcon, PlusIcon, ShareIcon, SunSolidIcon } from './Icons.jsx'
 import BreathingCard from './BreathingCard.jsx'
 import FamilyAlerts from './FamilyAlerts.jsx'
@@ -108,6 +108,11 @@ export default function TodayView({
           onSkip={(id) => fam.releaseAlerts?.([id])} familyNote={fam.sharing} />
       )}
       {readOnly && <TwoReadingsInfo who={name} />}
+
+      {/* A very high reading in the last hour: 911 if symptoms, otherwise re-test (her phone only). */}
+      {last && !readOnly && categorize(last.sys, last.dia) === 'crisis' && (
+        <SevereNow last={last} onRetest={() => onLog(last.session)} />
+      )}
 
       {/* The answer to "What was my last reading?" */}
       {last ? (

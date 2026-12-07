@@ -42,6 +42,8 @@ CHECKS = [
     ('Crisis flow: re-test timer', C + 'CrisisActions.jsx', 'Re-test in 1 minute'),
     ('Crisis flow: Call 911 right under "Severe: Act Now" (symptoms wording)', C + 'FeedbackCard.jsx', 'aria-label="Having symptoms? Call 911"'),
     ('Crisis flow: symptom list under the 911 button', C + 'FeedbackCard.jsx', 'vision changes, or trouble speaking'),
+    ('Crisis flow: editing a reading to Severe shows the crisis steps', 'App.jsx', "Changed to a very high reading"),
+    ('Crisis flow: Today shows 911/re-test for an hour after a Severe reading', C + 'TodayView.jsx', '<SevereNow'),
     ('Crisis flow: heart attack signs', C + 'CrisisActions.jsx', '<HeartAttackSigns folded'),
     ('Second reading card', C + 'SecondReading.jsx', 'Log my second reading'),
     ('Second reading: skip', C + 'SecondReading.jsx', 'Skip for now'),
