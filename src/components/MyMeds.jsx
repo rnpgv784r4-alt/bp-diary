@@ -109,12 +109,9 @@ export default function MyMeds({ settings, setSettings, toast, readOnly, who, sc
       {/* The scan button comes first, above her list, so it's the first thing she sees (Lee's test with Mom, Dec 7). */}
       {!readOnly && (
         <div className="mt-3 space-y-3">
-          <button type="button" onClick={startScan} className={btnPrimary}>
-            <CameraIcon size={24} /> Scan a pill bottle
-          </button>
-          {/* Live camera under the button: she can just hold the bottle up to it. */}
-          <LiveCam active={!!scanCreds && !scan && !editing} onShot={(dataUrl) => setScan({ stage: 'cover', original: dataUrl })} />
-          <p className="m-0 text-base text-ink-soft" data-testid="photo-tip">Tip: good light, with the label <b>a hand&rsquo;s length away</b>.</p>
+          {/* Take picture of pill bottle (live view, or the phone's camera when it's off), the tip, then the live camera. */}
+          <LiveCam active={!!scanCreds && !scan && !editing} onPick={startScan}
+            onShot={(dataUrl) => setScan({ stage: 'cover', original: dataUrl })} />
           <button type="button" onClick={typeItIn} className={btnSecondary}>
             <PlusIcon size={22} /> Type in a medicine
           </button>
