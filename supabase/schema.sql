@@ -491,7 +491,7 @@ as $$
   returning true
 $$;
 
--- A family member reacts to a reading: 'heart', 'better', 'worried', or null to take it back.
+-- A family member reacts to a reading: 'heart', 'better', 'meh', 'worried', or null to take it back.
 create or replace function public.react(p_code text, p_follower_id text, p_reading_id text, p_emoji text)
 returns boolean
 language plpgsql security definer
@@ -583,9 +583,9 @@ grant execute on function public.unregister_follower(text, text) to anon, authen
 grant execute on function public.react(text, text, text, text) to anon, authenticated;
 grant execute on function public.owner_feed(text, text) to anon, authenticated;
 
--- Reactions: ❤️ heart (looks good), 🤠 better (looking better!), 😳 worried.
+-- Reactions: ❤️ heart (looks good), 🤠 better (looking better!), 🧐 meh (could be better), 😳 worried.
 alter table public.reactions drop constraint if exists reactions_emoji_check;
-alter table public.reactions add constraint reactions_emoji_check check (emoji in ('heart', 'better', 'worried'));
+alter table public.reactions add constraint reactions_emoji_check check (emoji in ('heart', 'better', 'meh', 'worried'));
 
 -- ================================================= shared care team ====
 -- Mom's phone saves her doctors (needs the owner key); family phones read them

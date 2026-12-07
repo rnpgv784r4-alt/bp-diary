@@ -100,6 +100,9 @@ CHECKS = [
     ('Me: validated monitor link', C + 'CuffCard.jsx', 'validatebp.org/devices'),
     ('Settings default: second reading on', 'lib/storage.js', 'secondReading: true'),
     ('Reactions', C + 'Reactions.jsx', 'heart'),
+    ('Reactions: 🧐 Could be better', C + 'Reactions.jsx', "meh: 'Could be better'"),
+    ('SQL: allows the 🧐 reaction', '../supabase/schema.sql', "'heart', 'better', 'meh', 'worried'"),
+    ('Server: 🧐 reaction alert', '../supabase/functions/notify-family/index.ts', "job.emoji === 'meh'"),
 ]
 
 fails = 0

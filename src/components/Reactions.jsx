@@ -1,22 +1,24 @@
 import { useState } from 'react'
 
-export const EMOJI = { heart: '❤️', better: '🤠', worried: '😳' }
-const LABEL = { heart: 'Looks good', better: 'Looking better!', worried: 'Worried' }
-const ORDER = ['heart', 'better', 'worried']
+export const EMOJI = { heart: '❤️', better: '🤠', meh: '🧐', worried: '😳' }
+const LABEL = { heart: 'Looks good', better: 'Looking better!', meh: 'Could be better', worried: 'Worried' }
+const ORDER = ['heart', 'better', 'meh', 'worried']
 const ON = {
   heart: 'border-[#b3123a] bg-[#ffe1e8] text-[#7a0c27]',
   better: 'border-[#2f7d4f] bg-[#dff3e4] text-[#1d5232]',
+  meh: 'border-[#3f5f8a] bg-[#e2ebf7] text-[#21365a]',
   worried: 'border-[#a35a00] bg-[#ffe9c2] text-[#5c3300]',
 }
 const CHIP = {
   heart: 'border-[#b3123a]/30 bg-[#ffe1e8] text-[#7a0c27]',
   better: 'border-[#2f7d4f]/35 bg-[#dff3e4] text-[#1d5232]',
+  meh: 'border-[#3f5f8a]/35 bg-[#e2ebf7] text-[#21365a]',
   worried: 'border-[#a35a00]/40 bg-[#ffe9c2] text-[#5c3300]',
 }
-const SAYS = { heart: 'loved this', better: 'says it’s looking better', worried: 'is worried' }
+const SAYS = { heart: 'loved this', better: 'says it’s looking better', meh: 'thinks it could be better', worried: 'is worried' }
 
 /**
- * Family member's buttons for one reading: ❤️ Looks good / 🤠 Looking better! / 😳 Worried.
+ * Family member's buttons for one reading: ❤️ Looks good / 🤠 Looking better! / 🧐 Could be better / 😳 Worried.
  * Tap the chosen one again to take it back.
  */
 export function ReactionBar({ reading, who, mine, onReact, toast, compact = false }) {

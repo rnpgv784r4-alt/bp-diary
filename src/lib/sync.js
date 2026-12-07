@@ -13,7 +13,7 @@ import { withDoctors } from './doctors.js'
  *
  * Stored per profile under keys.sync:
  *   Mom (owner):     { code, ownerKey, pushed: [ids], deletes: [readings], name, lastSync, cuffSeen: [ids] }
- *   Family (follow): { code, follow: true, lastSync, followerId, reactions: { readingId: 'heart' | 'worried' } }
+ *   Family (follow): { code, follow: true, lastSync, followerId, reactions: { readingId: 'heart' | 'better' | 'meh' | 'worried' } }
  * The owner's view of followers and reactions is cached under keys.sync + '.feed'.
  */
 
@@ -410,7 +410,7 @@ export function useFamilySync({ kind, keys, readings, setReadings, name, setSett
     }
   }, [kind])
 
-  /** Family member: react to a reading with 'heart', 'worried', or null to take it back. */
+  /** Family member: react to a reading with 'heart', 'better', 'meh', 'worried', or null to take it back. */
   const react = useCallback(async (readingId, emoji) => {
     const s = ref.current.sync
     if (kind !== 'follow' || !s?.code) return

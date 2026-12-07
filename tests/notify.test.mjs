@@ -1,6 +1,6 @@
 // Run: node --experimental-strip-types --no-warnings tests/notify.test.mjs
 import assert from 'node:assert/strict'
-import { planAlerts, averageMessage, message, twoReadingsNotice, HOLD_MINUTES } from '../supabase/functions/notify-family/index.ts'
+import { planAlerts, averageMessage, message, twoReadingsNotice, reactedMessage, HOLD_MINUTES } from '../supabase/functions/notify-family/index.ts'
 
 const R = (id, min, s, d, session = 'morning') =>
   ({ id, taken_at: new Date(Date.UTC(2026, 11, 7, 13, min)).toISOString(), session, systolic: s, diastolic: d, pulse: null })
@@ -37,4 +37,7 @@ assert.match(averageMessage('Mary', [R('a', 0, 185, 100), R('b', 1, 182, 98)]).b
 assert.match(message('Mary', r1, 'new').title, /logged the morning reading/)
 assert.match(twoReadingsNotice('Mary').body, /one update with the average, usually within 5 minutes/)
 assert.equal(HOLD_MINUTES, 5)
+// The 🧐 reaction
+const rm = reactedMessage({ name: 'Ann', emoji: 'meh', reading: { session: 'morning', systolic: 142, diastolic: 91 } })
+assert.equal(rm.title, '🧐 Ann thinks your morning reading could be better (142/91)')
 console.log('function tests passed')

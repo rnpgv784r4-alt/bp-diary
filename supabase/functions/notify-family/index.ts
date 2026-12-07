@@ -252,6 +252,10 @@ export function reactedMessage(job) {
     return { type: 'family', tag: `bp-react-${who}`, title: `😳 ${who} is worried about your ${session} reading${nums}`,
       body: 'They reacted with 😳. You might want to give them a call.' }
   }
+  if (job.emoji === 'meh') {
+    return { type: 'family', tag: `bp-react-${who}`, title: `🧐 ${who} thinks your ${session} reading could be better${nums}`,
+      body: 'They reacted with 🧐.' }
+  }
   if (job.emoji === 'better') {
     return { type: 'family', tag: `bp-react-${who}`, title: `🤠 ${who} says your ${session} reading is looking better!${nums}`,
       body: 'They reacted with 🤠. Keep it up!' }
