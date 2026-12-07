@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { CameraIcon } from './Icons.jsx'
 import { btnPrimary, btnSecondary } from './ui.js'
 
-const CAM_OK = 'bpdiary.camOK' // set once the camera has worked, so it turns on by itself after that
+const CAM_ALWAYS = 'bpdiary.camAlways' // she chose "Always allow": skip BP Diary's camera question from then on
 
 /**
  * The scan area at the top of her medicines (Lee's tests with Mom, Dec 7):
@@ -10,14 +10,26 @@ const CAM_OK = 'bpdiary.camOK' // set once the camera has worked, so it turns on
  *   Tip: good light...
  *   [ live camera window ]        nothing on top of it, so the bottle isn't covered
  *   Hold your pill bottle up to the camera.
- * The very first time, the window has a "Turn on the camera" button and says the phone will ask,
- * so the phone's permission question doesn't come out of nowhere. After the camera has worked once,
- * it turns on by itself whenever this shows. If it can't start, the button opens the photo picker.
+ * The camera never turns on by itself (Lee, Dec 7: the phone's question on every Doctor visit was
+ * annoying). The window shows a big "Tap to scan" button. Tapping it asks "BP Diary wants to use your
+ * camera" with Always allow / Allow once / Not now. After Always allow, tapping Tap to scan turns the
+ * camera on straight away. (The iPhone's own question can't be changed or turned off by the app.)
+ * If the camera can't start, the top button opens the photo picker.
  */
 export default function LiveCam({ active, onShot, onPick }) {
   const videoRef = useRef(null)
-  const [state, setState] = useState(() => (readOk() ? 'starting' : 'ask')) // 'ask' | 'starting' | 'live' | 'off'
-  const [want, setWant] = useState(readOk)
+  const [state, setState] = useState('idle') // 'idle' | 'ask' | 'starting' | 'live' | 'off'
+  const [want, setWant] = useState(false)
+  const tapToScan = () => {
+    if (readAlways()) setWant(true)
+    else setState('ask')
+  }
+  const allow = (always) => {
+    if (always) {
+      try { localStorage.setItem(CAM_ALWAYS, '1') } catch { /* private mode */ }
+    }
+    setWant(true)
+  }
   const [hidden, setHidden] = useState(typeof document !== 'undefined' && document.hidden)
 
   // Stop the camera when the app is in the background.
@@ -44,7 +56,6 @@ export default function LiveCam({ active, onShot, onPick }) {
           return
         }
         stream = s
-        try { localStorage.setItem(CAM_OK, '1') } catch { /* private mode */ }
         const v = videoRef.current
         if (v) {
           v.srcObject = s
@@ -89,14 +100,28 @@ export default function LiveCam({ active, onShot, onPick }) {
       )}
       <p className="m-0 text-base text-ink-soft" data-testid="photo-tip">Tip: good light, with the label <b>a hand&rsquo;s length away</b>.</p>
 
-      {active && state !== 'off' && (
+      {active && state === 'ask' && (
+        <div className="rounded-2xl border-2 border-brand bg-card p-4" role="dialog" aria-labelledby="cam-ask-h" data-testid="live-cam-ask">
+          <p id="cam-ask-h" className="m-0 text-xl font-extrabold">BP Diary wants to use your camera</p>
+          <p className="m-0 mt-1 text-lg">To read the label on your pill bottle.</p>
+          <div className="mt-3 space-y-3">
+            <button type="button" className={btnPrimary} onClick={() => allow(true)}>Always allow</button>
+            <button type="button" className={btnSecondary} onClick={() => allow(false)}>Allow once</button>
+            <button type="button" className="min-h-12 w-full text-lg font-bold text-ink-soft underline" onClick={() => setState('idle')}>Not now</button>
+          </div>
+          <p className="m-0 mt-2 text-base text-ink-soft">Your iPhone may ask too. Tap <b>Allow</b>.</p>
+        </div>
+      )}
+      {active && state !== 'off' && state !== 'ask' && (
         <>
           <div className="relative overflow-hidden rounded-2xl border-2 border-line bg-[#2a2228]"
             style={{ aspectRatio: '4 / 3', WebkitTouchCallout: 'none' }}>
             <video ref={videoRef} playsInline muted autoPlay className="block h-full w-full object-cover" aria-hidden="true" />
-            {state === 'ask' && (
-              <div className="absolute inset-0 flex items-center justify-center p-3" data-testid="live-cam-ask">
-                <button type="button" className={`${btnSecondary} !w-auto px-6`} onClick={() => setWant(true)}>Turn on the camera</button>
+            {state === 'idle' && (
+              <div className="absolute inset-0 flex items-center justify-center p-3">
+                <button type="button" className={`${btnSecondary} !w-auto px-6`} onClick={tapToScan} data-testid="live-cam-tap">
+                  <CameraIcon size={24} /> Tap to scan
+                </button>
               </div>
             )}
             {state === 'starting' && (
@@ -104,7 +129,6 @@ export default function LiveCam({ active, onShot, onPick }) {
             )}
           </div>
           {live && <p className="m-0 text-center text-lg font-bold">Hold your pill bottle up to the camera.</p>}
-          {state === 'ask' && <p className="m-0 text-center text-lg">Your phone will ask to use the camera. Tap <b>Allow</b>.</p>}
         </>
       )}
       {active && state === 'off' && (
@@ -114,6 +138,6 @@ export default function LiveCam({ active, onShot, onPick }) {
   )
 }
 
-function readOk() {
-  try { return localStorage.getItem(CAM_OK) === '1' } catch { return false }
+function readAlways() {
+  try { return localStorage.getItem(CAM_ALWAYS) === '1' } catch { return false }
 }

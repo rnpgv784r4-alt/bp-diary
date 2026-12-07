@@ -90,6 +90,8 @@ CHECKS = [
     ('Scanner: photo tip under the scan button', C + 'LiveCam.jsx', 'photo-tip'),
     ('Scanner: live camera under the scan button', C + 'MyMeds.jsx', '<LiveCam'),
     ('Scanner: live camera takes the picture', C + 'LiveCam.jsx', 'live-cam-shoot'),
+    ('Scanner: camera only after Tap to scan', C + 'LiveCam.jsx', 'Tap to scan'),
+    ('Scanner: BP Diary camera question with Always allow', C + 'LiveCam.jsx', 'Always allow'),
     ('Scanner: undo arrow at the photo corner', C + 'MyMeds.jsx', 'undo-icon'),
     ('Scanner: aim bubble before drawing (Lee, Dec 7)', C + 'MyMeds.jsx', 'aim-bubble'),
     ('Scanner: marker icon pointer (Lee icon)', C + 'MyMeds.jsx', 'marker-icon'),
