@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import { doctorsOf, telHref } from '../lib/doctors.js'
 import { MED_FIELDS, blankMed, cleanMed, medsOf } from '../lib/meds.js'
 import { SUGGESTED_BOX, coverPhoto, photoToJpeg, readLabel } from '../lib/scan.js'
@@ -299,88 +299,179 @@ function MedSheet({ med, isNew, scanned, covered, unreadable, photo, doctors, on
 
 /** Clamp a fraction to the photo. */
 const clamp = (v) => Math.min(1, Math.max(0, v))
+const MIN = 0.06 // smallest box, as a fraction of the photo
+const CORNERS = ['nw', 'ne', 'sw', 'se']
 
 /**
- * Before anything is sent: she drags a finger over private parts (name, address)
- * and each drag becomes a solid black box. A tap drops a ready-made box there.
+ * Before anything is sent: one black box she moves over her name (drag the middle)
+ * and sizes with the four corners. "+ Add another box" covers a second spot.
+ * Lee's design, Dec 7: one box with corner handles, plus an option to add more.
  */
+const ZOOMS = [1, 1.5, 2, 3, 4]
+
 function CoverSheet({ original, onScan, onRetake, onClose }) {
   const [boxes, setBoxes] = useState([SUGGESTED_BOX])
-  const [draft, setDraft] = useState(null) // box being drawn
-  const start = useRef(null)
-  const imgRef = useRef(null)
+  const [sel, setSel] = useState(0) // which box has the corner handles
+  const [zoom, setZoom] = useState(1)
+  const [base, setBase] = useState(null) // the photo's on-screen size at 100%
+  const drag = useRef(null) // { i, mode: 'move' | 'pan' | corner, ... }
+  const areaRef = useRef(null) // the photo layer (grows with zoom)
+  const viewRef = useRef(null) // the window onto it (stays the same size)
+  const keep = useRef(null) // photo point to keep in the middle when zooming
 
   const at = (e) => {
-    const r = imgRef.current.getBoundingClientRect()
+    const r = areaRef.current.getBoundingClientRect()
     return { x: clamp((e.clientX - r.left) / r.width), y: clamp((e.clientY - r.top) / r.height) }
   }
-  const boxFrom = (a, b) => ({ x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), w: Math.abs(a.x - b.x), h: Math.abs(a.y - b.y) })
 
-  const down = (e) => {
+  // The middle of what's showing, as a fraction of the photo.
+  const middle = () => {
+    const v = viewRef.current
+    if (!v || !base) return { x: 0.5, y: 0.5 }
+    return { x: (v.scrollLeft + v.clientWidth / 2) / (base.w * zoom), y: (v.scrollTop + v.clientHeight / 2) / (base.h * zoom) }
+  }
+
+  const changeZoom = (dir) => {
+    const k = ZOOMS.indexOf(zoom) + dir
+    if (k < 0 || k >= ZOOMS.length) return
+    // Zoom in on the box she's working on (or the middle, if there's none).
+    const b = boxes[sel]
+    keep.current = b && dir > 0 ? { x: b.x + b.w / 2, y: b.y + b.h / 2 } : middle()
+    setZoom(ZOOMS[k])
+  }
+
+  // After zooming, scroll so the same part of the label stays in the middle.
+  useLayoutEffect(() => {
+    const v = viewRef.current
+    const m = keep.current
+    if (!v || !m || !base) return
+    v.scrollLeft = m.x * base.w * zoom - v.clientWidth / 2
+    v.scrollTop = m.y * base.h * zoom - v.clientHeight / 2
+    keep.current = null
+  }, [zoom, base])
+
+  const begin = (e, i, mode) => {
     e.preventDefault()
-    e.currentTarget.setPointerCapture?.(e.pointerId)
-    start.current = at(e)
-    setDraft(boxFrom(start.current, start.current))
+    e.stopPropagation()
+    areaRef.current.setPointerCapture?.(e.pointerId)
+    setSel(i)
+    drag.current = { i, mode, from: at(e), box: boxes[i] }
   }
+
+  // Dragging the photo itself (not a box) moves around a zoomed-in photo.
+  const beginPan = (e) => {
+    if (zoom === 1) return
+    e.preventDefault()
+    areaRef.current.setPointerCapture?.(e.pointerId)
+    const v = viewRef.current
+    drag.current = { mode: 'pan', sx: e.clientX, sy: e.clientY, sl: v.scrollLeft, st: v.scrollTop }
+  }
+
   const move = (e) => {
-    if (!start.current) return
-    setDraft(boxFrom(start.current, at(e)))
-  }
-  const up = (e) => {
-    if (!start.current) return
-    const a = start.current
-    start.current = null
-    setDraft(null)
-    let b = boxFrom(a, at(e))
-    if (b.w < 0.04 || b.h < 0.03) {
-      // A tap: drop a box about one line of label text tall, centred on the finger.
-      const w = 0.5
-      const h = 0.1
-      b = { x: clamp(a.x - w / 2), y: clamp(a.y - h / 2), w, h }
-      b.w = Math.min(w, 1 - b.x)
-      b.h = Math.min(h, 1 - b.y)
+    const d = drag.current
+    if (!d) return
+    if (d.mode === 'pan') {
+      viewRef.current.scrollLeft = d.sl - (e.clientX - d.sx)
+      viewRef.current.scrollTop = d.st - (e.clientY - d.sy)
+      return
     }
-    setBoxes((list) => [...list, b])
+    const p = at(e)
+    const dx = p.x - d.from.x
+    const dy = p.y - d.from.y
+    const b = d.box
+    let next
+    if (d.mode === 'move') {
+      next = { ...b, x: clamp(Math.min(b.x + dx, 1 - b.w)), y: clamp(Math.min(b.y + dy, 1 - b.h)) }
+    } else {
+      let x0 = b.x
+      let y0 = b.y
+      let x1 = b.x + b.w
+      let y1 = b.y + b.h
+      const min = MIN / zoom // zoomed in, boxes can be made smaller
+      if (d.mode.includes('w')) x0 = clamp(Math.min(x0 + dx, x1 - min))
+      if (d.mode.includes('e')) x1 = clamp(Math.max(x1 + dx, x0 + min))
+      if (d.mode.includes('n')) y0 = clamp(Math.min(y0 + dy, y1 - min))
+      if (d.mode.includes('s')) y1 = clamp(Math.max(y1 + dy, y0 + min))
+      next = { x: x0, y: y0, w: x1 - x0, h: y1 - y0 }
+    }
+    setBoxes((list) => list.map((x, k) => (k === d.i ? next : x)))
+  }
+  const end = () => { drag.current = null }
+
+  // A new box appears in the middle of what's showing, sized for the current zoom.
+  const add = () => {
+    const m = middle()
+    const w = Math.min(0.5, 0.6 / zoom)
+    const h = Math.min(0.12, 0.15 / zoom)
+    setBoxes((list) => {
+      setSel(list.length)
+      return [...list, { x: clamp(Math.min(m.x - w / 2, 1 - w)), y: clamp(Math.min(m.y - h / 2, 1 - h)), w, h }]
+    })
+  }
+  const remove = () => {
+    setBoxes((list) => list.filter((_, k) => k !== sel))
+    setSel(0)
+  }
+
+  const onImg = (e) => {
+    if (!base) setBase({ w: e.currentTarget.clientWidth, h: e.currentTarget.clientHeight })
   }
 
   const pct = (b) => ({ left: `${b.x * 100}%`, top: `${b.y * 100}%`, width: `${b.w * 100}%`, height: `${b.h * 100}%` })
+  const corner = { nw: '-left-[22px] -top-[22px] cursor-nwse-resize', ne: '-right-[22px] -top-[22px] cursor-nesw-resize', sw: '-left-[22px] -bottom-[22px] cursor-nesw-resize', se: '-right-[22px] -bottom-[22px] cursor-nwse-resize' }
   const n = boxes.length
+  const zi = ZOOMS.indexOf(zoom)
 
   return (
     <Sheet title="Cover anything private" onClose={onClose} labelId="cover-sheet-h">
-      <p className="m-0 text-xl">Drag your finger over anything you don’t want sent, like your name or address. A black box covers it.</p>
-      <p className="m-0 mt-2 text-lg text-ink-soft">We started with a box over the top of the label, where your name usually is.</p>
+      <p className="m-0 text-xl">
+        <b>Move the black box</b> over your name: drag it with your finger. <b>Drag a corner</b> to make it bigger or smaller.
+      </p>
+      <p className="m-0 mt-2 text-lg text-ink-soft">Small print? Tap <b>Zoom in</b>, then drag the photo to look around.</p>
 
       <div className="my-4 flex justify-center">
-        <div
-          className="relative inline-block touch-none select-none overflow-hidden rounded-2xl border-2 border-line"
-          onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={() => { start.current = null; setDraft(null) }}
-          data-testid="cover-area" role="img"
-          aria-label={`Your photo of the label, with ${n} black ${n === 1 ? 'box' : 'boxes'}. Drag on it to cover more.`}
-        >
-          <img ref={imgRef} src={original} alt="" draggable={false} className="block max-h-[50dvh] w-auto max-w-full" />
-          {boxes.map((b, i) => (
-            <div key={i} data-testid="cover-box" className="pointer-events-none absolute bg-black" style={pct(b)} />
-          ))}
-          {draft && <div className="pointer-events-none absolute border-4 border-dashed border-due bg-black/60" style={pct(draft)} />}
+        <div ref={viewRef} data-testid="cover-view"
+          className="relative overflow-hidden rounded-2xl border-2 border-line"
+          style={base ? { width: base.w, height: base.h } : undefined}>
+          <div ref={areaRef}
+            className={`relative touch-none select-none ${zoom > 1 ? 'cursor-grab' : ''}`}
+            style={base ? { width: base.w * zoom, height: base.h * zoom } : undefined}
+            onPointerDown={beginPan} onPointerMove={move} onPointerUp={end} onPointerCancel={end}
+            data-testid="cover-area" role="img"
+            aria-label={`Your photo of the label, with ${n} black ${n === 1 ? 'box' : 'boxes'}. Zoom ${Math.round(zoom * 100)} percent.`}
+          >
+            <img src={original} alt="" draggable={false} onLoad={onImg}
+              className={base ? 'block h-full w-full' : 'block max-h-[50dvh] w-auto max-w-full'} />
+            {boxes.map((b, i) => (
+              <div key={i} data-testid="cover-box" style={pct(b)}
+                onPointerDown={(e) => begin(e, i, 'move')}
+                className={`absolute cursor-move bg-black ${i === sel ? 'outline outline-[3px] outline-offset-2 outline-[#E07B00]' : ''}`}>
+                {i === sel && CORNERS.map((c) => (
+                  // A big invisible touch area with a small visible handle in the middle; same size at any zoom.
+                  <span key={c} data-testid={`corner-${c}`} onPointerDown={(e) => begin(e, i, c)}
+                    className={`absolute flex size-11 items-center justify-center ${corner[c]}`}>
+                    <span className="size-5 rounded-[5px] border-[3px] border-[#E07B00] bg-white" />
+                  </span>
+                ))}
+              </div>
+            ))}
+          </div>
         </div>
       </div>
 
-      <p className="m-0 mb-3 text-center text-lg font-bold" role="status">
-        {n === 0 ? 'Nothing is covered.' : n === 1 ? '1 black box' : `${n} black boxes`}
-      </p>
+      <p className="m-0 mb-2 text-center text-base font-bold text-ink-soft tabular-nums" role="status">Zoom {Math.round(zoom * 100)}%</p>
+      <div className="mb-3 grid grid-cols-2 gap-3">
+        <button type="button" className={`${btnSecondary} whitespace-nowrap !px-2`} onClick={() => changeZoom(-1)} disabled={zi <= 0}>− Zoom out</button>
+        <button type="button" className={`${btnSecondary} whitespace-nowrap !px-2`} onClick={() => changeZoom(1)} disabled={zi >= ZOOMS.length - 1 || !base}>+ Zoom in</button>
+      </div>
 
       <div className="space-y-3">
         <button type="button" className={btnPrimary} onClick={() => onScan(boxes)}>
           {n === 0 ? 'Scan it, nothing covered' : 'Looks good, scan it'}
         </button>
         <div className="grid grid-cols-2 gap-3">
-          <button type="button" className={btnSecondary} disabled={n === 0} onClick={() => setBoxes((l) => l.slice(0, -1))}>
-            Undo last box
-          </button>
-          <button type="button" className={btnSecondary} disabled={n === 0} onClick={() => setBoxes([])}>
-            Clear all boxes
-          </button>
+          <button type="button" className={`${btnSecondary} whitespace-nowrap !px-2`} onClick={add} disabled={n >= 6}>+ Add box</button>
+          <button type="button" className={`${btnSecondary} whitespace-nowrap !px-2`} onClick={remove} disabled={n === 0}>Remove box</button>
         </div>
         <button type="button" onClick={onRetake} className="min-h-12 w-full text-lg font-bold text-brand underline underline-offset-4">
           Take another photo

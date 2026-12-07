@@ -25,7 +25,8 @@ export async function photoToJpeg(file, maxSide = 1600) {
 }
 
 /** Box suggested over the top of the label, where the patient's name usually is (fractions of the photo). */
-export const SUGGESTED_BOX = { x: 0.04, y: 0.04, w: 0.92, h: 0.2 }
+// The first box starts in the middle, about the size of a name line; she moves and sizes it.
+export const SUGGESTED_BOX = { x: 0.2, y: 0.4, w: 0.6, h: 0.12 }
 
 /**
  * Burns solid black boxes into the photo's pixels and re-encodes it, so covered text
