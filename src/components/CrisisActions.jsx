@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import HeartAttackSigns from './HeartAttackSigns.jsx'
-import { btnCall, btnDanger, btnPrimary, card } from './ui.js'
+import { btnCall, btnPrimary, card } from './ui.js'
 
 export default function CrisisActions({ settings, onRetest }) {
   const [left, setLeft] = useState(null) // null = not started
@@ -32,7 +32,7 @@ export default function CrisisActions({ settings, onRetest }) {
           <button type="button" className={btnPrimary} onClick={onRetest}>Log my new reading</button>
         )}
       </div>
-      <a href="tel:911" className={btnDanger}>📞 Call 911</a>
+      {/* The 911 button is at the top of the result now, right under "Severe: Act Now". */}
       {phone && (
         <a href={`tel:${phone}`} className={btnCall}>📞 Call {settings.doctorName || 'my doctor'}</a>
       )}
