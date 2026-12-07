@@ -13,6 +13,12 @@ export default function FeedbackCard({ reading, target }) {
   return (
     <div role="status" aria-live="polite" className={`mb-4 rounded-3xl border-4 p-5 ${c.card}`}>
       <span className={`inline-block rounded-full border-2 px-4 py-1 text-base font-extrabold ${c.badge}`}>{c.label}</span>
+      {/* Severe: the 911 call right under "Severe: Act Now", before anything else (Lee, Dec 7). */}
+      {crisis && (
+        <a href="tel:911" className="mt-3 flex min-h-16 w-full items-center justify-center gap-2 rounded-2xl bg-white px-5 text-2xl font-extrabold text-cr-bg no-underline elev">
+          📞 Call 911
+        </a>
+      )}
       <p className="mb-0 mt-3 text-5xl font-extrabold tracking-tight">
         {reading.sys}/{reading.dia} <span className="text-lg font-semibold">mmHg</span>
       </p>

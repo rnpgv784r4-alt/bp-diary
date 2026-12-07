@@ -41,6 +41,7 @@ CHECKS = [
     ('Form: Save anyway guardrail', C + 'ReadingForm.jsx', 'Save anyway'),
     ('Crisis flow: re-test timer', C + 'CrisisActions.jsx', 'Re-test in 1 minute'),
     ('Crisis flow: Call 911', C + 'CrisisActions.jsx', 'Call 911'),
+    ('Crisis flow: Call 911 right under "Severe: Act Now"', C + 'FeedbackCard.jsx', 'href="tel:911"'),
     ('Crisis flow: heart attack signs', C + 'CrisisActions.jsx', '<HeartAttackSigns folded'),
     ('Second reading card', C + 'SecondReading.jsx', 'Log my second reading'),
     ('Second reading: skip', C + 'SecondReading.jsx', 'Skip for now'),
