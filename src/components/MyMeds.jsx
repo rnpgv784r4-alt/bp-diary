@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import { doctorsOf, telHref } from '../lib/doctors.js'
 import { MED_FIELDS, blankMed, cleanMed, medsOf } from '../lib/meds.js'
-import { SUGGESTED_BOX, coverPhoto, photoToJpeg, readLabel } from '../lib/scan.js'
+import { coverPhoto, photoToJpeg, readLabel } from '../lib/scan.js'
 import { CameraIcon, PencilIcon, PhoneIcon, PlusIcon } from './Icons.jsx'
 import Sheet from './Sheet.jsx'
 import { btnPrimary, btnSecondary, field } from './ui.js'
@@ -34,6 +34,10 @@ export default function MyMeds({ settings, setSettings, toast, readOnly, who, sc
       setScan({ stage: 'fail', message: NOT_SHARING })
       return
     }
+    setScan({ stage: 'tips' }) // a few photo tips first, then the camera
+  }
+  const openCamera = () => {
+    setScan(null)
     fileRef.current?.click()
   }
 
@@ -51,13 +55,14 @@ export default function MyMeds({ settings, setSettings, toast, readOnly, who, sc
     }
   }
 
-  // Burns the black boxes into the picture, then sends only that covered picture.
-  const sendScan = async (original, boxes) => {
+  // Burns the black marker lines into the picture, then sends only that covered picture.
+  const sendScan = async (original, boxes, strokes = []) => {
     let photo = null
+    const hid = boxes.length > 0 || strokes.length > 0
     try {
-      const covered = await coverPhoto(original, boxes)
+      const covered = await coverPhoto(original, boxes, strokes)
       photo = covered.dataUrl
-      setScan({ stage: 'reading', photo, covered: boxes.length > 0 })
+      setScan({ stage: 'reading', photo, covered: hid })
       const { fields, unreadable, isLabel } = await readLabel({ ...scanCreds, base64: covered.base64 })
       const found = MED_FIELDS.some((f) => String(fields[f.key] || '').trim())
       if (!isLabel || !found) {
@@ -73,7 +78,7 @@ export default function MyMeds({ settings, setSettings, toast, readOnly, who, sc
       setEditing({
         med: { ...blankMed(), ...cleanMed({ ...fields, id: blankMed().id }) },
         scanned: true,
-        covered: boxes.length > 0,
+        covered: hid,
         unreadable: [...new Set([...unreadable, ...missing])],
         photo,
       })
@@ -155,12 +160,14 @@ export default function MyMeds({ settings, setSettings, toast, readOnly, who, sc
         </div>
       )}
 
+      {scan?.stage === 'tips' && <PhotoTips onCamera={openCamera} onClose={() => setScan(null)} />}
+
       {scan?.stage === 'cover' && (
-        <CoverSheet original={scan.original} onScan={(boxes) => sendScan(scan.original, boxes)}
+        <CoverSheet original={scan.original} onScan={(boxes, strokes) => sendScan(scan.original, boxes, strokes)}
           onRetake={startScan} onClose={() => setScan(null)} />
       )}
 
-      {scan && scan.stage !== 'cover' && (
+      {scan && scan.stage !== 'cover' && scan.stage !== 'tips' && (
         <Sheet title={scan.stage === 'reading' ? 'Reading the label…' : 'Couldn’t read the label'} onClose={() => setScan(null)} labelId="scan-sheet-h">
           {scan.photo && <img src={scan.photo} alt="Your photo of the label" className="mx-auto mb-4 max-h-56 rounded-2xl object-contain" />}
           {scan.stage === 'reading'
@@ -299,48 +306,52 @@ function MedSheet({ med, isNew, scanned, covered, unreadable, photo, doctors, on
 
 /** Clamp a fraction to the photo. */
 const clamp = (v) => Math.min(1, Math.max(0, v))
-const MIN = 0.06 // smallest box, as a fraction of the photo
-const CORNERS = ['nw', 'ne', 'sw', 'se']
+const ZOOMS = [1, 1.5, 2, 3, 4]
+const TIP_UP = 80 // the marker's tip sits this many screen pixels above her finger, so the finger never hides it
+const MIN_W = 0.02 // thinnest line, as a fraction of the photo's width
+const MAX_W = 0.13 // thickest line
+const START_T = 0.3 // where the thickness slider starts (0 = thinnest, 1 = thickest)
+const widthAt = (t) => MIN_W + (MAX_W - MIN_W) * t
 
 /**
- * Before anything is sent: one black box she moves over her name (drag the middle)
- * and sizes with the four corners. "+ Add another box" covers a second spot.
- * Lee's design, Dec 7: one box with corner handles, plus an option to add more.
+ * Before anything is sent: she colors over her name with a black marker (Lee's design, Dec 7).
+ * The marker draws at a tip that sticks out above her finger, with a preview of the line's
+ * thickness, so she can line it up exactly on the words at any slant. While a line is
+ * being adjusted, a tapered "Line thickness" slider down the side of the photo (Lee's drawing: thick at the top, thin at
+ * the bottom, a box to slide) sets how thick the line she just drew, and the next ones, are. Zoom in for small print; "Move photo" pans a zoomed photo.
  */
-const ZOOMS = [1, 1.5, 2, 3, 4]
-
 function CoverSheet({ original, onScan, onRetake, onClose }) {
-  const [boxes, setBoxes] = useState([SUGGESTED_BOX])
-  const [sel, setSel] = useState(0) // which box has the corner handles
+  // [{ w, pts: [{ x, y }] }] in photo fractions. While she draws, pts is her path; when she lifts
+  // her finger it becomes a straight line from start to end, which she can move and turn.
+  const [strokes, setStrokes] = useState([])
+  const [sel, setSel] = useState(-1) // the line with handles (the one just drawn, or one she tapped)
+  const [t, setT] = useState(START_T) // line thickness slider, 0 to 1
+  const sliderRef = useRef(null)
   const [zoom, setZoom] = useState(1)
-  const [base, setBase] = useState(null) // the photo's on-screen size at 100%
-  const drag = useRef(null) // { i, mode: 'move' | 'pan' | corner, ... }
-  const areaRef = useRef(null) // the photo layer (grows with zoom)
-  const viewRef = useRef(null) // the window onto it (stays the same size)
-  const keep = useRef(null) // photo point to keep in the middle when zooming
+  const [mode, setMode] = useState('mark') // 'mark' | 'move'
+  const [base, setBase] = useState(null) // photo size on screen at 100%
+  const [touch, setTouch] = useState(null) // { fx, fy, tx, ty } screen points inside the view, while touching
+  const drawing = useRef(null)
+  const areaRef = useRef(null)
+  const viewRef = useRef(null)
+  const keep = useRef(null)
 
-  const at = (e) => {
-    const r = areaRef.current.getBoundingClientRect()
-    return { x: clamp((e.clientX - r.left) / r.width), y: clamp((e.clientY - r.top) / r.height) }
-  }
+  const aspect = base ? base.h / base.w : 1
+  const VB_W = 1000
+  const VB_H = 1000 * aspect
 
-  // The middle of what's showing, as a fraction of the photo.
   const middle = () => {
     const v = viewRef.current
     if (!v || !base) return { x: 0.5, y: 0.5 }
     return { x: (v.scrollLeft + v.clientWidth / 2) / (base.w * zoom), y: (v.scrollTop + v.clientHeight / 2) / (base.h * zoom) }
   }
-
   const changeZoom = (dir) => {
     const k = ZOOMS.indexOf(zoom) + dir
     if (k < 0 || k >= ZOOMS.length) return
-    // Zoom in on the box she's working on (or the middle, if there's none).
-    const b = boxes[sel]
-    keep.current = b && dir > 0 ? { x: b.x + b.w / 2, y: b.y + b.h / 2 } : middle()
+    keep.current = middle()
     setZoom(ZOOMS[k])
+    if (ZOOMS[k] === 1) setMode('mark')
   }
-
-  // After zooming, scroll so the same part of the label stays in the middle.
   useLayoutEffect(() => {
     const v = viewRef.current
     const m = keep.current
@@ -350,133 +361,260 @@ function CoverSheet({ original, onScan, onRetake, onClose }) {
     keep.current = null
   }, [zoom, base])
 
-  const begin = (e, i, mode) => {
+  // Where the finger is, and where the marker's tip is (TIP_UP pixels above it), as photo fractions.
+  const finger = (e) => {
+    const r = areaRef.current.getBoundingClientRect()
+    return { x: (e.clientX - r.left) / r.width, y: (e.clientY - r.top) / r.height }
+  }
+
+  // Handles on the selected line: the middle box moves it, the end boxes turn it (and change its length).
+  const grab = (e, part) => {
     e.preventDefault()
     e.stopPropagation()
     areaRef.current.setPointerCapture?.(e.pointerId)
-    setSel(i)
-    drag.current = { i, mode, from: at(e), box: boxes[i] }
+    const st = strokes[sel]
+    drawing.current = { edit: part, from: finger(e), a: st.pts[0], b: st.pts[st.pts.length - 1] }
   }
 
-  // Dragging the photo itself (not a box) moves around a zoomed-in photo.
-  const beginPan = (e) => {
-    if (zoom === 1) return
+  const read = (e) => {
+    const r = areaRef.current.getBoundingClientRect()
+    const v = viewRef.current.getBoundingClientRect()
+    return {
+      tip: { x: clamp((e.clientX - r.left) / r.width), y: clamp((e.clientY - TIP_UP - r.top) / r.height) },
+      screen: { fx: e.clientX - v.left, fy: e.clientY - v.top, tx: e.clientX - v.left, ty: e.clientY - TIP_UP - v.top },
+    }
+  }
+
+  const down = (e) => {
     e.preventDefault()
     areaRef.current.setPointerCapture?.(e.pointerId)
-    const v = viewRef.current
-    drag.current = { mode: 'pan', sx: e.clientX, sy: e.clientY, sl: v.scrollLeft, st: v.scrollTop }
+    if (mode === 'move' && zoom > 1) {
+      const v = viewRef.current
+      drawing.current = { pan: true, sx: e.clientX, sy: e.clientY, sl: v.scrollLeft, st: v.scrollTop }
+      return
+    }
+    // A tap right on an existing line picks it (so she can move or turn it) instead of drawing.
+    const f = finger(e)
+    const near = strokes.findIndex((st) => {
+      if (st.pts.length !== 2) return false
+      const [a, b] = st.pts
+      const vx = b.x - a.x
+      const vy = (b.y - a.y) * aspect
+      const t = Math.max(0, Math.min(1, ((f.x - a.x) * vx + (f.y - a.y) * aspect * vy) / (vx * vx + vy * vy || 1)))
+      const dx = f.x - (a.x + t * vx)
+      const dy = (f.y - a.y) * aspect - t * vy
+      return Math.hypot(dx, dy) < st.w / 2 + 0.015
+    })
+    if (near >= 0) {
+      setSel(near)
+      return
+    }
+    const { tip, screen } = read(e)
+    drawing.current = { pan: false }
+    setTouch(screen)
+    setStrokes((list) => {
+      setSel(list.length)
+      return [...list, { w: widthAt(t) / zoom, pts: [tip] }]
+    })
   }
-
-  const move = (e) => {
-    const d = drag.current
+  const moveTo = (e) => {
+    const d = drawing.current
     if (!d) return
-    if (d.mode === 'pan') {
+    if (d.pan) {
       viewRef.current.scrollLeft = d.sl - (e.clientX - d.sx)
       viewRef.current.scrollTop = d.st - (e.clientY - d.sy)
       return
     }
-    const p = at(e)
-    const dx = p.x - d.from.x
-    const dy = p.y - d.from.y
-    const b = d.box
-    let next
-    if (d.mode === 'move') {
-      next = { ...b, x: clamp(Math.min(b.x + dx, 1 - b.w)), y: clamp(Math.min(b.y + dy, 1 - b.h)) }
-    } else {
-      let x0 = b.x
-      let y0 = b.y
-      let x1 = b.x + b.w
-      let y1 = b.y + b.h
-      const min = MIN / zoom // zoomed in, boxes can be made smaller
-      if (d.mode.includes('w')) x0 = clamp(Math.min(x0 + dx, x1 - min))
-      if (d.mode.includes('e')) x1 = clamp(Math.max(x1 + dx, x0 + min))
-      if (d.mode.includes('n')) y0 = clamp(Math.min(y0 + dy, y1 - min))
-      if (d.mode.includes('s')) y1 = clamp(Math.max(y1 + dy, y0 + min))
-      next = { x: x0, y: y0, w: x1 - x0, h: y1 - y0 }
+    if (d.edit) {
+      const f = finger(e)
+      const dx = f.x - d.from.x
+      const dy = f.y - d.from.y
+      const at = (p) => ({ x: clamp(p.x + dx), y: clamp(p.y + dy) })
+      const pts = d.edit === 'mid' ? [at(d.a), at(d.b)] : d.edit === 'a' ? [at(d.a), d.b] : [d.a, at(d.b)]
+      setStrokes((list) => list.map((st, i) => (i === sel ? { ...st, pts } : st)))
+      return
     }
-    setBoxes((list) => list.map((x, k) => (k === d.i ? next : x)))
-  }
-  const end = () => { drag.current = null }
-
-  // A new box appears in the middle of what's showing, sized for the current zoom.
-  const add = () => {
-    const m = middle()
-    const w = Math.min(0.5, 0.6 / zoom)
-    const h = Math.min(0.12, 0.15 / zoom)
-    setBoxes((list) => {
-      setSel(list.length)
-      return [...list, { x: clamp(Math.min(m.x - w / 2, 1 - w)), y: clamp(Math.min(m.y - h / 2, 1 - h)), w, h }]
+    const { tip, screen } = read(e)
+    setTouch(screen)
+    setStrokes((list) => {
+      const last = list[list.length - 1]
+      return [...list.slice(0, -1), { ...last, pts: [...last.pts, tip] }]
     })
   }
-  const remove = () => {
-    setBoxes((list) => list.filter((_, k) => k !== sel))
-    setSel(0)
+  const up = () => {
+    const d = drawing.current
+    drawing.current = null
+    setTouch(null)
+    if (d && !d.pan && !d.edit) {
+      // Straighten what she drew into one line from where she started to where she stopped.
+      setStrokes((list) => {
+        const last = list[list.length - 1]
+        if (!last) return list
+        const a = last.pts[0]
+        const z = last.pts[last.pts.length - 1]
+        const b = Math.hypot(z.x - a.x, z.y - a.y) < 0.01 ? { x: clamp(a.x + 0.06), y: a.y } : z
+        return [...list.slice(0, -1), { ...last, pts: [a, b] }]
+      })
+    }
+  }
+
+  // Line thickness slider: changes the line she just drew (or tapped), and the next ones.
+  const setThickness = (v) => {
+    const k = Math.min(1, Math.max(0, v))
+    setT(k)
+    setStrokes((list) => list.map((st, i) => (i === sel ? { ...st, w: widthAt(k) / zoom } : st)))
+  }
+  const slideTo = (e) => {
+    const r = sliderRef.current?.getBoundingClientRect()
+    if (r) setThickness(1 - (e.clientY - r.top) / r.height) // top = thickest
+  }
+  const [sliding, setSliding] = useState(false)
+  const slideDown = (e) => {
+    e.preventDefault()
+    e.stopPropagation()
+    e.currentTarget.setPointerCapture?.(e.pointerId)
+    setSliding(true)
+    slideTo(e)
+  }
+  const slideKey = (e) => {
+    const step = { ArrowUp: 0.1, ArrowRight: 0.1, ArrowDown: -0.1, ArrowLeft: -0.1 }[e.key]
+    if (step) { e.preventDefault(); setThickness(t + step) }
   }
 
   const onImg = (e) => {
     if (!base) setBase({ w: e.currentTarget.clientWidth, h: e.currentTarget.clientHeight })
   }
 
-  const pct = (b) => ({ left: `${b.x * 100}%`, top: `${b.y * 100}%`, width: `${b.w * 100}%`, height: `${b.h * 100}%` })
-  const corner = { nw: '-left-[22px] -top-[22px] cursor-nwse-resize', ne: '-right-[22px] -top-[22px] cursor-nesw-resize', sw: '-left-[22px] -bottom-[22px] cursor-nesw-resize', se: '-right-[22px] -bottom-[22px] cursor-nwse-resize' }
-  const n = boxes.length
-  const zi = ZOOMS.indexOf(zoom)
+  const n = strokes.length
+  const cur = sel >= 0 && sel < n && !touch ? strokes[sel] : null
+  const handle = (p, part, label) => (
+    <span key={part} data-testid={`line-${part}`} aria-label={label} role="button"
+      onPointerDown={(e) => grab(e, part)}
+      style={{ left: `${p.x * 100}%`, top: `${p.y * 100}%` }}
+      className="absolute z-10 flex size-11 -translate-x-1/2 -translate-y-1/2 items-center justify-center">
+      <span className="h-4 w-6 rounded-[4px] border-[3px] border-[#E07B00] bg-white/60 shadow" />
+    </span>
+  )
+  const linePx = base ? widthAt(t) * base.w : 20 // how thick the line looks on screen now
 
   return (
     <Sheet title="Cover anything private" onClose={onClose} labelId="cover-sheet-h">
       <p className="m-0 text-xl">
-        <b>Move the black box</b> over your name: drag it with your finger. <b>Drag a corner</b> to make it bigger or smaller.
+        <b>Color over your name</b> with your finger, like a black marker. The line draws at the <b>tip</b>, just above your finger.
       </p>
-      <p className="m-0 mt-2 text-lg text-ink-soft">Small print? Tap <b>Zoom in</b>, then drag the photo to look around.</p>
+      <p className="m-0 mt-2 text-lg">Then fix it: drag the <b>middle box</b> to move the line, and an <b>end box</b> to tilt it.</p>
+      <p className="m-0 mt-2 text-lg">Line too thin or too thick? While you fix a line, slide the <b>box on the left</b> of the photo: up is thicker, down is thinner.</p>
+      <p className="m-0 mt-2 text-lg text-ink-soft">Small print? Tap <b>Zoom in</b>. To look around a zoomed photo, tap <b>Move photo</b>.</p>
 
       <div className="my-4 flex justify-center">
-        <div ref={viewRef} data-testid="cover-view"
-          className="relative overflow-hidden rounded-2xl border-2 border-line"
+        <div ref={viewRef} data-testid="cover-view" className="relative overflow-hidden rounded-2xl border-2 border-line"
           style={base ? { width: base.w, height: base.h } : undefined}>
           <div ref={areaRef}
-            className={`relative touch-none select-none ${zoom > 1 ? 'cursor-grab' : ''}`}
+            className={`relative touch-none select-none ${mode === 'move' && zoom > 1 ? 'cursor-grab' : 'cursor-crosshair'}`}
             style={base ? { width: base.w * zoom, height: base.h * zoom } : undefined}
-            onPointerDown={beginPan} onPointerMove={move} onPointerUp={end} onPointerCancel={end}
+            onPointerDown={down} onPointerMove={moveTo} onPointerUp={up} onPointerCancel={up}
             data-testid="cover-area" role="img"
-            aria-label={`Your photo of the label, with ${n} black ${n === 1 ? 'box' : 'boxes'}. Zoom ${Math.round(zoom * 100)} percent.`}
-          >
+            aria-label={`Your photo of the label, with ${n} marker ${n === 1 ? 'line' : 'lines'}. Zoom ${Math.round(zoom * 100)} percent.`}>
             <img src={original} alt="" draggable={false} onLoad={onImg}
               className={base ? 'block h-full w-full' : 'block max-h-[50dvh] w-auto max-w-full'} />
-            {boxes.map((b, i) => (
-              <div key={i} data-testid="cover-box" style={pct(b)}
-                onPointerDown={(e) => begin(e, i, 'move')}
-                className={`absolute cursor-move bg-black ${i === sel ? 'outline outline-[3px] outline-offset-2 outline-[#E07B00]' : ''}`}>
-                {i === sel && CORNERS.map((c) => (
-                  // A big invisible touch area with a small visible handle in the middle; same size at any zoom.
-                  <span key={c} data-testid={`corner-${c}`} onPointerDown={(e) => begin(e, i, c)}
-                    className={`absolute flex size-11 items-center justify-center ${corner[c]}`}>
-                    <span className="size-5 rounded-[5px] border-[3px] border-[#E07B00] bg-white" />
-                  </span>
+            {base && (
+              <svg viewBox={`0 0 ${VB_W} ${VB_H}`} preserveAspectRatio="none" className="pointer-events-none absolute inset-0 h-full w-full">
+                {strokes.map((st, i) => (
+                  <polyline key={i} data-testid="marker-line" fill="none" stroke="#000" strokeLinecap="round" strokeLinejoin="round"
+                    strokeWidth={st.w * VB_W}
+                    points={(st.pts.length === 1 ? [st.pts[0], st.pts[0]] : st.pts).map((p) => `${p.x * VB_W},${p.y * VB_H}`).join(' ')} />
                 ))}
-              </div>
-            ))}
+              </svg>
+            )}
+            {cur && cur.pts.length === 2 && [
+              handle(cur.pts[0], 'a', 'Turn the line from this end'),
+              handle({ x: (cur.pts[0].x + cur.pts[1].x) / 2, y: (cur.pts[0].y + cur.pts[1].y) / 2 }, 'mid', 'Move the line'),
+              handle(cur.pts[1], 'b', 'Turn the line from this end'),
+            ]}
           </div>
+
+          {/* The marker: a thin pointer from her finger up to the tip, and a box showing the line's thickness at the tip. */}
+          {touch && mode === 'mark' && (
+            <svg className="pointer-events-none absolute inset-0 h-full w-full overflow-visible" data-testid="marker-tip">
+              <path d={`M ${touch.fx - 9} ${touch.fy} L ${touch.tx - 1.5} ${touch.ty + linePx / 2 + 4} L ${touch.tx + 1.5} ${touch.ty + linePx / 2 + 4} L ${touch.fx + 9} ${touch.fy} Z`}
+                fill="#6b6b6b" opacity="0.85" />
+              <rect x={touch.tx - Math.max(linePx, 14) / 2 - 3} y={touch.ty - linePx / 2 - 3} width={Math.max(linePx, 14) + 6} height={linePx + 6}
+                rx="4" fill="none" stroke="#E07B00" strokeWidth="3" />
+            </svg>
+          )}
+
+          {/* Line thickness: a tapered slider down the left side of the photo (thick at the top, thin at the
+              bottom). Only shows while a line is being adjusted (its boxes are showing), as Lee asked.
+              She slides the box up for a thicker line, down for a thinner one. */}
+          {base && ((cur && !touch) || sliding) && (
+            <div className="absolute inset-y-3 left-1 flex w-14 flex-col items-center" data-testid="thickness-slider">
+              <div ref={sliderRef} role="slider" tabIndex={0} aria-label="Line thickness" aria-orientation="vertical"
+                aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(t * 100)}
+                aria-valuetext={t > 0.66 ? 'Thick' : t > 0.33 ? 'Medium' : 'Thin'}
+                onPointerDown={slideDown} onPointerMove={(e) => sliding && slideTo(e)}
+                onPointerUp={() => setSliding(false)} onPointerCancel={() => setSliding(false)} onKeyDown={slideKey}
+                className="relative w-full flex-1 touch-none select-none">
+                <svg className="pointer-events-none absolute inset-0 h-full w-full" viewBox="0 0 56 100" preserveAspectRatio="none" aria-hidden="true">
+                  <path d="M 14 2 Q 14 0 17 0 L 39 0 Q 42 0 42 2 L 28.6 100 L 27.4 100 Z" fill="#fff" opacity="0.75" />
+                  <path d="M 17 3 Q 17 1.5 19 1.5 L 37 1.5 Q 39 1.5 39 3 L 28.3 98.5 L 27.7 98.5 Z" fill="#6b6b6b" />
+                </svg>
+                <span data-testid="thickness-thumb"
+                  className="pointer-events-none absolute left-1/2 h-6 w-12 -translate-x-1/2 -translate-y-1/2 rounded-md border-4 border-black bg-white shadow"
+                  style={{ top: `${(1 - t) * 100}%` }} />
+                {sliding && (
+                  <span className="pointer-events-none absolute left-full ml-2 -translate-y-1/2 rounded-full bg-black"
+                    style={{ top: `${(1 - t) * 100}%`, width: Math.max(linePx, 6) * 2, height: Math.max(linePx, 6) }} />
+                )}
+              </div>
+              <span className="mt-1 rounded-md bg-white/85 px-1 text-sm font-extrabold leading-tight text-ink">Size</span>
+            </div>
+          )}
         </div>
       </div>
 
       <p className="m-0 mb-2 text-center text-base font-bold text-ink-soft tabular-nums" role="status">Zoom {Math.round(zoom * 100)}%</p>
       <div className="mb-3 grid grid-cols-2 gap-3">
-        <button type="button" className={`${btnSecondary} whitespace-nowrap !px-2`} onClick={() => changeZoom(-1)} disabled={zi <= 0}>− Zoom out</button>
-        <button type="button" className={`${btnSecondary} whitespace-nowrap !px-2`} onClick={() => changeZoom(1)} disabled={zi >= ZOOMS.length - 1 || !base}>+ Zoom in</button>
+        <button type="button" className={`${btnSecondary} whitespace-nowrap !px-2`} onClick={() => changeZoom(-1)} disabled={zoom === ZOOMS[0]}>− Zoom out</button>
+        <button type="button" className={`${btnSecondary} whitespace-nowrap !px-2`} onClick={() => changeZoom(1)} disabled={zoom === ZOOMS[ZOOMS.length - 1] || !base}>+ Zoom in</button>
       </div>
+      {zoom > 1 && (
+        <div className="mb-3 grid grid-cols-2 gap-3" role="group" aria-label="What your finger does">
+          <button type="button" aria-pressed={mode === 'mark'} onClick={() => setMode('mark')}
+            className={`${mode === 'mark' ? btnPrimary : btnSecondary} whitespace-nowrap !px-2`}>Marker</button>
+          <button type="button" aria-pressed={mode === 'move'} onClick={() => setMode('move')}
+            className={`${mode === 'move' ? btnPrimary : btnSecondary} whitespace-nowrap !px-2`}>Move photo</button>
+        </div>
+      )}
 
       <div className="space-y-3">
-        <button type="button" className={btnPrimary} onClick={() => onScan(boxes)}>
+        <button type="button" className={btnPrimary} onClick={() => onScan([], strokes)}>
           {n === 0 ? 'Scan it, nothing covered' : 'Looks good, scan it'}
         </button>
         <div className="grid grid-cols-2 gap-3">
-          <button type="button" className={`${btnSecondary} whitespace-nowrap !px-2`} onClick={add} disabled={n >= 6}>+ Add box</button>
-          <button type="button" className={`${btnSecondary} whitespace-nowrap !px-2`} onClick={remove} disabled={n === 0}>Remove box</button>
+          <button type="button" className={`${btnSecondary} whitespace-nowrap !px-2`} onClick={() => { setStrokes((l) => l.slice(0, -1)); setSel(n - 2) }} disabled={n === 0}>Undo</button>
+          <button type="button" className={`${btnSecondary} whitespace-nowrap !px-2`} onClick={() => { setStrokes([]); setSel(-1) }} disabled={n === 0}>Start over</button>
         </div>
         <button type="button" onClick={onRetake} className="min-h-12 w-full text-lg font-bold text-brand underline underline-offset-4">
           Take another photo
         </button>
       </div>
+    </Sheet>
+  )
+}
+
+/** Before the camera opens: three tips for a sharp, readable photo. */
+function PhotoTips({ onCamera, onClose }) {
+  return (
+    <Sheet title="Take a clear photo" onClose={onClose} labelId="photo-tips-h">
+      <ol className="m-0 list-decimal space-y-3 pl-7 text-xl">
+        <li>Hold the bottle about <b>a hand&rsquo;s length</b> from the phone, in good light.</li>
+        <li>Turn the bottle so <b>your name and the medicine</b> face the camera.</li>
+        <li><b>Tap the label on the screen</b> to focus, then take the picture.</li>
+      </ol>
+      <p className="m-0 mt-3 text-lg text-ink-soft">Blurry? You can take it again before anything is sent.</p>
+      <button type="button" className={`${btnPrimary} mt-4`} onClick={onCamera}>
+        <CameraIcon size={24} /> Open the camera
+      </button>
     </Sheet>
   )
 }

@@ -32,7 +32,7 @@ export const SUGGESTED_BOX = { x: 0.2, y: 0.4, w: 0.6, h: 0.12 }
  * Burns solid black boxes into the photo's pixels and re-encodes it, so covered text
  * can't be recovered from what is sent. Boxes are fractions of the photo: { x, y, w, h }.
  */
-export async function coverPhoto(dataUrl, boxes = []) {
+export async function coverPhoto(dataUrl, boxes = [], strokes = []) {
   const img = await new Promise((resolve, reject) => {
     const el = new Image()
     el.onload = () => resolve(el)
@@ -54,6 +54,18 @@ export async function coverPhoto(dataUrl, boxes = []) {
     const x1 = Math.min(w, Math.ceil((b.x + b.w) * w) + 2)
     const y1 = Math.min(h, Math.ceil((b.y + b.h) * h) + 2)
     ctx.fillRect(x0, y0, x1 - x0, y1 - y0)
+  }
+  // Marker lines: { w (fraction of the width), pts: [{ x, y }] }, drawn a little wider than shown.
+  ctx.strokeStyle = '#000'
+  ctx.lineCap = 'round'
+  ctx.lineJoin = 'round'
+  for (const st of strokes) {
+    if (!st?.pts?.length) continue
+    ctx.lineWidth = st.w * w + 4
+    ctx.beginPath()
+    st.pts.forEach((p, i) => (i ? ctx.lineTo(p.x * w, p.y * h) : ctx.moveTo(p.x * w, p.y * h)))
+    if (st.pts.length === 1) ctx.lineTo(st.pts[0].x * w + 0.01, st.pts[0].y * h)
+    ctx.stroke()
   }
   const out = canvas.toDataURL('image/jpeg', 0.85)
   return { dataUrl: out, base64: out.slice(out.indexOf(',') + 1) }
