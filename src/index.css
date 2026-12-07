@@ -180,3 +180,7 @@
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important; }
 }
+
+/* Pill-bottle marker: the "get ready" bar that fills while she aims the pointer's tip (MyMeds.jsx). */
+.aim-fill { width: 0; animation-name: aim-fill; animation-timing-function: linear; animation-fill-mode: forwards; }
+@keyframes aim-fill { to { width: 100%; } }

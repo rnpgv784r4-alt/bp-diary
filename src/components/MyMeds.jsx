@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { doctorsOf, telHref } from '../lib/doctors.js'
 import { MED_FIELDS, blankMed, cleanMed, medsOf } from '../lib/meds.js'
 import { coverPhoto, photoToJpeg, readLabel } from '../lib/scan.js'
@@ -308,6 +308,7 @@ function MedSheet({ med, isNew, scanned, covered, unreadable, photo, doctors, on
 const clamp = (v) => Math.min(1, Math.max(0, v))
 const ZOOMS = [1, 1.5, 2, 3, 4]
 const TIP_UP = 80 // the marker's tip sits this many screen pixels above her finger, so the finger never hides it
+const AIM_MS = 2000 // after she touches the photo, she gets this long to put the tip in place before it starts drawing
 const MIN_W = 0.02 // thinnest line, as a fraction of the photo's width
 const MAX_W = 0.13 // thickest line
 const START_T = 0.3 // where the thickness slider starts (0 = thinnest, 1 = thickest)
@@ -331,6 +332,29 @@ function CoverSheet({ original, onScan, onRetake, onClose }) {
   const [mode, setMode] = useState('mark') // 'mark' | 'move'
   const [base, setBase] = useState(null) // photo size on screen at 100%
   const [touch, setTouch] = useState(null) // { fx, fy, tx, ty } screen points inside the view, while touching
+  const [aiming, setAiming] = useState(false) // true for the first AIM_MS after she touches: the tip moves but doesn't draw yet
+  const aimTimer = useRef(null)
+  const bubbleRef = useRef(null)
+  const wrapRef = useRef(null)
+  const [bubbleH, setBubbleH] = useState(100)
+  useEffect(() => () => clearTimeout(aimTimer.current), [])
+  useLayoutEffect(() => {
+    const h = bubbleRef.current?.offsetHeight
+    if (h && Math.abs(h - bubbleH) > 1) setBubbleH(h)
+  })
+  // iPhone: holding a finger on a photo pops it out (Share / Save to Photos) or shows a magnifier.
+  // Stopping the touch's default action keeps the photo in place; the drawing uses pointer events.
+  useEffect(() => {
+    const el = viewRef.current
+    if (!el) return
+    const stop = (e) => e.preventDefault()
+    el.addEventListener('touchstart', stop, { passive: false })
+    el.addEventListener('contextmenu', stop)
+    return () => {
+      el.removeEventListener('touchstart', stop)
+      el.removeEventListener('contextmenu', stop)
+    }
+  }, [])
   const drawing = useRef(null)
   const areaRef = useRef(null)
   const viewRef = useRef(null)
@@ -381,7 +405,8 @@ function CoverSheet({ original, onScan, onRetake, onClose }) {
     const v = viewRef.current.getBoundingClientRect()
     return {
       tip: { x: clamp((e.clientX - r.left) / r.width), y: clamp((e.clientY - TIP_UP - r.top) / r.height) },
-      screen: { fx: e.clientX - v.left, fy: e.clientY - v.top, tx: e.clientX - v.left, ty: e.clientY - TIP_UP - v.top },
+      // The pointer stays inside the photo: near the top edge, the tip stops at the edge.
+      screen: { fx: e.clientX - v.left, fy: e.clientY - v.top, tx: e.clientX - v.left, ty: Math.max(e.clientY - TIP_UP, v.top, r.top) - v.top },
     }
   }
 
@@ -409,13 +434,23 @@ function CoverSheet({ original, onScan, onRetake, onClose }) {
       setSel(near)
       return
     }
+    // First she aims: the pointer shows where the tip is, and nothing is drawn for AIM_MS,
+    // so she can slide the tip onto the words. Then it starts drawing from wherever the tip is.
     const { tip, screen } = read(e)
-    drawing.current = { pan: false }
+    const d = { pan: false, aim: true, tip }
+    drawing.current = d
     setTouch(screen)
-    setStrokes((list) => {
-      setSel(list.length)
-      return [...list, { w: widthAt(t) / zoom, pts: [tip] }]
-    })
+    setAiming(true)
+    clearTimeout(aimTimer.current)
+    aimTimer.current = setTimeout(() => {
+      if (drawing.current !== d) return
+      d.aim = false
+      setAiming(false)
+      setStrokes((list) => {
+        setSel(list.length)
+        return [...list, { w: widthAt(t) / zoom, pts: [d.tip] }]
+      })
+    }, AIM_MS)
   }
   const moveTo = (e) => {
     const d = drawing.current
@@ -436,6 +471,10 @@ function CoverSheet({ original, onScan, onRetake, onClose }) {
     }
     const { tip, screen } = read(e)
     setTouch(screen)
+    if (d.aim) {
+      d.tip = tip
+      return
+    }
     setStrokes((list) => {
       const last = list[list.length - 1]
       return [...list.slice(0, -1), { ...last, pts: [...last.pts, tip] }]
@@ -444,8 +483,10 @@ function CoverSheet({ original, onScan, onRetake, onClose }) {
   const up = () => {
     const d = drawing.current
     drawing.current = null
+    clearTimeout(aimTimer.current)
     setTouch(null)
-    if (d && !d.pan && !d.edit) {
+    setAiming(false)
+    if (d && !d.pan && !d.edit && !d.aim) {
       // Straighten what she drew into one line from where she started to where she stopped.
       setStrokes((list) => {
         const last = list[list.length - 1]
@@ -497,26 +538,39 @@ function CoverSheet({ original, onScan, onRetake, onClose }) {
   )
   const linePx = base ? widthAt(t) * base.w : 20 // how thick the line looks on screen now
 
+  // Where the helper bubble goes: centered just above the marker's tip.
+  // It may reach above the photo (over the instructions) so it is never under her finger.
+  const bubbleSpot = () => {
+    const view = viewRef.current
+    const ww = wrapRef.current?.clientWidth ?? 300
+    const ox = view?.offsetLeft ?? 0
+    const oy = view?.offsetTop ?? 0
+    const w = Math.min(260, ww - 8)
+    const tipTop = oy + touch.ty - linePx / 2 - 6
+    const left = Math.min(Math.max(ox + touch.tx - w / 2, 4), ww - w - 4)
+    return { width: w, top: tipTop - bubbleH - 8, left }
+  }
+
   return (
     <Sheet title="Cover anything private" onClose={onClose} labelId="cover-sheet-h">
       <p className="m-0 text-xl">Cover anything you don&rsquo;t want AI to read, like <b>your name</b> and the <b>barcode</b> if there is one.</p>
       <ul className="m-0 mt-2 list-disc space-y-1 pl-7 text-lg">
-        <li><b>Color over it</b> with your finger.</li>
+        <li><b>Touch the photo</b>, put the marker&rsquo;s tip on it, then slide when it says <b>Go</b>.</li>
         <li><b>Drag the boxes</b> to move or tilt the line.</li>
         <li><b>Slide the bar</b> to make it thicker or thinner.</li>
       </ul>
 
-      <div className="my-4 flex justify-center">
-        <div ref={viewRef} data-testid="cover-view" className="relative overflow-hidden rounded-2xl border-2 border-line"
-          style={base ? { width: base.w, height: base.h } : undefined}>
+      <div ref={wrapRef} className="relative my-4 flex justify-center">
+        <div ref={viewRef} data-testid="cover-view" className="relative touch-none select-none overflow-hidden rounded-2xl border-2 border-line"
+          style={base ? { width: base.w, height: base.h, WebkitTouchCallout: 'none', WebkitUserSelect: 'none' } : { WebkitTouchCallout: 'none', WebkitUserSelect: 'none' }}>
           <div ref={areaRef}
             className={`relative touch-none select-none ${mode === 'move' && zoom > 1 ? 'cursor-grab' : 'cursor-crosshair'}`}
             style={base ? { width: base.w * zoom, height: base.h * zoom } : undefined}
             onPointerDown={down} onPointerMove={moveTo} onPointerUp={up} onPointerCancel={up}
             data-testid="cover-area" role="img"
             aria-label={`Your photo of the label, with ${n} marker ${n === 1 ? 'line' : 'lines'}. Zoom ${Math.round(zoom * 100)} percent.`}>
-            <img src={original} alt="" draggable={false} onLoad={onImg}
-              className={base ? 'block h-full w-full' : 'block max-h-[50dvh] w-auto max-w-full'} />
+            <img src={original} alt="" draggable={false} onLoad={onImg} style={{ WebkitTouchCallout: 'none', WebkitUserSelect: 'none' }}
+              className={`pointer-events-none select-none ${base ? 'block h-full w-full' : 'block max-h-[50dvh] w-auto max-w-full'}`} />
             {base && (
               <svg viewBox={`0 0 ${VB_W} ${VB_H}`} preserveAspectRatio="none" className="pointer-events-none absolute inset-0 h-full w-full">
                 {strokes.map((st, i) => (
@@ -533,11 +587,19 @@ function CoverSheet({ original, onScan, onRetake, onClose }) {
             ]}
           </div>
 
-          {/* The marker: a thin pointer from her finger up to the tip, and a box showing the line's thickness at the tip. */}
+          {/* The marker: a small marker icon from her finger up to the tip, and a box showing the line's thickness at the tip. */}
           {touch && mode === 'mark' && (
-            <svg className="pointer-events-none absolute inset-0 h-full w-full overflow-visible" data-testid="marker-tip">
-              <path d={`M ${touch.fx - 9} ${touch.fy} L ${touch.tx - 1.5} ${touch.ty + linePx / 2 + 4} L ${touch.tx + 1.5} ${touch.ty + linePx / 2 + 4} L ${touch.fx + 9} ${touch.fy} Z`}
-                fill="#6b6b6b" opacity="0.85" />
+            <svg className="pointer-events-none absolute inset-0 h-full w-full overflow-hidden" data-testid="marker-tip">
+              {/* A little marker (Lee's icon) standing on her finger, its tip pointing up at the spot it draws. */}
+              <g data-testid="marker-icon" strokeLinejoin="round"
+                transform={`translate(${touch.tx} ${touch.ty + linePx / 2 + 4}) scale(${Math.min(1.2, Math.max(0.5, (touch.fy - 6 - (touch.ty + linePx / 2 + 4)) / 72))})`}>
+                <path d="M0 0 L-4.5 11 L4.5 11 Z" fill="#111" stroke="#111" strokeWidth="2" />
+                <rect x="-7" y="11" width="14" height="10" rx="2" fill="#E8453C" stroke="#111" strokeWidth="2.5" />
+                <rect x="-11" y="21" width="22" height="36" rx="3" fill="#E6D8C6" stroke="#111" strokeWidth="2.5" />
+                <rect x="-4" y="28" width="8" height="22" rx="1.5" fill="#E8453C" stroke="#111" strokeWidth="2" />
+                <rect x="-11" y="57" width="22" height="15" rx="3" fill="#E8453C" stroke="#111" strokeWidth="2.5" />
+                <path d="M-4 60 V69 M4 60 V69" stroke="#B5302A" strokeWidth="2" />
+              </g>
               <rect x={touch.tx - Math.max(linePx, 14) / 2 - 3} y={touch.ty - linePx / 2 - 3} width={Math.max(linePx, 14) + 6} height={linePx + 6}
                 rx="4" fill="none" stroke="#E07B00" strokeWidth="3" />
             </svg>
@@ -570,6 +632,24 @@ function CoverSheet({ original, onScan, onRetake, onClose }) {
             </div>
           )}
         </div>
+
+        {/* The helper bubble: sits just above the marker's tip, where her finger can't block it.
+            First "aim", with a bar that fills over AIM_MS, then "Go". */}
+        {touch && mode === 'mark' && (
+          <div ref={bubbleRef} className="pointer-events-none absolute z-20 rounded-2xl border-2 border-brand bg-white px-3 py-2 text-ink shadow-lg"
+            style={bubbleSpot()} data-testid="aim-bubble" role="status">
+            {aiming ? (
+              <>
+                <p className="m-0 text-base leading-snug">Put the <b>tip of the marker</b> over the text you want to hide.</p>
+                <div className="mt-2 h-2 overflow-hidden rounded-full bg-line">
+                  <div className="aim-fill h-full rounded-full bg-brand" style={{ animationDuration: `${AIM_MS}ms` }} />
+                </div>
+              </>
+            ) : (
+              <p className="m-0 text-base leading-snug"><b>Go!</b> Slide over it, then lift your finger.</p>
+            )}
+          </div>
+        )}
       </div>
 
       <div className="relative mb-2 flex min-h-12 items-center justify-center">
