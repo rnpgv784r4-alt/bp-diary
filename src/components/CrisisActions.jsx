@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import HeartAttackSigns from './HeartAttackSigns.jsx'
 import { btnCall, btnDanger, btnPrimary, card } from './ui.js'
 
 export default function CrisisActions({ settings, onRetest }) {
@@ -35,6 +36,7 @@ export default function CrisisActions({ settings, onRetest }) {
       {phone && (
         <a href={`tel:${phone}`} className={btnCall}>📞 Call {settings.doctorName || 'my doctor'}</a>
       )}
+      <HeartAttackSigns folded />
     </div>
   )
 }

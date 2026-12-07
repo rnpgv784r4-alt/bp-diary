@@ -6,6 +6,7 @@ import { tagLabel } from '../lib/summaryText.js'
 import BpChart, { BottomMark, TopMark } from './BpChart.jsx'
 import { ChevronIcon, MoonSolidIcon, SunSolidIcon } from './Icons.jsx'
 import { bestStreak } from '../lib/streak.js'
+import { checkAvg } from '../lib/checks.js'
 
 const RANGES = [
   { id: 'week', label: '7 days', days: 7 },
@@ -79,7 +80,7 @@ export default function HistoryView({ readings, now, onOpenReading, reactions = 
   }, [list])
 
   const summary = list.length
-    ? `Blood pressure chart, ${rangeText(start, end)}. ${list.length} readings. Average ${avg(list, 'sys')} over ${avg(list, 'dia')}. ` +
+    ? `Blood pressure chart, ${rangeText(start, end)}. ${list.length} readings. Average ${checkAvg(list, 'sys')} over ${checkAvg(list, 'dia')}. ` +
       'Each reading is also listed below.'
     : `No readings between ${rangeText(start, end)}.`
 
@@ -144,7 +145,7 @@ export default function HistoryView({ readings, now, onOpenReading, reactions = 
             )}
           </div>
           <p className="m-0 mt-3 text-lg">
-            Average: <b className="tabular-nums">{avg(list, 'sys')}/{avg(list, 'dia')}</b> mmHg from {list.length} {list.length === 1 ? 'reading' : 'readings'}
+            Average: <b className="tabular-nums">{checkAvg(list, 'sys')}/{checkAvg(list, 'dia')}</b> mmHg from {list.length} {list.length === 1 ? 'reading' : 'readings'}
           </p>
           {/* Morning vs evening averages, target and best streak (restored from the first version) */}
           <div className="mt-3 grid grid-cols-[repeat(auto-fit,minmax(min(8.5rem,100%),1fr))] gap-3">
@@ -157,7 +158,7 @@ export default function HistoryView({ readings, now, onOpenReading, reactions = 
                     {label} avg
                   </span>
                   <span className="block whitespace-nowrap text-[min(1.75rem,7vw)] font-extrabold tabular-nums">
-                    {part.length ? `${avg(part, 'sys')}/${avg(part, 'dia')}` : '–'}
+                    {part.length ? `${checkAvg(part, 'sys')}/${checkAvg(part, 'dia')}` : '–'}
                   </span>
                 </div>
               )

@@ -1,6 +1,7 @@
 import { medLine, medsOf } from './meds.js'
 import { CATEGORIES, CATEGORY_ORDER, categorize } from './bpCategories.js'
 import { addDays, dayKey, fmtDate, fmtTime, keyToDate } from './dates.js'
+import { checkAvg, groupChecks } from './checks.js'
 
 export const TAGS = [
   { id: 'meds', label: 'Took meds', emoji: '💊' },
@@ -18,7 +19,8 @@ export const RANGES = [
 ]
 
 const avgOf = (list, f) => (list.length ? Math.round(list.reduce((a, r) => a + r[f], 0) / list.length) : null)
-const bp = (list) => (list.length ? `${avgOf(list, 'sys')}/${avgOf(list, 'dia')}` : null)
+// Averages count each check once: two readings taken a minute apart are averaged first.
+const bp = (list) => (list.length ? `${checkAvg(list, 'sys')}/${checkAvg(list, 'dia')}` : null)
 
 /** Everything the doctor report needs, computed from the stored readings. */
 export function buildReportData(readings, days) {
@@ -49,6 +51,7 @@ export function buildReportData(readings, days) {
     morningN: am.length,
     eveningN: pm.length,
     pulse: avgOf(pulses, 'pulse'),
+    checkCount: groupChecks(list).length,
     highest: bySeverity[0],
     lowest: bySeverity[bySeverity.length - 1],
     counts,
@@ -68,6 +71,7 @@ export function buildSummaryText(data, settings) {
   if (data.morning) lines.push(`Morning average: ${data.morning} mmHg (${data.morningN} readings)`)
   if (data.evening) lines.push(`Evening average: ${data.evening} mmHg (${data.eveningN} readings)`)
   if (data.pulse) lines.push(`Average pulse: ${data.pulse} bpm`)
+  if (data.checkCount < data.list.length) lines.push('Readings taken a minute apart are averaged and counted once in these averages.')
   lines.push(`Highest: ${readingLine(data.highest)}`)
   lines.push(`Lowest: ${readingLine(data.lowest)}`)
   lines.push('')

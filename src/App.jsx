@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import CrisisActions from './components/CrisisActions.jsx'
+import SecondReading from './components/SecondReading.jsx'
+import { checkOf } from './lib/checks.js'
 import DoctorReport from './components/DoctorReport.jsx'
 import EveningBlessing from './components/EveningBlessing.jsx'
 import FeedbackCard from './components/FeedbackCard.jsx'
@@ -185,8 +187,16 @@ function Diary({ profile, theme, onProfiles, onStopFollowing }) {
     const reading = { id: newId(), ts: t.toISOString(), date: dayKey(t), session, sys, dia, pulse, tags }
     const next = [...readings, reading]
     setReadings(next)
-    fam.noteChange(reading.id, 'new')
-    setScreen({ type: 'result', reading, dayDone: dayComplete(next, reading.date) })
+    const check = checkOf(next, reading)
+    const isSecond = check && check.readings.length > 1
+    const crisis = categorize(sys, dia) === 'crisis'
+    // One family alert per check: a second reading a minute later only alerts if it's very high.
+    if (!isSecond || crisis) fam.noteChange(reading.id, 'new')
+    setScreen({
+      type: 'result', reading, dayDone: dayComplete(next, reading.date),
+      check: isSecond ? check : null,
+      offerSecond: settings.secondReading !== false && !isSecond && !crisis,
+    })
   }
 
   function deleteReading(r) {
@@ -228,8 +238,18 @@ function Diary({ profile, theme, onProfiles, onStopFollowing }) {
         <h1 id="res-h" tabIndex={-1} className="mb-4 text-2xl font-extrabold">
           {settings.name ? `Thank you, ${settings.name}! Saved ✓` : 'Reading Saved ✓'}
         </h1>
+        {screen.check && (
+          <p className="mb-4 rounded-2xl bg-sunk p-4 text-xl">
+            Average of your {screen.check.readings.length} readings: <b className="tabular-nums">{screen.check.sys}/{screen.check.dia}</b>
+          </p>
+        )}
         <FeedbackCard reading={r} target={settings.target} />
         <div className="space-y-3">
+          {screen.offerSecond && (
+            <SecondReading
+              onLog={() => setScreen({ type: 'log', session: r.session, n: Date.now() })}
+              onSkip={() => setScreen({ ...screen, offerSecond: false })} />
+          )}
           {cat === 'crisis' && (
             <CrisisActions settings={settings} onRetest={() => setScreen({ type: 'log', session: r.session, n: Date.now() })} />
           )}

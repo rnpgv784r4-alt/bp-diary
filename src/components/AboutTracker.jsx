@@ -1,4 +1,5 @@
 import { CATEGORIES, CATEGORY_ORDER } from '../lib/bpCategories.js'
+import HeartAttackSigns from './HeartAttackSigns.jsx'
 import { CloseIcon } from './Icons.jsx'
 import { card, iconBtn } from './ui.js'
 
@@ -31,6 +32,7 @@ export default function AboutTracker({ settings, onClose }) {
           If a reading is over 180 (top) or 120 (bottom): sit quietly, wait 1 minute and test again.
           If it&rsquo;s still that high, contact your doctor right away.
         </p>
+        <HeartAttackSigns />
         <div className="mt-4 flex flex-wrap gap-3">
           <a href="tel:911" className="flex min-h-14 items-center rounded-2xl bg-cr-bg px-5 text-lg font-bold text-white no-underline">Call 911</a>
           {phone && (

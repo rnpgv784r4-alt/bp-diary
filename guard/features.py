@@ -1,0 +1,97 @@
+#!/usr/bin/env python3
+"""Feature inventory: every feature Lee has shipped must still be in the code.
+
+Usage: python3 guard/features.py [src dir]   (default: src)
+Each check is (feature, file, text that must appear). Must pass 100% before any update ships.
+When a new feature ships, add it here.
+"""
+import os, sys
+
+SRC = sys.argv[1] if len(sys.argv) > 1 else 'src'
+C = 'components/'
+CHECKS = [
+    # Header and switcher
+    ('Header: name switcher', C + 'Header.jsx', 'aria-haspopup'),
+    ('Header: Day/Night button', C + 'Header.jsx', 'Night'),
+    ('Who is checking? modal', C + 'WhoIsCheckingModal.jsx', 'checking'),
+    ('Switcher: Add a person', C + 'WhoIsCheckingModal.jsx', 'Add a person'),
+    ('Switcher: Follow with a family code', C + 'WhoIsCheckingModal.jsx', 'family code'),
+    # Today
+    ('Today: latest reading', C + 'TodayView.jsx', 'Latest reading'),
+    ('Today: morning/evening rows', C + 'TodayView.jsx', 'Morning'),
+    ('Today: Done pill', C + 'TodayView.jsx', 'Done'),
+    ('Today: Pending pill', C + 'TodayView.jsx', 'Pending'),
+    ('Today: Log a reading', C + 'TodayView.jsx', 'Log a reading'),
+    ('Today: About this tracker link', C + 'TodayView.jsx', 'About this tracker'),
+    ('Rest card', C + 'BreathingCard.jsx', 'Rest before your reading'),
+    ('Rest card: 5 minutes', C + 'BreathingCard.jsx', 'Start 5 minutes'),
+    ('Rest card: 1 minute', C + 'BreathingCard.jsx', '1 minute'),
+    ('Rest card: log rested', C + 'BreathingCard.jsx', 'Log a reading now'),
+    ('Rest card: How to sit button', C + 'BreathingCard.jsx', '<HowToSit'),
+    ('How to sit: picture', C + 'HowToSit.jsx', 'how-to-sit.jpg'),
+    ('How to sit: step by step', C + 'HowToSit.jsx', 'Show me step by step'),
+    ('How to sit: before you start', C + 'HowToSit.jsx', 'Use the bathroom first.'),
+    ('How to sit: cuff wording (AHA)', C + 'HowToSit.jsx', 'bottom edge just above the bend of your elbow'),
+    ('How to sit: AHA credit', C + 'HowToSit.jsx', 'Based on American Heart Association guidance.'),
+    # Reading form and result
+    ('Form: top number', C + 'ReadingForm.jsx', 'Top number'),
+    ('Form: bottom number', C + 'ReadingForm.jsx', 'Bottom number'),
+    ('Form: pulse', C + 'ReadingForm.jsx', 'Pulse (optional)'),
+    ('Form: Save anyway guardrail', C + 'ReadingForm.jsx', 'Save anyway'),
+    ('Crisis flow: re-test timer', C + 'CrisisActions.jsx', 'Re-test in 1 minute'),
+    ('Crisis flow: Call 911', C + 'CrisisActions.jsx', 'Call 911'),
+    ('Crisis flow: heart attack signs', C + 'CrisisActions.jsx', '<HeartAttackSigns folded'),
+    ('Second reading card', C + 'SecondReading.jsx', 'Log my second reading'),
+    ('Second reading: skip', C + 'SecondReading.jsx', 'Skip for now'),
+    ('Second reading: shown after first', 'App.jsx', 'offerSecond'),
+    ('Second reading: average shown', 'App.jsx', 'Average of your'),
+    ('Second reading: one alert per check', 'App.jsx', 'if (!isSecond || crisis) fam.noteChange'),
+    ('Evening Blessing', C + 'EveningBlessing.jsx', 'Return'),
+    # About
+    ('About: emergency box', C + 'AboutTracker.jsx', 'In an emergency, call 911'),
+    ('About: 180/120 retest', C + 'AboutTracker.jsx', 'wait 1 minute and test again'),
+    ('About: heart attack signs', C + 'AboutTracker.jsx', '<HeartAttackSigns />'),
+    ('Heart attack signs: chest discomfort', C + 'HeartAttackSigns.jsx', 'Chest discomfort'),
+    ('Heart attack signs: other signs', C + 'HeartAttackSigns.jsx', 'Feeling lightheaded'),
+    ('About: AHA categories', C + 'AboutTracker.jsx', 'What the labels mean'),
+    ('About: privacy', C + 'AboutTracker.jsx', 'Your privacy'),
+    # History
+    ('History: average', C + 'HistoryView.jsx', 'Average:'),
+    ('History: morning/evening averages', C + 'HistoryView.jsx', '{label} avg'),
+    ('History: target', C + 'HistoryView.jsx', 'Target: under'),
+    ('History: best streak', C + 'HistoryView.jsx', 'Best streak'),
+    ('History: averages count each check once', C + 'HistoryView.jsx', 'checkAvg('),
+    ('Reading details: from the cuff', C + 'ReadingDetails.jsx', 'From the cuff'),
+    # Doctor
+    ('Doctor: my doctors', C + 'MyDoctors.jsx', 'doctors'),
+    ('Doctor: medications', C + 'MyMeds.jsx', 'Scan a pill bottle'),
+    ('Doctor: confirm step', C + 'MyMeds.jsx', 'Does this look right?'),
+    ('Doctor: PDF', C + 'DoctorReport.jsx', 'PDF'),
+    ('Doctor: copy summary', C + 'DoctorReport.jsx', 'Copy Summary'),
+    ('Doctor: print', C + 'DoctorReport.jsx', 'Print'),
+    ('Report: averages count each check once', 'lib/summaryText.js', 'checkAvg('),
+    # Me
+    ('Me: name', C + 'Settings.jsx', 'What should we call you?'),
+    ('Me: target', C + 'Settings.jsx', 'My target blood pressure'),
+    ('Me: second reading setting', C + 'Settings.jsx', 'Offer a second reading'),
+    ('Me: reminders', C + 'Settings.jsx', 'Reminders'),
+    ('Me: backup', C + 'Settings.jsx', 'Backup'),
+    ('Me: doctors pointer', C + 'Settings.jsx', 'Open my doctors'),
+    ('Me: family sharing', C + 'FamilySharing.jsx', 'family'),
+    ('Me: followers', C + 'FollowersCard.jsx', 'Following'),
+    ('Me: cuff card', C + 'CuffCard.jsx', 'Blood pressure cuff'),
+    ('Me: cuff link', C + 'CuffCard.jsx', 'Copy cuff link'),
+    ('Me: validated monitor link', C + 'CuffCard.jsx', 'validatebp.org/devices'),
+    ('Settings default: second reading on', 'lib/storage.js', 'secondReading: true'),
+    ('Reactions', C + 'Reactions.jsx', 'heart'),
+]
+
+fails = 0
+for name, f, needle in CHECKS:
+    p = os.path.join(SRC, f)
+    ok = os.path.exists(p) and needle in open(p, encoding='utf8').read()
+    if not ok:
+        fails += 1
+        print('MISSING:', name, f'({f}: "{needle}")')
+print(f'{len(CHECKS) - fails}/{len(CHECKS)} features present.')
+sys.exit(1 if fails else 0)

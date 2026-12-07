@@ -56,6 +56,13 @@ export default function CuffCard({ fam, readings, toast, onFamilySharing }) {
           </p>
         </>
       )}
+      <p className="mt-3 mb-0 text-base">
+        Buying a new monitor? Check that it&rsquo;s on the{' '}
+        <a href="https://www.validatebp.org/devices" target="_blank" rel="noopener" className="font-bold text-brand underline underline-offset-4">
+          validated accuracy list
+        </a>{' '}
+        first. An accurate cuff makes your numbers more useful to your doctor.
+      </p>
     </div>
   )
 }

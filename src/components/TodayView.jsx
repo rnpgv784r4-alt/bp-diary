@@ -1,6 +1,7 @@
 import { CATEGORIES, categorize } from '../lib/bpCategories.js'
 import { addDays, dayKey, fmtClock, fmtDayShort, fmtFullDate, fmtTime, timeToday } from '../lib/dates.js'
 import { tagLabel } from '../lib/summaryText.js'
+import { checkOf } from '../lib/checks.js'
 import { AlarmIcon, CheckIcon, ChevronIcon, FlameIcon, MoonSolidIcon, PencilIcon, PlusIcon, ShareIcon, SunSolidIcon } from './Icons.jsx'
 import BreathingCard from './BreathingCard.jsx'
 import FamilyAlerts from './FamilyAlerts.jsx'
@@ -22,7 +23,7 @@ function whenLabel(r, now) {
 }
 
 /** Today's two readings: sun/moon icon, then a green "Done" or amber "Pending" pill. */
-function NextReading({ latest, reminders, now, readOnly, who, onLog, onEdit }) {
+function NextReading({ latest, readings, reminders, now, readOnly, who, onLog, onEdit }) {
   const allDone = latest.morning && latest.evening
   const pill = 'inline-flex max-w-full items-center gap-1.5 rounded-full border-2 px-3 py-0.5 text-lg font-extrabold'
   return (
@@ -33,6 +34,8 @@ function NextReading({ latest, reminders, now, readOnly, who, onLog, onEdit }) {
       <ul className="m-0 list-none space-y-4 p-0">
         {['morning', 'evening'].map((s) => {
           const r = latest[s]
+          const check = r ? checkOf(readings, r) : null
+          const pair = check && check.readings.length > 1
           const due = !r && !readOnly && now >= timeToday(reminders[s])
           const Icon = s === 'morning' ? SunSolidIcon : MoonSolidIcon
           return (
@@ -62,7 +65,7 @@ function NextReading({ latest, reminders, now, readOnly, who, onLog, onEdit }) {
                   )}
                 </p>
                 <p className="m-0 mt-1 text-lg text-ink-soft">
-                  {r ? `${r.sys}/${r.dia} at ${fmtTime(new Date(r.ts))}`
+                  {r ? (pair ? `${check.sys}/${check.dia} · average of ${check.readings.length}` : `${r.sys}/${r.dia} at ${fmtTime(new Date(r.ts))}`)
                     : readOnly ? `Not logged by ${who || 'them'} yet` : `Around ${fmtClock(reminders[s])}`}
                 </p>
               </div>
@@ -147,7 +150,7 @@ export default function TodayView({
         <FamilyAlerts code={fam.sync.code} storageKey={alertsKey} name={name} toast={toast} />
       )}
 
-      <NextReading latest={latestToday} reminders={settings.reminders} now={now} readOnly={readOnly} who={name} onLog={onLog} onEdit={onEdit} />
+      <NextReading latest={latestToday} readings={readings} reminders={settings.reminders} now={now} readOnly={readOnly} who={name} onLog={onLog} onEdit={onEdit} />
 
       {!readOnly && (
         <button type="button" className={`${btnPrimary} min-h-16 text-xl`} onClick={() => onLog()}>

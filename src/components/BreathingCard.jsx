@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import HowToSit from './HowToSit.jsx'
 
 const fmt = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
 
@@ -60,6 +61,7 @@ export default function BreathingCard({ onLogRested }) {
       <p className="m-0 mt-1 text-lg text-ink-soft">
         Sit quietly with your feet flat and your arm resting at heart level. Five calm minutes give a truer reading.
       </p>
+      <HowToSit />
 
       <div className="flex flex-col items-center py-4">
         <div aria-live="polite"

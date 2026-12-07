@@ -45,6 +45,7 @@ export const DEFAULT_SETTINGS = {
   doctorName: '',
   doctorPhone: '',
   target: { sys: 120, dia: 80 },
+  secondReading: true, // offer a second reading 1 minute later (AHA); she can always skip it
   reminders: {
     morning: '08:00',
     evening: '20:00',

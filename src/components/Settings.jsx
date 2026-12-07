@@ -83,6 +83,20 @@ export default function Settings({ settings, setSettings, readings, setReadings,
         <button type="submit" className={btnPrimary}>Save</button>
       </form>
 
+      <div className={`${card} mb-5`}>
+        <label className="flex min-h-14 cursor-pointer items-center justify-between gap-4">
+          <span>
+            <span className="block text-lg font-extrabold">Offer a second reading</span>
+            <span className="block text-base text-ink-soft">
+              After each reading, wait 1 minute and take another. The two are averaged. Recommended by the American Heart Association. You can always skip it.
+            </span>
+          </span>
+          <input type="checkbox" role="switch" className="size-8 shrink-0 accent-brand"
+            checked={settings.secondReading !== false}
+            onChange={(e) => { const on = e.target.checked; setSettings((s) => ({ ...s, secondReading: on })); toast(on ? 'Second reading turned on' : 'Second reading turned off') }} />
+        </label>
+      </div>
+
       {familySlot}
 
       <div className={`${card} mb-5`}>
