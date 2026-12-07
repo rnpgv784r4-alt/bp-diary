@@ -96,6 +96,8 @@ CHECKS = [
     ('Scanner: undo arrow at the photo corner', C + 'MyMeds.jsx', 'undo-icon'),
     ('Scanner: aim bubble before drawing (Lee, Dec 7)', C + 'MyMeds.jsx', 'aim-bubble'),
     ('Scanner: marker icon pointer (Lee icon)', C + 'MyMeds.jsx', 'marker-icon'),
+    ('Scanner: marker and slider stay put when zoomed', C + 'MyMeds.jsx', 'ref={frameRef}'),
+    ('Scanner: photo as big as fits', C + 'MyMeds.jsx', 'window.innerHeight * 0.58'),
     ('Scanner: asks before closing the cover screen', C + 'MyMeds.jsx', 'Stop scanning?'),
     ('Scanner: scan button above the medicine list', C + 'MyMeds.jsx', 'The scan button comes first'),
     ('Scanner: photo does not pop out on iPhone', C + 'MyMeds.jsx', "WebkitTouchCallout: 'none'"),

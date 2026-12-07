@@ -337,6 +337,7 @@ function CoverSheet({ original, onScan, onRetake, onClose }) {
   const aimTimer = useRef(null)
   const bubbleRef = useRef(null)
   const wrapRef = useRef(null)
+  const frameRef = useRef(null)
   const [bubbleH, setBubbleH] = useState(100)
   useEffect(() => () => clearTimeout(aimTimer.current), [])
   useLayoutEffect(() => {
@@ -523,8 +524,17 @@ function CoverSheet({ original, onScan, onRetake, onClose }) {
     if (step) { e.preventDefault(); setThickness(t + step) }
   }
 
+  // The photo as big as fits: the full width of the sheet, and up to 58% of the screen's height
+  // (Lee, Dec 7: "the preview window should be bigger").
   const onImg = (e) => {
-    if (!base) setBase({ w: e.currentTarget.clientWidth, h: e.currentTarget.clientHeight })
+    if (base) return
+    const img = e.currentTarget
+    const nw = img.naturalWidth || img.clientWidth
+    const nh = img.naturalHeight || img.clientHeight
+    const maxW = wrapRef.current?.clientWidth || img.clientWidth
+    const maxH = Math.round(window.innerHeight * 0.58)
+    const k = Math.min(maxW / nw, maxH / nh)
+    setBase({ w: Math.round(nw * k), h: Math.round(nh * k) })
   }
 
   const n = strokes.length
@@ -542,7 +552,7 @@ function CoverSheet({ original, onScan, onRetake, onClose }) {
   // Where the helper bubble goes: centered just above the marker's tip.
   // It may reach above the photo (over the instructions) so it is never under her finger.
   const bubbleSpot = () => {
-    const view = viewRef.current
+    const view = frameRef.current
     const ww = wrapRef.current?.clientWidth ?? 300
     const ox = view?.offsetLeft ?? 0
     const oy = view?.offsetTop ?? 0
@@ -565,13 +575,21 @@ function CoverSheet({ original, onScan, onRetake, onClose }) {
         </div>
       )}
       {/* One short line, and it changes as she goes, so the photo fits on the screen even with big text. */}
-      <p className="m-0 text-lg leading-snug" data-testid="cover-hint">
-        {n === 0
-          ? <><b>Touch the photo</b> to hide your <b>name</b> and <b>barcode</b>, so AI can&rsquo;t read them.</>
-          : <>Drag the <b>boxes</b> to move a line. Slide the <b>bar</b> to change its size.</>}
-      </p>
+      {/* Both hints take the same space (one is invisible), so the photo doesn't jump when the hint changes. */}
+      <div className="grid text-lg leading-snug">
+        <p className={`col-start-1 row-start-1 m-0 ${n === 0 ? '' : 'invisible'}`} aria-hidden={n !== 0} data-testid={n === 0 ? 'cover-hint' : undefined}>
+          <b>Touch the photo</b> to hide your <b>name</b> and <b>barcode</b>, so AI can&rsquo;t read them.
+        </p>
+        <p className={`col-start-1 row-start-1 m-0 ${n === 0 ? 'invisible' : ''}`} aria-hidden={n === 0} data-testid={n === 0 ? undefined : 'cover-hint'}>
+          Drag the <b>boxes</b> to move a line. Slide the <b>bar</b> to change its size.
+        </p>
+      </div>
 
       <div ref={wrapRef} className="relative my-3 flex justify-center">
+        {/* The frame doesn't scroll; the photo inside it does when zoomed. The marker and the size slider sit
+            on the frame, so they stay put under her finger at any zoom (Lee, Dec 7: at 150% the marker
+            was drawn too high, hidden behind the pop-up). */}
+        <div ref={frameRef} className="relative" style={base ? { width: base.w, height: base.h } : undefined}>
         <div ref={viewRef} data-testid="cover-view" className="relative touch-none select-none overflow-hidden rounded-2xl border-2 border-line"
           style={base ? { width: base.w, height: base.h, WebkitTouchCallout: 'none', WebkitUserSelect: 'none' } : { WebkitTouchCallout: 'none', WebkitUserSelect: 'none' }}>
           <div ref={areaRef}
@@ -597,10 +615,11 @@ function CoverSheet({ original, onScan, onRetake, onClose }) {
               handle(cur.pts[1], 'b', 'Turn the line from this end'),
             ]}
           </div>
+        </div>
 
           {/* The marker: a small marker icon from her finger up to the tip, and a box showing the line's thickness at the tip. */}
           {touch && mode === 'mark' && (
-            <svg className="pointer-events-none absolute inset-0 h-full w-full overflow-hidden" data-testid="marker-tip">
+            <svg className="pointer-events-none absolute inset-0 h-full w-full overflow-hidden rounded-2xl" data-testid="marker-tip">
               {/* A little marker (Lee's icon) standing on her finger, its tip pointing up at the spot it draws. */}
               <g data-testid="marker-icon" strokeLinejoin="round"
                 transform={`translate(${touch.tx} ${touch.ty + linePx / 2 + 4}) scale(${Math.min(1.2, Math.max(0.5, (touch.fy - 6 - (touch.ty + linePx / 2 + 4)) / 72))})`}>
