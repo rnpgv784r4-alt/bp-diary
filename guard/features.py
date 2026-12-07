@@ -78,7 +78,8 @@ CHECKS = [
     # Doctor
     ('Doctor: my doctors', C + 'MyDoctors.jsx', 'doctors'),
     ('Doctor: medications', C + 'MyMeds.jsx', 'My medications'),
-    ('Doctor: Take picture of pill bottle button', C + 'LiveCam.jsx', 'Take picture of pill bottle'),
+    ('Doctor: Take picture button under the camera', C + 'LiveCam.jsx', 'Take picture\n'),
+    ('Doctor: use the phone camera when the live view is off', C + 'LiveCam.jsx', 'Use the phone&rsquo;s camera instead'),
     ('Doctor: confirm step', C + 'MyMeds.jsx', 'Does this look right?'),
     ('Scanner: marker to color over private info', C + 'MyMeds.jsx', 'data-testid="marker-line"'),
     ('Scanner: marker tip above the finger', C + 'MyMeds.jsx', 'data-testid="marker-tip"'),

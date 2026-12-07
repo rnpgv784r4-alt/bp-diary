@@ -6,15 +6,15 @@ const CAM_ALWAYS = 'bpdiary.camAlways' // she chose "Always allow": skip BP Diar
 
 /**
  * The scan area at the top of her medicines (Lee's tests with Mom, Dec 7):
- *   [ Take picture of pill bottle ]  one big button (from the live view; opens the phone's camera when the live view is off)
  *   Tip: good light...
- *   [ live camera window ]        nothing on top of it, so the bottle isn't covered
+ *   [ camera window ]             "Tap to scan" in the middle; nothing on top once it's on
  *   Hold your pill bottle up to the camera.
+ *   [ Take picture ]              the shutter, right under the picture (only while the camera is on)
+ * If the camera can't start, the window offers "Use the phone's camera instead" (the photo picker).
  * The camera never turns on by itself (Lee, Dec 7: the phone's question on every Doctor visit was
  * annoying). The window shows a big "Tap to scan" button. Tapping it asks "BP Diary wants to use your
  * camera" with Always allow / Allow once / Not now. After Always allow, tapping Tap to scan turns the
  * camera on straight away. (The iPhone's own question can't be changed or turned off by the app.)
- * If the camera can't start, the top button opens the photo picker.
  */
 export default function LiveCam({ active, onShot, onPick }) {
   const videoRef = useRef(null)
@@ -87,18 +87,17 @@ export default function LiveCam({ active, onShot, onPick }) {
   }
 
   const live = active && state === 'live'
+  const off = active && state === 'off'
   return (
     <div className="space-y-3" data-testid="live-cam">
-      {live ? (
-        <button type="button" className={btnPrimary} onClick={shoot} data-testid="live-cam-shoot">
-          <CameraIcon size={24} /> Take picture of pill bottle
-        </button>
-      ) : (
+      <p className="m-0 text-base text-ink-soft" data-testid="photo-tip">Tip: good light, with the label <b>a hand&rsquo;s length away</b>.</p>
+
+      {/* No label reader here (no internet setup): the plain photo button, as before. */}
+      {!active && (
         <button type="button" className={btnPrimary} onClick={onPick}>
           <CameraIcon size={24} /> Take picture of pill bottle
         </button>
       )}
-      <p className="m-0 text-base text-ink-soft" data-testid="photo-tip">Tip: good light, with the label <b>a hand&rsquo;s length away</b>.</p>
 
       {active && state === 'ask' && (
         <div className="rounded-2xl border-2 border-brand bg-card p-4" role="dialog" aria-labelledby="cam-ask-h" data-testid="live-cam-ask">
@@ -112,7 +111,7 @@ export default function LiveCam({ active, onShot, onPick }) {
           <p className="m-0 mt-2 text-base text-ink-soft">Your iPhone may ask too. Tap <b>Allow</b>.</p>
         </div>
       )}
-      {active && state !== 'off' && state !== 'ask' && (
+      {active && state !== 'ask' && (
         <>
           <div className="relative overflow-hidden rounded-2xl border-2 border-line bg-[#2a2228]"
             style={{ aspectRatio: '4 / 3', WebkitTouchCallout: 'none' }}>
@@ -127,12 +126,24 @@ export default function LiveCam({ active, onShot, onPick }) {
             {state === 'starting' && (
               <p className="absolute inset-0 m-0 flex items-center justify-center px-4 text-center text-lg font-bold text-white">Turning on the camera…</p>
             )}
+            {off && (
+              <div className="absolute inset-0 flex items-center justify-center p-3" data-testid="live-cam-off">
+                <button type="button" className={`${btnSecondary} !w-auto px-5`} onClick={onPick}>
+                  <CameraIcon size={24} /> Use the phone&rsquo;s camera instead
+                </button>
+              </div>
+            )}
           </div>
-          {live && <p className="m-0 text-center text-lg font-bold">Hold your pill bottle up to the camera.</p>}
+          {live && (
+            <>
+              <p className="m-0 text-center text-lg font-bold">Hold your pill bottle up to the camera.</p>
+              {/* The shutter sits right under the picture, where her eyes already are (Lee, Dec 7). */}
+              <button type="button" className={btnPrimary} onClick={shoot} data-testid="live-cam-shoot">
+                <CameraIcon size={24} /> Take picture
+              </button>
+            </>
+          )}
         </>
-      )}
-      {active && state === 'off' && (
-        <p className="m-0 text-base text-ink-soft" data-testid="live-cam-off">The camera view is off, so <b>Take picture of pill bottle</b> opens your phone&rsquo;s camera instead.</p>
       )}
     </div>
   )
