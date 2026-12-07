@@ -499,12 +499,12 @@ function CoverSheet({ original, onScan, onRetake, onClose }) {
 
   return (
     <Sheet title="Cover anything private" onClose={onClose} labelId="cover-sheet-h">
-      <p className="m-0 text-xl">
-        <b>Color over your name</b> with your finger, like a black marker. The line draws at the <b>tip</b>, just above your finger.
-      </p>
-      <p className="m-0 mt-2 text-lg">Then fix it: drag the <b>middle box</b> to move the line, and an <b>end box</b> to tilt it.</p>
-      <p className="m-0 mt-2 text-lg">Line too thin or too thick? While you fix a line, slide the <b>box on the left</b> of the photo: up is thicker, down is thinner.</p>
-      <p className="m-0 mt-2 text-lg text-ink-soft">Small print? Tap <b>Zoom in</b>. To look around a zoomed photo, tap <b>Move photo</b>.</p>
+      <p className="m-0 text-xl">Cover anything you don&rsquo;t want AI to read, like <b>your name</b> and the <b>barcode</b> if there is one.</p>
+      <ul className="m-0 mt-2 list-disc space-y-1 pl-7 text-lg">
+        <li><b>Color over it</b> with your finger.</li>
+        <li><b>Drag the boxes</b> to move or tilt the line.</li>
+        <li><b>Slide the bar</b> to make it thicker or thinner.</li>
+      </ul>
 
       <div className="my-4 flex justify-center">
         <div ref={viewRef} data-testid="cover-view" className="relative overflow-hidden rounded-2xl border-2 border-line"
@@ -572,7 +572,19 @@ function CoverSheet({ original, onScan, onRetake, onClose }) {
         </div>
       </div>
 
-      <p className="m-0 mb-2 text-center text-base font-bold text-ink-soft tabular-nums" role="status">Zoom {Math.round(zoom * 100)}%</p>
+      <div className="relative mb-2 flex min-h-12 items-center justify-center">
+        <p className="m-0 text-center text-base font-bold text-ink-soft tabular-nums" role="status">Zoom {Math.round(zoom * 100)}%</p>
+        {/* Undo arrow at the photo's corner (Lee's design: the arrow only, no circle around it). */}
+        <button type="button" data-testid="undo-icon" aria-label="Undo" title="Undo"
+          onClick={() => { setStrokes((l) => l.slice(0, -1)); setSel(n - 2) }} disabled={n === 0}
+          className="absolute right-0 top-1/2 flex size-12 -translate-y-1/2 items-center justify-center text-ink disabled:opacity-30">
+          <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M6.5 4.5v6h6" />
+            <path d="M6.5 10.5C9 7.5 12 6.5 14.5 7.5c3 1.2 4.2 4.6 2.8 7.6c-1.2 2.6-4 3.9-6.8 3.4" />
+          </svg>
+        </button>
+      </div>
+      {zoom > 1 && mode === 'mark' && <p className="m-0 mb-2 text-center text-base text-ink-soft">To look around, tap <b>Move photo</b>.</p>}
       <div className="mb-3 grid grid-cols-2 gap-3">
         <button type="button" className={`${btnSecondary} whitespace-nowrap !px-2`} onClick={() => changeZoom(-1)} disabled={zoom === ZOOMS[0]}>− Zoom out</button>
         <button type="button" className={`${btnSecondary} whitespace-nowrap !px-2`} onClick={() => changeZoom(1)} disabled={zoom === ZOOMS[ZOOMS.length - 1] || !base}>+ Zoom in</button>
@@ -605,13 +617,12 @@ function CoverSheet({ original, onScan, onRetake, onClose }) {
 /** Before the camera opens: three tips for a sharp, readable photo. */
 function PhotoTips({ onCamera, onClose }) {
   return (
-    <Sheet title="Take a clear photo" onClose={onClose} labelId="photo-tips-h">
+    <Sheet title="Snap the label" onClose={onClose} labelId="photo-tips-h">
       <ol className="m-0 list-decimal space-y-3 pl-7 text-xl">
-        <li>Hold the bottle about <b>a hand&rsquo;s length</b> from the phone, in good light.</li>
-        <li>Turn the bottle so <b>your name and the medicine</b> face the camera.</li>
-        <li><b>Tap the label on the screen</b> to focus, then take the picture.</li>
+        <li>Hold it <b>a hand&rsquo;s length away</b>, in good light.</li>
+        <li><b>Tap the label</b> on screen to focus.</li>
       </ol>
-      <p className="m-0 mt-3 text-lg text-ink-soft">Blurry? You can take it again before anything is sent.</p>
+      <p className="m-0 mt-3 text-lg text-ink-soft">Not sharp? No problem, you can retake it.</p>
       <button type="button" className={`${btnPrimary} mt-4`} onClick={onCamera}>
         <CameraIcon size={24} /> Open the camera
       </button>
