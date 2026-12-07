@@ -3,6 +3,7 @@ import { doctorsOf, telHref } from '../lib/doctors.js'
 import { MED_FIELDS, blankMed, cleanMed, medsOf } from '../lib/meds.js'
 import { coverPhoto, photoToJpeg, readLabel } from '../lib/scan.js'
 import { CameraIcon, PencilIcon, PhoneIcon, PlusIcon } from './Icons.jsx'
+import LiveCam from './LiveCam.jsx'
 import Sheet from './Sheet.jsx'
 import { btnPrimary, btnSecondary, field } from './ui.js'
 
@@ -34,9 +35,8 @@ export default function MyMeds({ settings, setSettings, toast, readOnly, who, sc
       setScan({ stage: 'fail', message: NOT_SHARING })
       return
     }
-    setScan({ stage: 'tips' }) // a few photo tips first, then the camera
-  }
-  const openCamera = () => {
+    // Straight to the camera (Lee's test with Mom, Dec 7: a tips screen in between made her
+    // hold the bottle up to it instead of tapping). The tips now sit under the button.
     setScan(null)
     fileRef.current?.click()
   }
@@ -106,6 +106,23 @@ export default function MyMeds({ settings, setSettings, toast, readOnly, who, sc
         <p className="m-0 mt-1 text-base text-ink-soft">If you share with family, they see these medications too.</p>
       )}
 
+      {/* The scan button comes first, above her list, so it's the first thing she sees (Lee's test with Mom, Dec 7). */}
+      {!readOnly && (
+        <div className="mt-3 space-y-3">
+          <button type="button" onClick={startScan} className={btnPrimary}>
+            <CameraIcon size={24} /> Scan a pill bottle
+          </button>
+          {/* Live camera under the button: she can just hold the bottle up to it. */}
+          <LiveCam active={!!scanCreds && !scan && !editing} onShot={(dataUrl) => setScan({ stage: 'cover', original: dataUrl })} />
+          <p className="m-0 text-base text-ink-soft" data-testid="photo-tip">Tip: good light, with the label <b>a hand&rsquo;s length away</b>.</p>
+          <button type="button" onClick={typeItIn} className={btnSecondary}>
+            <PlusIcon size={22} /> Type in a medicine
+          </button>
+          <input ref={fileRef} type="file" accept="image/*" capture="environment" className="hidden" onChange={onPhoto}
+            aria-hidden="true" tabIndex={-1} data-testid="med-photo" />
+        </div>
+      )}
+
       <ul className="m-0 mt-3 list-none space-y-3 p-0">
         {list.map((m) => {
           const tel = telHref(m.pharmacyPhone)
@@ -147,27 +164,13 @@ export default function MyMeds({ settings, setSettings, toast, readOnly, who, sc
         })}
       </ul>
 
-      {!readOnly && (
-        <div className="mt-3 space-y-3">
-          <button type="button" onClick={startScan} className={btnPrimary}>
-            <CameraIcon size={24} /> Scan a pill bottle
-          </button>
-          <button type="button" onClick={typeItIn} className={btnSecondary}>
-            <PlusIcon size={22} /> Type in a medicine
-          </button>
-          <input ref={fileRef} type="file" accept="image/*" capture="environment" className="hidden" onChange={onPhoto}
-            aria-hidden="true" tabIndex={-1} data-testid="med-photo" />
-        </div>
-      )}
-
-      {scan?.stage === 'tips' && <PhotoTips onCamera={openCamera} onClose={() => setScan(null)} />}
 
       {scan?.stage === 'cover' && (
         <CoverSheet original={scan.original} onScan={(boxes, strokes) => sendScan(scan.original, boxes, strokes)}
           onRetake={startScan} onClose={() => setScan(null)} />
       )}
 
-      {scan && scan.stage !== 'cover' && scan.stage !== 'tips' && (
+      {scan && scan.stage !== 'cover' && (
         <Sheet title={scan.stage === 'reading' ? 'Reading the label…' : 'Couldn’t read the label'} onClose={() => setScan(null)} labelId="scan-sheet-h">
           {scan.photo && <img src={scan.photo} alt="Your photo of the label" className="mx-auto mb-4 max-h-56 rounded-2xl object-contain" />}
           {scan.stage === 'reading'
@@ -326,6 +329,7 @@ function CoverSheet({ original, onScan, onRetake, onClose }) {
   // her finger it becomes a straight line from start to end, which she can move and turn.
   const [strokes, setStrokes] = useState([])
   const [sel, setSel] = useState(-1) // the line with handles (the one just drawn, or one she tapped)
+  const [ask, setAsk] = useState(false) // "Stop scanning?" after the X or a tap outside
   const [t, setT] = useState(START_T) // line thickness slider, 0 to 1
   const sliderRef = useRef(null)
   const [zoom, setZoom] = useState(1)
@@ -552,15 +556,25 @@ function CoverSheet({ original, onScan, onRetake, onClose }) {
   }
 
   return (
-    <Sheet title="Cover anything private" onClose={onClose} labelId="cover-sheet-h">
-      <p className="m-0 text-xl">Cover anything you don&rsquo;t want AI to read, like <b>your name</b> and the <b>barcode</b> if there is one.</p>
-      <ul className="m-0 mt-2 list-disc space-y-1 pl-7 text-lg">
-        <li><b>Touch the photo</b>, put the marker&rsquo;s tip on it, then slide when it says <b>Go</b>.</li>
-        <li><b>Drag the boxes</b> to move or tilt the line.</li>
-        <li><b>Slide the bar</b> to make it thicker or thinner.</li>
-      </ul>
+    <Sheet title="Hide private info" onClose={() => setAsk(true)} labelId="cover-sheet-h">
+      {/* The X (or a tap outside) asks first, so closing never throws the photo away by accident. */}
+      {ask && (
+        <div className="mb-3 rounded-2xl border-2 border-brand bg-card p-3" role="alertdialog" aria-label="Stop scanning?" data-testid="stop-ask">
+          <p className="m-0 text-lg font-bold">Stop scanning? This photo won&rsquo;t be used.</p>
+          <div className="mt-3 space-y-3">
+            <button type="button" className={btnPrimary} onClick={() => setAsk(false)}>Keep going</button>
+            <button type="button" className={btnSecondary} onClick={onClose}>Stop</button>
+          </div>
+        </div>
+      )}
+      {/* One short line, and it changes as she goes, so the photo fits on the screen even with big text. */}
+      <p className="m-0 text-lg leading-snug" data-testid="cover-hint">
+        {n === 0
+          ? <><b>Touch the photo</b> to hide your <b>name</b> and <b>barcode</b>, so AI can&rsquo;t read them.</>
+          : <>Drag the <b>boxes</b> to move a line. Slide the <b>bar</b> to change its size.</>}
+      </p>
 
-      <div ref={wrapRef} className="relative my-4 flex justify-center">
+      <div ref={wrapRef} className="relative my-3 flex justify-center">
         <div ref={viewRef} data-testid="cover-view" className="relative touch-none select-none overflow-hidden rounded-2xl border-2 border-line"
           style={base ? { width: base.w, height: base.h, WebkitTouchCallout: 'none', WebkitUserSelect: 'none' } : { WebkitTouchCallout: 'none', WebkitUserSelect: 'none' }}>
           <div ref={areaRef}
@@ -570,7 +584,7 @@ function CoverSheet({ original, onScan, onRetake, onClose }) {
             data-testid="cover-area" role="img"
             aria-label={`Your photo of the label, with ${n} marker ${n === 1 ? 'line' : 'lines'}. Zoom ${Math.round(zoom * 100)} percent.`}>
             <img src={original} alt="" draggable={false} onLoad={onImg} style={{ WebkitTouchCallout: 'none', WebkitUserSelect: 'none' }}
-              className={`pointer-events-none select-none ${base ? 'block h-full w-full' : 'block max-h-[50dvh] w-auto max-w-full'}`} />
+              className={`pointer-events-none select-none ${base ? 'block h-full w-full' : 'block max-h-[44dvh] w-auto max-w-full'}`} />
             {base && (
               <svg viewBox={`0 0 ${VB_W} ${VB_H}`} preserveAspectRatio="none" className="pointer-events-none absolute inset-0 h-full w-full">
                 {strokes.map((st, i) => (
@@ -690,22 +704,6 @@ function CoverSheet({ original, onScan, onRetake, onClose }) {
           Take another photo
         </button>
       </div>
-    </Sheet>
-  )
-}
-
-/** Before the camera opens: three tips for a sharp, readable photo. */
-function PhotoTips({ onCamera, onClose }) {
-  return (
-    <Sheet title="Snap the label" onClose={onClose} labelId="photo-tips-h">
-      <ol className="m-0 list-decimal space-y-3 pl-7 text-xl">
-        <li>Hold it <b>a hand&rsquo;s length away</b>, in good light.</li>
-        <li><b>Tap the label</b> on screen to focus.</li>
-      </ol>
-      <p className="m-0 mt-3 text-lg text-ink-soft">Not sharp? No problem, you can retake it.</p>
-      <button type="button" className={`${btnPrimary} mt-4`} onClick={onCamera}>
-        <CameraIcon size={24} /> Open the camera
-      </button>
     </Sheet>
   )
 }
