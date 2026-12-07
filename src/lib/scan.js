@@ -74,7 +74,8 @@ export async function coverPhoto(dataUrl, boxes = [], strokes = []) {
 const MESSAGES = {
   not_configured: 'The label reader isn’t set up yet. You can type the medicine in instead.',
   limit: 'That’s a lot of scans today. Please type this one in, or try again tomorrow.',
-  not_allowed: 'Scanning needs family sharing turned on (Me tab). You can type the medicine in instead.',
+  not_allowed: 'The label reader couldn’t check this phone. Try again, or type the medicine in.',
+  busy: 'The label reader is very busy today. Please type this one in, or try again tomorrow.',
   offline: 'Couldn’t reach the label reader. Check your internet connection and try again.',
   failed: 'The label reader had a problem. Try again, or type the medicine in.',
 }
@@ -83,11 +84,12 @@ const MESSAGES = {
  * Sends the photo to the label reader. Resolves to { fields, unreadable, isLabel }
  * or throws an Error whose message is ready to show.
  */
-export async function readLabel({ code, ownerKey, base64 }) {
-  if (!supabase || !code || !ownerKey) throw new Error(MESSAGES.not_allowed)
+export async function readLabel({ code, ownerKey, deviceKey, base64 }) {
+  const who = code && ownerKey ? { code, ownerKey } : deviceKey ? { deviceKey } : null
+  if (!supabase || !who) throw new Error(MESSAGES.not_allowed)
   let res
   try {
-    res = await supabase.functions.invoke('notify-family', { body: { action: 'scan', code, ownerKey, image: base64 } })
+    res = await supabase.functions.invoke('notify-family', { body: { action: 'scan', ...who, image: base64 } })
   } catch {
     throw new Error(MESSAGES.offline)
   }

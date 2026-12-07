@@ -30,6 +30,21 @@ export const isCodeShape = (s) => normCode(s).length === 12
 const newFamilyCode = () => fmtCode(randomChars(12)) // ~59 bits: not guessable
 const newOwnerKey = () => randomChars(32)
 
+/** This phone's own key for the label reader, so scanning works without family sharing (made once, kept). */
+const SCAN_KEY = 'bpdiary.scanKey'
+function scanKey() {
+  try {
+    let k = localStorage.getItem(SCAN_KEY)
+    if (!k || k.length < 20) {
+      k = randomChars(32)
+      localStorage.setItem(SCAN_KEY, k)
+    }
+    return k
+  } catch {
+    return randomChars(32)
+  }
+}
+
 async function sha256hex(text) {
   const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text))
   return [...new Uint8Array(d)].map((b) => b.toString(16).padStart(2, '0')).join('')
@@ -462,8 +477,9 @@ export function useFamilySync({ kind, keys, readings, setReadings, name, setSett
     loadFeed,
     pullImports,
     /** For the iPhone Shortcut: where to send cuff readings. Holds the owner key, so keep it private. */
-    /** For the pill bottle scanner (her phone only, with family sharing on). */
-    scanCreds: sharing && sync.ownerKey ? { code: normCode(sync.code), ownerKey: sync.ownerKey } : null,
+    /** For the pill bottle scanner on her own profile: the family keys if sharing is on, else this phone's scan key. */
+    scanCreds: !syncAvailable || kind !== 'own' ? null
+      : sharing && sync.ownerKey ? { code: normCode(sync.code), ownerKey: sync.ownerKey } : { deviceKey: scanKey() },
     cuffLink: sharing && sync.ownerKey && supabaseUrl ? `${supabaseUrl}/functions/v1/notify-family?cuff=${sync.ownerKey}` : '',
   }
 }

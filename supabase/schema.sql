@@ -794,6 +794,39 @@ $$;
 revoke all on function public.bp_scan_job(text, text) from public, anon, authenticated;
 grant execute on function public.bp_scan_job(text, text) to service_role;
 
+-- Scanning without family sharing (Lee, Dec 7): each phone gets its own random scan key.
+-- Limits keep the label-reading bill small: 20 scans a day per phone, and 300 a day
+-- across all phones without sharing.
+alter table public.scan_log alter column family_id drop not null;
+alter table public.scan_log add column if not exists device text;
+create index if not exists scan_log_device_at on public.scan_log (device, at);
+
+create or replace function public.bp_scan_device(p_device_key text)
+returns text
+language plpgsql security definer
+set search_path = ''
+as $$
+declare
+  dev text;
+begin
+  if p_device_key is null or length(p_device_key) < 20 or length(p_device_key) > 80 then
+    return 'not_allowed';
+  end if;
+  dev := public.bp_hash(p_device_key);
+  delete from public.scan_log where at < now() - interval '7 days';
+  if (select count(*) from public.scan_log l where l.device = dev and l.at > now() - interval '1 day') >= 20 then
+    return 'limit';
+  end if;
+  if (select count(*) from public.scan_log l where l.device is not null and l.at > now() - interval '1 day') >= 300 then
+    return 'busy';
+  end if;
+  insert into public.scan_log (device) values (dev);
+  return 'ok';
+end;
+$$;
+revoke all on function public.bp_scan_device(text) from public, anon, authenticated;
+grant execute on function public.bp_scan_device(text) to service_role;
+
 -- ================================================ family alert hold ====
 -- Mom takes two readings a minute apart (AHA). Instead of two alerts in a row, the first reading's
 -- family alert waits here for up to 5 minutes. It goes out sooner, as one alert with the average,

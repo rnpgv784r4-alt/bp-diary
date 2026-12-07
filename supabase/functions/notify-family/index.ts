@@ -12,6 +12,7 @@
 //   POST ?cuff=<owner key>  { sys, dia, pulse? }         → plain-text result   (cuff readings
 //        from the iPhone Shortcut; each field is "value|ISO date" lines, see parseSamples)
 //   { action: 'scan', code, ownerKey, image }          → { ok, fields, unreadable, isLabel }
+//   { action: 'scan', deviceKey, image }               → same, for a phone without family sharing (20 a day)
 //        (reads a pill bottle photo; needs the ANTHROPIC_API_KEY secret, 40 scans a day)
 //
 // The notification keys are made automatically the first time and kept in the
@@ -517,16 +518,22 @@ export function cleanScan(input) {
 }
 
 async function handleScan(body) {
-  const { code, ownerKey, image } = body
-  if (typeof code !== 'string' || typeof ownerKey !== 'string' || code.length > 40 || ownerKey.length > 80 ||
+  const { code, ownerKey, deviceKey, image } = body
+  // With family sharing: the family code + owner key. Without: this phone's own scan key.
+  const family = typeof code === 'string' && typeof ownerKey === 'string'
+  const device = !family && typeof deviceKey === 'string' && deviceKey.length >= 20 && deviceKey.length <= 80
+  if ((!family && !device) || (family && (code.length > 40 || ownerKey.length > 80)) ||
       typeof image !== 'string' || image.length < 100 || image.length > 4_000_000 || !/^[A-Za-z0-9+/]+=*$/.test(image)) {
     return reply(400, { error: 'bad request' })
   }
   const apiKey = (Deno.env.get('ANTHROPIC_API_KEY') || '').trim()
   if (!apiKey) return reply(503, { error: 'not_configured' })
-  const gate = await rpc('bp_scan_job', { p_code: code, p_owner_key: ownerKey })
+  const gate = family
+    ? await rpc('bp_scan_job', { p_code: code, p_owner_key: ownerKey })
+    : await rpc('bp_scan_device', { p_device_key: deviceKey })
   if (gate === 'not_allowed') return reply(403, { error: 'not_allowed' })
   if (gate === 'limit') return reply(429, { error: 'limit' })
+  if (gate === 'busy') return reply(429, { error: 'busy' })
   if (gate !== 'ok') return reply(500, { error: 'failed' })
 
   const mediaType = image.startsWith('iVBOR') ? 'image/png' : image.startsWith('UklGR') ? 'image/webp' : 'image/jpeg'
