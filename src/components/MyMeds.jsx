@@ -306,7 +306,7 @@ function MedSheet({ med, isNew, scanned, covered, unreadable, photo, doctors, on
 
 /** Clamp a fraction to the photo. */
 const clamp = (v) => Math.min(1, Math.max(0, v))
-const ZOOMS = [1, 1.5, 2, 3, 4]
+const ZOOM_MAX = 4 // the zoom slider goes from 100% to 400%
 const TIP_UP = 80 // the marker's tip sits this many screen pixels above her finger, so the finger never hides it
 const AIM_MS = 3000 // after she touches the photo, she gets this long to put the tip in place before it starts drawing
 const MIN_W = 0.02 // thinnest line, as a fraction of the photo's width
@@ -371,12 +371,12 @@ function CoverSheet({ original, onScan, onRetake, onClose }) {
     if (!v || !base) return { x: 0.5, y: 0.5 }
     return { x: (v.scrollLeft + v.clientWidth / 2) / (base.w * zoom), y: (v.scrollTop + v.clientHeight / 2) / (base.h * zoom) }
   }
-  const changeZoom = (dir) => {
-    const k = ZOOMS.indexOf(zoom) + dir
-    if (k < 0 || k >= ZOOMS.length) return
+  const zoomTo = (z) => {
+    const k = Math.round(Math.min(ZOOM_MAX, Math.max(1, z)) * 10) / 10
+    if (k === zoom || !base) return
     keep.current = middle()
-    setZoom(ZOOMS[k])
-    if (ZOOMS[k] === 1) setMode('mark')
+    setZoom(k)
+    if (k === 1) setMode('mark')
   }
   useLayoutEffect(() => {
     const v = viewRef.current
@@ -576,7 +576,7 @@ function CoverSheet({ original, onScan, onRetake, onClose }) {
       )}
       {/* One short line, and it changes as she goes, so the photo fits on the screen even with big text. */}
       {/* Both hints take the same space (one is invisible), so the photo doesn't jump when the hint changes. */}
-      <div className="grid text-lg leading-snug">
+      <div className="grid text-base leading-snug">
         <p className={`col-start-1 row-start-1 m-0 ${n === 0 ? '' : 'invisible'}`} aria-hidden={n !== 0} data-testid={n === 0 ? 'cover-hint' : undefined}>
           <b>Touch the photo</b> to hide your <b>name</b> and <b>barcode</b>, so AI can&rsquo;t read them.
         </p>
@@ -584,6 +584,30 @@ function CoverSheet({ original, onScan, onRetake, onClose }) {
           Drag the <b>boxes</b> to move a line. Slide the <b>bar</b> to change its size.
         </p>
       </div>
+
+      {/* Lee, Dec 7: the main controls go ABOVE the photo, so nothing important is hidden below it. */}
+      <button type="button" className={`${btnPrimary} mt-3`} onClick={() => onScan([], strokes)}>
+        {n === 0 ? 'Scan it, nothing covered' : 'Looks good, scan it'}
+      </button>
+
+      {/* Zoom slider (Lee's drawing): a magnifier with − at the left, one with + at the right, a ring to slide. */}
+      <div className="mt-3 flex items-center gap-1" data-testid="zoom-slider">
+        <button type="button" aria-label="Zoom out" onClick={() => zoomTo(zoom - 0.5)} disabled={zoom <= 1}
+          className="flex size-12 shrink-0 items-center justify-center text-ink disabled:opacity-30"><Magnifier plus={false} /></button>
+        <input type="range" min="1" max={ZOOM_MAX} step="0.1" value={zoom} disabled={!base}
+          onChange={(e) => zoomTo(Number(e.target.value))} aria-label="Zoom" aria-valuetext={`${Math.round(zoom * 100)} percent`}
+          className="zoom-range min-w-0 flex-1" />
+        <button type="button" aria-label="Zoom in" onClick={() => zoomTo(zoom + 0.5)} disabled={zoom >= ZOOM_MAX || !base}
+          className="flex size-12 shrink-0 items-center justify-center text-ink disabled:opacity-30"><Magnifier plus /></button>
+      </div>
+      {zoom > 1 && (
+        <div className="mt-3 grid grid-cols-2 gap-3" role="group" aria-label="What your finger does">
+          <button type="button" aria-pressed={mode === 'mark'} onClick={() => setMode('mark')}
+            className={`${mode === 'mark' ? btnPrimary : btnSecondary} whitespace-nowrap !px-2`}>Marker</button>
+          <button type="button" aria-pressed={mode === 'move'} onClick={() => setMode('move')}
+            className={`${mode === 'move' ? btnPrimary : btnSecondary} whitespace-nowrap !px-2`}>Move photo</button>
+        </div>
+      )}
 
       <div ref={wrapRef} className="relative my-3 flex justify-center">
         {/* The frame doesn't scroll; the photo inside it does when zoomed. The marker and the size slider sit
@@ -682,36 +706,19 @@ function CoverSheet({ original, onScan, onRetake, onClose }) {
         )}
       </div>
 
-      <div className="relative mb-2 flex min-h-12 items-center justify-center">
-        <p className="m-0 text-center text-base font-bold text-ink-soft tabular-nums" role="status">Zoom {Math.round(zoom * 100)}%</p>
-        {/* Undo arrow at the photo's corner (Lee's design: the arrow only, no circle around it). */}
+      {/* Undo arrow at the photo's corner (Lee's design: the arrow only, no circle around it). */}
+      <div className="relative mb-2 flex min-h-12 items-center justify-end">
         <button type="button" data-testid="undo-icon" aria-label="Undo" title="Undo"
           onClick={() => { setStrokes((l) => l.slice(0, -1)); setSel(n - 2) }} disabled={n === 0}
-          className="absolute right-0 top-1/2 flex size-12 -translate-y-1/2 items-center justify-center text-ink disabled:opacity-30">
+          className="flex size-12 items-center justify-center text-ink disabled:opacity-30">
           <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
             <path d="M6.5 4.5v6h6" />
             <path d="M6.5 10.5C9 7.5 12 6.5 14.5 7.5c3 1.2 4.2 4.6 2.8 7.6c-1.2 2.6-4 3.9-6.8 3.4" />
           </svg>
         </button>
       </div>
-      {zoom > 1 && mode === 'mark' && <p className="m-0 mb-2 text-center text-base text-ink-soft">To look around, tap <b>Move photo</b>.</p>}
-      <div className="mb-3 grid grid-cols-2 gap-3">
-        <button type="button" className={`${btnSecondary} whitespace-nowrap !px-2`} onClick={() => changeZoom(-1)} disabled={zoom === ZOOMS[0]}>− Zoom out</button>
-        <button type="button" className={`${btnSecondary} whitespace-nowrap !px-2`} onClick={() => changeZoom(1)} disabled={zoom === ZOOMS[ZOOMS.length - 1] || !base}>+ Zoom in</button>
-      </div>
-      {zoom > 1 && (
-        <div className="mb-3 grid grid-cols-2 gap-3" role="group" aria-label="What your finger does">
-          <button type="button" aria-pressed={mode === 'mark'} onClick={() => setMode('mark')}
-            className={`${mode === 'mark' ? btnPrimary : btnSecondary} whitespace-nowrap !px-2`}>Marker</button>
-          <button type="button" aria-pressed={mode === 'move'} onClick={() => setMode('move')}
-            className={`${mode === 'move' ? btnPrimary : btnSecondary} whitespace-nowrap !px-2`}>Move photo</button>
-        </div>
-      )}
 
       <div className="space-y-3">
-        <button type="button" className={btnPrimary} onClick={() => onScan([], strokes)}>
-          {n === 0 ? 'Scan it, nothing covered' : 'Looks good, scan it'}
-        </button>
         <div className="grid grid-cols-2 gap-3">
           <button type="button" className={`${btnSecondary} whitespace-nowrap !px-2`} onClick={() => { setStrokes((l) => l.slice(0, -1)); setSel(n - 2) }} disabled={n === 0}>Undo</button>
           <button type="button" className={`${btnSecondary} whitespace-nowrap !px-2`} onClick={() => { setStrokes([]); setSel(-1) }} disabled={n === 0}>Start over</button>
@@ -721,5 +728,17 @@ function CoverSheet({ original, onScan, onRetake, onClose }) {
         </button>
       </div>
     </Sheet>
+  )
+}
+
+/** Magnifying glass with − or + (for the zoom slider). */
+function Magnifier({ plus }) {
+  return (
+    <svg width="38" height="38" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true">
+      <circle cx="10" cy="10" r="7" />
+      <path d="M15.2 15.2 21 21" strokeWidth="2.8" />
+      <path d="M6.8 10h6.4" />
+      {plus && <path d="M10 6.8v6.4" />}
+    </svg>
   )
 }

@@ -8,7 +8,6 @@ const CAM_ALWAYS = 'bpdiary.camAlways' // she chose "Always allow": skip BP Diar
  * The scan area at the top of her medicines (Lee's tests with Mom, Dec 7):
  *   Tip: good light...
  *   [ camera window ]             "Tap to scan" in the middle; nothing on top once it's on
- *   Hold your pill bottle up to the camera.
  *   [ Take picture ]              the shutter, right under the picture (only while the camera is on)
  * If the camera can't start, the window offers "Use the phone's camera instead" (the photo picker).
  * The camera never turns on by itself (Lee, Dec 7: the phone's question on every Doctor visit was
@@ -136,7 +135,6 @@ export default function LiveCam({ active, onShot, onPick }) {
           </div>
           {live && (
             <>
-              <p className="m-0 text-center text-lg font-bold">Hold your pill bottle up to the camera.</p>
               {/* The shutter sits right under the picture, where her eyes already are (Lee, Dec 7). */}
               <button type="button" className={btnPrimary} onClick={shoot} data-testid="live-cam-shoot">
                 <CameraIcon size={24} /> Take picture
