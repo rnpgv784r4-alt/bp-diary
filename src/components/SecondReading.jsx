@@ -141,7 +141,7 @@ export function TwoReadingsInfo({ who }) {
       <h2 className="m-0 text-xl font-extrabold">💙 {name} now takes 2 readings</h2>
       <p className="m-0 mt-2 text-lg">
         {name} takes two readings a minute apart, as the American Heart Association suggests. You&rsquo;ll get one update
-        with the average, usually within 5 minutes. Very high readings still come right away.
+        with the average a few minutes after her readings. Very high readings still come right away.
       </p>
       <button type="button" className={`${btnPrimary} mt-3`}
         onClick={() => { try { localStorage.setItem(FAMILY_INFO_KEY, '1') } catch { /* private mode */ } setSeen(true) }}>

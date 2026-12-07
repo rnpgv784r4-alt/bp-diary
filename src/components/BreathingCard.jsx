@@ -78,11 +78,11 @@ export default function BreathingCard({ onLogRested }) {
       {phase === 'done' ? (
         <div className="space-y-3">
           <p className="m-0 text-center text-lg font-bold">
-            {total >= 300 ? 'Five minutes done. Take your reading now.' : 'Nicely done. A few more quiet minutes help if you can.'}
+            {total >= 300 ? 'Five minutes done. Take your reading now.' : 'One minute is up. Time for your second reading.'}
           </p>
           <button type="button" onClick={() => onLogRested(total >= 300)}
             className="flex min-h-14 w-full items-center justify-center rounded-2xl bg-brand px-5 text-xl font-extrabold text-on-brand">
-            Log a reading now
+            {total >= 300 ? 'Log a reading now' : 'Log my second reading'}
           </button>
           <button type="button" onClick={stop} className="min-h-11 w-full text-lg font-bold text-brand underline underline-offset-4">
             Breathe again
@@ -95,13 +95,15 @@ export default function BreathingCard({ onLogRested }) {
         </button>
       ) : (
         <div className="flex flex-wrap gap-3">
-          <button type="button" onClick={() => start(300)}
-            className="flex min-h-14 min-w-[min(10rem,100%)] flex-[2] items-center justify-center rounded-2xl bg-brand px-5 text-xl font-extrabold text-on-brand">
-            Start 5 minutes
+          <button type="button" onClick={() => start(300)} aria-label="Start 5 minutes, AHA recommended"
+            className="flex min-h-16 w-full flex-col items-center justify-center rounded-2xl bg-brand px-5 py-2 text-xl font-extrabold leading-tight text-on-brand">
+            <span>Start 5 minutes</span>
+            <span className="text-base font-bold opacity-90">AHA recommended</span>
           </button>
+          {/* The wait between the two readings (AHA: two readings, 1 minute apart). */}
           <button type="button" onClick={() => start(60)}
-            className="flex min-h-14 min-w-[min(8rem,100%)] flex-1 items-center justify-center rounded-2xl border-[3px] border-brand px-4 text-xl font-extrabold text-brand">
-            1 minute
+            className="flex min-h-14 w-full items-center justify-center rounded-2xl border-[3px] border-brand px-4 text-lg font-extrabold text-brand">
+            1-minute timer for 2nd reading
           </button>
         </div>
       )}
