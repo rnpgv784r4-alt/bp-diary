@@ -308,7 +308,7 @@ function MedSheet({ med, isNew, scanned, covered, unreadable, photo, doctors, on
 const clamp = (v) => Math.min(1, Math.max(0, v))
 const ZOOMS = [1, 1.5, 2, 3, 4]
 const TIP_UP = 80 // the marker's tip sits this many screen pixels above her finger, so the finger never hides it
-const AIM_MS = 2000 // after she touches the photo, she gets this long to put the tip in place before it starts drawing
+const AIM_MS = 5000 // after she touches the photo, she gets this long to put the tip in place before it starts drawing
 const MIN_W = 0.02 // thinnest line, as a fraction of the photo's width
 const MAX_W = 0.13 // thickest line
 const START_T = 0.3 // where the thickness slider starts (0 = thinnest, 1 = thickest)
