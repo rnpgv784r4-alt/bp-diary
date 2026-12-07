@@ -793,3 +793,158 @@ end;
 $$;
 revoke all on function public.bp_scan_job(text, text) from public, anon, authenticated;
 grant execute on function public.bp_scan_job(text, text) to service_role;
+
+-- ================================================ family alert hold ====
+-- Mom takes two readings a minute apart (AHA). Instead of two alerts in a row, the first reading's
+-- family alert waits here for up to 5 minutes. It goes out sooner, as one alert with the average,
+-- when the second reading arrives, or right away if she taps Skip. Very high readings never wait.
+create table if not exists public.alert_queue (
+  family_id uuid not null references public.families(id) on delete cascade,
+  reading_id text not null,
+  due_at timestamptz not null,
+  created_at timestamptz not null default now(),
+  primary key (family_id, reading_id)
+);
+create index if not exists alert_queue_due on public.alert_queue (due_at);
+alter table public.alert_queue enable row level security;
+revoke all on public.alert_queue from public, anon, authenticated;
+
+-- The family for an owner key (the cuff link has the owner key but not the family code).
+create or replace function public.bp_family_by_key(p_owner_key text)
+returns uuid
+language sql stable security definer
+set search_path = ''
+as $$
+  select f.id from public.families f
+   where length(coalesce(p_owner_key, '')) >= 24 and f.owner_key_hash = public.bp_hash(p_owner_key)
+   limit 1
+$$;
+
+-- Readings + follower phones for a family, shaped like bp_push_job.
+create or replace function public.bp_alert_bundle(p_family uuid, p_ids text[])
+returns jsonb
+language sql stable security definer
+set search_path = ''
+as $$
+  select jsonb_build_object(
+    'name', (select f.display_name from public.families f where f.id = p_family),
+    'readings', coalesce((
+      select jsonb_agg(jsonb_build_object('id', r.id, 'session', r.session, 'systolic', r.systolic,
+                                          'diastolic', r.diastolic, 'pulse', r.pulse, 'taken_at', r.taken_at)
+                       order by r.taken_at)
+      from public.readings r
+      where r.family_id = p_family and r.id = any (p_ids) and not r.deleted), '[]'::jsonb),
+    'subs', coalesce((
+      select jsonb_agg(jsonb_build_object('endpoint', s.endpoint, 'p256dh', s.p256dh, 'auth', s.auth))
+      from public.push_subs s where s.family_id = p_family and s.role = 'follower'), '[]'::jsonb)
+  )
+$$;
+
+-- Hold the family alert for these readings (up to 10 minutes). Returns how many were held.
+create or replace function public.bp_alert_hold(p_owner_key text, p_ids text[], p_minutes int)
+returns int
+language plpgsql security definer
+set search_path = ''
+as $$
+declare
+  fid uuid := public.bp_family_by_key(p_owner_key);
+  n int;
+begin
+  if fid is null then
+    raise exception 'not allowed' using errcode = '42501';
+  end if;
+  insert into public.alert_queue (family_id, reading_id, due_at)
+  select fid, left(x, 64), now() + make_interval(mins => least(greatest(coalesce(p_minutes, 5), 1), 10))
+    from unnest(p_ids[1:5]) as x
+  on conflict (family_id, reading_id) do nothing;
+  get diagnostics n = row_count;
+  return n;
+end;
+$$;
+
+-- Take these readings out of the hold and return what's needed to send their alerts now.
+-- (Used when she taps Skip, and to drop the first reading's alert when the second one arrives.)
+create or replace function public.bp_alert_release(p_owner_key text, p_ids text[])
+returns jsonb
+language plpgsql security definer
+set search_path = ''
+as $$
+declare
+  fid uuid := public.bp_family_by_key(p_owner_key);
+  gone text[];
+begin
+  if fid is null then
+    raise exception 'not allowed' using errcode = '42501';
+  end if;
+  with d as (
+    delete from public.alert_queue q
+     where q.family_id = fid and q.reading_id = any (p_ids[1:5])
+    returning q.reading_id
+  )
+  select coalesce(array_agg(reading_id), '{}') into gone from d;
+  return public.bp_alert_bundle(fid, gone);
+end;
+$$;
+
+-- Every alert whose wait is over, grouped by family. Called every minute.
+create or replace function public.bp_alert_due()
+returns jsonb
+language plpgsql security definer
+set search_path = ''
+as $$
+declare
+  out jsonb;
+begin
+  with d as (
+    delete from public.alert_queue q where q.due_at <= now()
+    returning q.family_id, q.reading_id
+  ), fams as (
+    select family_id, array_agg(reading_id) as ids from d group by family_id
+  )
+  select coalesce(jsonb_agg(public.bp_alert_bundle(family_id, ids)), '[]'::jsonb) into out from fams;
+  delete from public.alert_queue where created_at < now() - interval '1 day'; -- tidy anything stuck
+  return out;
+end;
+$$;
+
+-- Name + follower phones, for the one-time "two readings" note to family.
+create or replace function public.bp_family_subs(p_owner_key text)
+returns jsonb
+language plpgsql stable security definer
+set search_path = ''
+as $$
+declare
+  fid uuid := public.bp_family_by_key(p_owner_key);
+begin
+  if fid is null then
+    raise exception 'not allowed' using errcode = '42501';
+  end if;
+  return public.bp_alert_bundle(fid, '{}');
+end;
+$$;
+
+revoke all on function public.bp_family_by_key(text) from public, anon, authenticated;
+revoke all on function public.bp_alert_bundle(uuid, text[]) from public, anon, authenticated;
+revoke all on function public.bp_alert_hold(text, text[], int) from public, anon, authenticated;
+revoke all on function public.bp_alert_release(text, text[]) from public, anon, authenticated;
+revoke all on function public.bp_alert_due() from public, anon, authenticated;
+revoke all on function public.bp_family_subs(text) from public, anon, authenticated;
+grant execute on function public.bp_alert_hold(text, text[], int) to service_role;
+grant execute on function public.bp_alert_release(text, text[]) to service_role;
+grant execute on function public.bp_alert_due() to service_role;
+grant execute on function public.bp_family_subs(text) to service_role;
+
+-- Every minute, send the alerts whose wait is over (Supabase Cron = pg_cron + pg_net).
+-- Keep this block last: if it fails, everything above is already in place, and the function
+-- also sends due alerts whenever it runs for any other reason.
+create extension if not exists pg_net with schema extensions;
+create extension if not exists pg_cron with schema pg_catalog;
+select cron.schedule(
+  'bp-alert-flush',
+  '* * * * *',
+  $cron$ select net.http_post(
+    url := 'https://hfovdlyuriixnzentfnr.supabase.co/functions/v1/notify-family',
+    body := '{"action":"flush"}'::jsonb,
+    headers := '{"Content-Type":"application/json"}'::jsonb
+  ) $cron$
+);

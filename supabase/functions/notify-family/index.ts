@@ -129,6 +129,110 @@ export function message(name, r, kind) {
         body: `${r.systolic}/${r.diastolic} (${cat})${pulse}.${severe}` }
 }
 
+// ----------------------------------------------------- two readings ----
+// Mom takes two readings a minute apart (AHA). The first reading's family alert is held for up to
+// HOLD_MINUTES; when the second arrives, family get ONE alert with the average. Skip (in the app)
+// or the end of the wait sends the single reading. Very high readings are never held.
+export const HOLD_MINUTES = 5
+const CHECK_GAP = 10 * 60000
+const severe = (r) => category(r.systolic, r.diastolic) === 'Severe'
+const validAvg = (a) => a && Number.isInteger(a.n) && a.n >= 2 && a.n <= 5 &&
+  Number.isInteger(a.sys) && a.sys >= 40 && a.sys <= 300 && Number.isInteger(a.dia) && a.dia >= 20 && a.dia <= 200
+const validIds = (ids) => Array.isArray(ids) && ids.length <= 5 && ids.every((x) => typeof x === 'string' && x.length <= 64)
+
+/** One alert for a check of two or more readings: the average, then each reading. */
+export function averageMessage(name, group) {
+  const who = (name || '').trim().slice(0, 40) || 'Your family member'
+  const last = group[group.length - 1]
+  const session = last.session === 'evening' ? 'evening' : 'morning'
+  const icon = session === 'evening' ? '🌙' : '☀️'
+  const n = group.length
+  const sys = Math.round(group.reduce((a, g) => a + g.systolic, 0) / n)
+  const dia = Math.round(group.reduce((a, g) => a + g.diastolic, 0) / n)
+  const cat = category(sys, dia)
+  const warn = cat === 'Severe' || group.some(severe) ? ` Please check in with ${who}.` : ''
+  return { type: 'family', tag: `bp-${last.id}`, title: `${icon} ${who}'s ${session} reading: average of ${n}`,
+    body: `${sys}/${dia} (${cat}). Readings: ${group.map((g) => `${g.systolic}/${g.diastolic}`).join(', ')}.${warn}` }
+}
+
+/** Readings in the same session within 10 minutes of each other, ending with `r` (from `pool`). */
+export function checkEndingAt(r, pool) {
+  const t = (x) => new Date(x.taken_at).getTime()
+  const sorted = [...pool].filter((x) => x.session === r.session && t(x) <= t(r)).sort((a, b) => t(a) - t(b))
+  const group = [r]
+  let cur = t(r)
+  for (let i = sorted.length - 1; i >= 0; i--) {
+    const x = sorted[i]
+    if (group.some((g) => g.id === x.id)) continue
+    if (cur - t(x) > CHECK_GAP) break
+    group.unshift(x)
+    cur = t(x)
+  }
+  return group
+}
+
+/**
+ * What to do with newly arrived readings: `now` = messages to send right away, `hold` = reading ids
+ * whose alert waits, `release` = held ids to drop because their check's average alert is going out.
+ */
+export function planAlerts(name, fresh, pool) {
+  const plan = { now: [], hold: [], release: [] }
+  const covered = new Set()
+  for (const r of [...fresh].reverse()) {
+    if (covered.has(r.id)) continue
+    const group = checkEndingAt(r, [...pool, ...fresh])
+    group.forEach((g) => covered.add(g.id))
+    if (group.length > 1) {
+      plan.now.unshift(averageMessage(name, group))
+      plan.release.push(...group.slice(0, -1).map((g) => g.id))
+    } else if (severe(r)) {
+      plan.now.unshift(message(name, r, 'new'))
+    } else {
+      plan.hold.push(r.id)
+    }
+  }
+  return plan
+}
+
+export function heldMessage(name, r) {
+  return message(name, r, 'new') // a single reading whose wait ended or that she skipped the second for
+}
+
+export function twoReadingsNotice(name) {
+  const who = (name || '').trim().slice(0, 40) || 'Your family member'
+  return { type: 'family', tag: 'bp-two-readings',
+    title: `💙 ${who} now takes 2 readings`,
+    body: `${who} takes two readings a minute apart, as the American Heart Association suggests. You'll get one update with the average, usually within 5 minutes. Very high readings still come right away.` }
+}
+
+/** Hold, release and send according to a plan. If holding isn't set up yet, send right away. */
+async function carryOut(plan, { ownerKey, name, subs, byId }, req) {
+  const now = [...plan.now]
+  if (plan.release.length) await rpc('bp_alert_release', { p_owner_key: ownerKey, p_ids: plan.release.slice(0, 5) }).catch(() => null)
+  if (plan.hold.length) {
+    try {
+      await rpc('bp_alert_hold', { p_owner_key: ownerKey, p_ids: plan.hold.slice(0, 5), p_minutes: HOLD_MINUTES })
+    } catch {
+      plan.hold.forEach((id) => byId(id) && now.push(heldMessage(name, byId(id))))
+    }
+  }
+  await Promise.all(now.map((m) => sendToAll(subs, m, req).catch(() => null)))
+  return now.length
+}
+
+/** Send every alert whose wait is over (every minute from Supabase Cron, and opportunistically). */
+async function flushDue(req) {
+  const fams = await rpc('bp_alert_due', {})
+  let sent = 0
+  for (const f of Array.isArray(fams) ? fams : []) {
+    for (const r of f.readings || []) {
+      await sendToAll(f.subs || [], heldMessage(f.name, r), req).catch(() => null)
+      sent++
+    }
+  }
+  return sent
+}
+
 export function followedMessage(follower) {
   const who = String(follower || '').replace(/[\u0000-\u001f\u007f<>]/g, '').trim().slice(0, 40) || 'Someone'
   return {
@@ -344,12 +448,16 @@ async function handleImport(req, body, cuffKey) {
   const added = job?.added || []
   if (!added.length) return text(200, 'BP Diary is up to date. No new cuff readings.')
   // Family phones hear about the newest few, like a typed reading; her phone gets a "saved" note.
+  // Family alerts: the first reading of a check waits up to 5 minutes for the second (one alert
+  // with the average). Very high readings go right away.
   const recent = added.filter((r) => Date.now() - new Date(r.taken_at).getTime() < 12 * 3600000).slice(-3)
-  const followers = job.followers || []
+  const all = [...rows, ...added]
+  const plan = planAlerts(job.name, recent, rows)
   await Promise.all([
-    ...recent.map((r) => sendToAll(followers, message(job.name, r, 'new'), req).catch(() => null)),
+    carryOut(plan, { ownerKey: key, name: job.name, subs: job.followers || [], byId: (id) => all.find((r) => r.id === id) }, req),
     sendToAll(job.owners || [], cuffOwnerMessage(added), req).catch(() => null),
   ])
+  await flushDue(req).catch(() => null)
   const last = added[added.length - 1]
   return text(200, added.length === 1
     ? `Sent to BP Diary: ${last.systolic}/${last.diastolic}${last.pulse ? `, pulse ${last.pulse}` : ''}.`
@@ -486,36 +594,64 @@ export async function handle(req) {
       const { code, ownerKey } = body
       const events = Array.isArray(body.events) ? body.events.slice(0, 5) : []
       if (typeof code !== 'string' || typeof ownerKey !== 'string' || code.length > 40 || ownerKey.length > 80 ||
-          !events.every((e) => e && typeof e.id === 'string' && e.id.length <= 64 && (e.kind === 'new' || e.kind === 'edit'))) {
+          !events.every((e) => e && typeof e.id === 'string' && e.id.length <= 64 && (e.kind === 'new' || e.kind === 'edit') &&
+            (e.prev === undefined || validIds(e.prev)))) {
         return reply(400, { error: 'bad request' })
       }
-      const job = await rpc('bp_push_job', { p_code: code, p_owner_key: ownerKey, p_ids: events.map((e) => e.id) })
+      const ids = [...new Set(events.flatMap((e) => [...(e.prev || []), e.id]))].slice(0, 5)
+      const job = await rpc('bp_push_job', { p_code: code, p_owner_key: ownerKey, p_ids: ids })
       const subs = job?.subs || []
-      if (!subs.length || !job.readings?.length) return reply(200, { sent: 0, failed: 0 })
-
-      const keys = await loadKeys()
-      const origin = req.headers.get('origin') || ''
-      const subject = /^https:\/\//.test(origin) ? origin : 'mailto:bp-diary@users.noreply.github.com'
-      const messages = events
-        .map((e) => ({ e, r: job.readings.find((r) => r.id === e.id) }))
-        .filter((x) => x.r)
-        .map(({ e, r }) => message(job.name, r, e.kind))
-
-      let sent = 0
-      let failed = 0
-      const gone = new Set()
-      await Promise.all(subs.flatMap((sub) => messages.map(async (m) => {
-        try {
-          const res = await sendPush(sub, m, keys, subject)
-          if (res.ok) sent++
-          else failed++
-          if (res.gone) gone.add(sub.endpoint)
-        } catch {
-          failed++
+      if (!subs.length || !job.readings?.length) return reply(200, { sent: 0 })
+      const byId = (id) => job.readings.find((r) => r.id === id)
+      const plan = { now: [], hold: [], release: [] }
+      for (const e of events) {
+        const r = byId(e.id)
+        if (!r) continue
+        if (e.kind === 'edit') {
+          plan.now.push(message(job.name, r, 'edit'))
+        } else if (validAvg(e.avg) && e.prev?.length) {
+          // Second reading of a check: one alert with the average; drop the held first one.
+          const group = [...e.prev.map(byId).filter(Boolean), r]
+          plan.now.push(group.length > 1 ? averageMessage(job.name, group) : message(job.name, r, 'new'))
+          plan.release.push(...e.prev)
+        } else if (e.hold === false || severe(r)) {
+          plan.now.push(message(job.name, r, 'new'))
+        } else {
+          plan.hold.push(r.id)
         }
-      })))
-      if (gone.size) await rpc('bp_push_drop', { p_endpoints: [...gone] }).catch(() => {})
-      return reply(200, { sent, failed })
+      }
+      const sent = await carryOut(plan, { ownerKey, name: job.name, subs, byId }, req)
+      await flushDue(req).catch(() => null)
+      return reply(200, { sent, held: plan.hold.length })
+    }
+
+    // She tapped Skip: send the held alert for this reading now.
+    if (body?.action === 'release') {
+      const { code, ownerKey, ids } = body
+      if (typeof code !== 'string' || typeof ownerKey !== 'string' || ownerKey.length > 80 || !validIds(ids)) {
+        return reply(400, { error: 'bad request' })
+      }
+      const job = await rpc('bp_alert_release', { p_owner_key: ownerKey, p_ids: ids })
+      let sent = 0
+      for (const r of job?.readings || []) {
+        await sendToAll(job.subs || [], heldMessage(job.name, r), req).catch(() => null)
+        sent++
+      }
+      return reply(200, { ok: true, sent })
+    }
+
+    // Every minute from Supabase Cron. Only sends alerts whose wait is already over, so it needs no key.
+    if (body?.action === 'flush') {
+      return reply(200, { ok: true, sent: await flushDue(req) })
+    }
+
+    // Once, from Mom's phone after the update: tell family how alerts work now.
+    if (body?.action === 'announce') {
+      const { ownerKey } = body
+      if (typeof ownerKey !== 'string' || ownerKey.length > 80) return reply(400, { error: 'bad request' })
+      const job = await rpc('bp_family_subs', { p_owner_key: ownerKey })
+      await sendToAll(job?.subs || [], twoReadingsNotice(job?.name), req)
+      return reply(200, { ok: true })
     }
 
     if (body?.action === 'reacted') {

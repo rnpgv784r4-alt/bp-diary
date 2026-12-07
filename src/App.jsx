@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import CrisisActions from './components/CrisisActions.jsx'
-import SecondReading from './components/SecondReading.jsx'
+import SecondReading, { dismissSecond } from './components/SecondReading.jsx'
 import { checkOf } from './lib/checks.js'
 import DoctorReport from './components/DoctorReport.jsx'
 import EveningBlessing from './components/EveningBlessing.jsx'
@@ -70,6 +70,8 @@ function Diary({ profile, theme, onProfiles, onStopFollowing }) {
     onImported: (added) => {
       const r = added[added.length - 1]
       toast(added.length === 1 ? `Cuff reading added: ${r.sys}/${r.dia}` : `${added.length} cuff readings added`)
+      if (!screen) setTab('today') // the second-reading steps and the average are on Today (never interrupts the form)
+      if (settings.secondReading === false) fam.releaseAlerts(added.map((x) => x.id)) // no wait when it's turned off
     } })
 
   const [tab, setTab] = useState('today')
@@ -84,6 +86,18 @@ function Diary({ profile, theme, onProfiles, onStopFollowing }) {
     clearTimeout(toastTimer.current)
     toastTimer.current = setTimeout(() => setToastMsg(''), 2800)
   }, [])
+
+  // Once, after the two-readings update: tell family phones that alerts now come as one update
+  // with the average. Tried again on later visits until the server confirms it went out.
+  const announcing = useRef(false)
+  useEffect(() => {
+    if (readOnly || !fam.sharing || settings.secondReading === false || settings.twoReadingsAnnounced || announcing.current) return
+    announcing.current = true
+    fam.announceTwoReadings().then((ok) => {
+      if (ok) setSettings((s) => ({ ...s, twoReadingsAnnounced: true }))
+      else announcing.current = false
+    })
+  }, [readOnly, fam.sharing, settings.secondReading, settings.twoReadingsAnnounced]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // If the phone refuses to save (storage full or blocked), say so clearly.
   useEffect(() => {
@@ -190,8 +204,11 @@ function Diary({ profile, theme, onProfiles, onStopFollowing }) {
     const check = checkOf(next, reading)
     const isSecond = check && check.readings.length > 1
     const crisis = categorize(sys, dia) === 'crisis'
-    // One family alert per check: a second reading a minute later only alerts if it's very high.
-    if (!isSecond || crisis) fam.noteChange(reading.id, 'new')
+    // Family alerts: the first reading waits up to 5 minutes on the server for the second one, then
+    // family get one alert with the average. With the second reading turned off, no wait.
+    fam.noteChange(reading.id, 'new', isSecond
+      ? { avg: { n: check.readings.length, sys: check.sys, dia: check.dia }, prev: check.readings.slice(0, -1).map((x) => x.id).slice(-4) }
+      : settings.secondReading === false ? { hold: false } : undefined)
     setScreen({
       type: 'result', reading, dayDone: dayComplete(next, reading.date),
       check: isSecond ? check : null,
@@ -248,7 +265,8 @@ function Diary({ profile, theme, onProfiles, onStopFollowing }) {
           {screen.offerSecond && (
             <SecondReading
               onLog={() => setScreen({ type: 'log', session: r.session, n: Date.now() })}
-              onSkip={() => setScreen({ ...screen, offerSecond: false })} />
+              familyNote={fam.sharing}
+              onSkip={() => { dismissSecond(r.id); fam.releaseAlerts([r.id]); setScreen({ ...screen, offerSecond: false }) }} />
           )}
           {cat === 'crisis' && (
             <CrisisActions settings={settings} onRetest={() => setScreen({ type: 'log', session: r.session, n: Date.now() })} />

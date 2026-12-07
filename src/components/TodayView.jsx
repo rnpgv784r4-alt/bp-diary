@@ -2,6 +2,7 @@ import { CATEGORIES, categorize } from '../lib/bpCategories.js'
 import { addDays, dayKey, fmtClock, fmtDayShort, fmtFullDate, fmtTime, timeToday } from '../lib/dates.js'
 import { tagLabel } from '../lib/summaryText.js'
 import { checkOf } from '../lib/checks.js'
+import { SecondReadingNudge, TwoReadingsInfo } from './SecondReading.jsx'
 import { AlarmIcon, CheckIcon, ChevronIcon, FlameIcon, MoonSolidIcon, PencilIcon, PlusIcon, ShareIcon, SunSolidIcon } from './Icons.jsx'
 import BreathingCard from './BreathingCard.jsx'
 import FamilyAlerts from './FamilyAlerts.jsx'
@@ -100,6 +101,13 @@ export default function TodayView({
           <SyncBadge status={fam.status} />
         </div>
       )}
+
+      {/* Right after a reading (typed or from the cuff): get ready for the second one, then the average */}
+      {!readOnly && settings.secondReading !== false && last && (
+        <SecondReadingNudge last={last} check={checkOf(readings, last)} crisis={categorize(last.sys, last.dia) === 'crisis'} onLog={onLog}
+          onSkip={(id) => fam.releaseAlerts?.([id])} familyNote={fam.sharing} />
+      )}
+      {readOnly && <TwoReadingsInfo who={name} />}
 
       {/* The answer to "What was my last reading?" */}
       {last ? (

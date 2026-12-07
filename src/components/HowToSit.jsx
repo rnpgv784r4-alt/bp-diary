@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import Sheet from './Sheet.jsx'
 import { btnPrimary, btnSecondary } from './ui.js'
 
@@ -6,7 +6,8 @@ import { btnPrimary, btnSecondary } from './ui.js'
  * "How to sit for an accurate reading": a button on the Rest card that opens a picture guide.
  * American Heart Association positioning, plus detail from a retired RN in the family (Dec 2026).
  * The picture has no text in it; the numbers, heart-level line and step circles are drawn on top,
- * so the wording can change without redrawing the picture.
+ * so the wording can change without redrawing the picture. Nothing moves on its own: step by step
+ * goes forward only when she taps Next (Lee's choice, Dec 7).
  *
  * Keep this guide free of anything about the phone sensing the rest (patent pending).
  */
@@ -37,8 +38,6 @@ const MARKS = [
   { halos: [['e', 465, 440, 85, 80]], nums: [[530, 355]] },
   { halos: [['c', 370, 185, 125]], nums: [[520, 150]] },
 ]
-
-const STEP_MS = 6000
 
 function Picture({ step }) {
   const all = step === null
@@ -71,32 +70,16 @@ function Picture({ step }) {
 }
 
 export function HowToSitSheet({ onClose }) {
-  const [step, setStep] = useState(null) // null = the whole picture with every number
-  const [playing, setPlaying] = useState(false)
-
-  const startSteps = () => {
-    const calm = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
-    setStep(0)
-    setPlaying(!calm) // with reduced motion, she moves on with Next herself
-  }
-
-  useEffect(() => {
-    if (step === null || !playing) return
-    const t = setTimeout(() => setStep((s) => (s + 1) % STEPS.length), STEP_MS)
-    return () => clearTimeout(t)
-  }, [step, playing])
-
-  const go = (d) => {
-    setPlaying(false)
-    setStep((s) => (s + d + STEPS.length) % STEPS.length)
-  }
+  // null = the whole picture with every number. Step by step moves only when she taps Back or Next.
+  const [step, setStep] = useState(null)
+  const last = STEPS.length - 1
 
   return (
     <Sheet title="How to sit for an accurate reading" onClose={onClose} labelId="howtosit-h">
       <Picture step={step} />
       {step === null ? (
         <>
-          <button type="button" onClick={startSteps} className={`${btnPrimary} mt-4`}>Show me step by step</button>
+          <button type="button" onClick={() => setStep(0)} className={`${btnPrimary} mt-4`}>Show me step by step</button>
           <h3 className="m-0 mt-5 text-xl font-extrabold">Before you start</h3>
           <ul className="m-0 mt-2 list-disc space-y-1 pl-6 text-lg">
             {BEFORE.map((t) => <li key={t}>{t}</li>)}
@@ -115,11 +98,12 @@ export function HowToSitSheet({ onClose }) {
           <p className="m-0 mt-4 text-lg font-bold text-ink-soft">Step {step + 1} of {STEPS.length}</p>
           <p className="m-0 mt-1 min-h-[5.5rem] text-2xl font-extrabold leading-snug" aria-live="polite">{STEPS[step]}</p>
           <div className="mt-3 flex gap-3">
-            <button type="button" onClick={() => go(-1)} className={btnSecondary}>Back</button>
-            <button type="button" onClick={() => setPlaying((p) => !p)} className={btnPrimary}>{playing ? 'Pause' : 'Play'}</button>
-            <button type="button" onClick={() => go(1)} className={btnSecondary}>Next</button>
+            <button type="button" onClick={() => setStep((s) => Math.max(0, s - 1))} disabled={step === 0} className={btnSecondary}>Back</button>
+            <button type="button" onClick={() => setStep((s) => (s >= last ? null : s + 1))} className={btnPrimary}>
+              {step >= last ? 'Done' : 'Next'}
+            </button>
           </div>
-          <button type="button" onClick={() => { setStep(null); setPlaying(false) }}
+          <button type="button" onClick={() => setStep(null)}
             className="mt-3 min-h-12 w-full text-lg font-bold text-brand underline underline-offset-4">
             Show all steps
           </button>

@@ -371,15 +371,44 @@ export function useFamilySync({ kind, keys, readings, setReadings, name, setSett
   }, [setSync, setFeed])
 
   /** Call after saving ('new') or editing ('edit') a reading: re-uploads it and notifies family phones. */
-  const noteChange = useCallback((id, change) => {
+  const noteChange = useCallback((id, change, extra) => {
     const s = ref.current.sync
     if (kind !== 'own' || !s?.code) return
     setSync((cur) => (cur ? {
       ...cur,
       pushed: change === 'edit' ? (cur.pushed || []).filter((x) => x !== id) : cur.pushed,
-      notify: [...(cur.notify || []).filter((n) => n.id !== id), { id, kind: change }].slice(-10),
+      // extra: { avg, prev } for a second reading (family get one alert with the average),
+      // or { hold: false } to alert right away instead of waiting for a second reading.
+      notify: [...(cur.notify || []).filter((n) => n.id !== id), { ...(extra || {}), id, kind: change }].slice(-10),
     } : cur))
   }, [kind, setSync])
+
+  /**
+   * She skipped the second reading: send the family alert for these readings now instead of
+   * after the wait. If the alert hasn't gone to the server yet, mark it to go straight out.
+   */
+  const releaseAlerts = useCallback((ids) => {
+    const s = ref.current.sync
+    if (kind !== 'own' || !s?.code || !s.ownerKey || !ids?.length) return
+    setSync((cur) => (cur ? { ...cur, notify: (cur.notify || []).map((n) => (ids.includes(n.id) ? { ...n, hold: false } : n)) } : cur))
+    if (!supabase || !navigator.onLine) return
+    try {
+      supabase.functions.invoke('notify-family', { body: { action: 'release', code: normCode(s.code), ownerKey: s.ownerKey, ids: ids.slice(0, 5) } })
+        .catch(() => {})
+    } catch { /* the alert still goes out when the wait ends */ }
+  }, [kind, setSync])
+
+  /** Once after the two-readings update: tell family phones how alerts work now. Resolves true when sent. */
+  const announceTwoReadings = useCallback(async () => {
+    const s = ref.current.sync
+    if (kind !== 'own' || !s?.ownerKey || !supabase || !navigator.onLine) return false
+    try {
+      const { data, error } = await supabase.functions.invoke('notify-family', { body: { action: 'announce', ownerKey: s.ownerKey } })
+      return !error && data?.ok === true
+    } catch {
+      return false
+    }
+  }, [kind])
 
   /** Family member: react to a reading with 'heart', 'worried', or null to take it back. */
   const react = useCallback(async (readingId, emoji) => {
@@ -424,6 +453,8 @@ export function useFamilySync({ kind, keys, readings, setReadings, name, setSett
     refresh: following ? refresh : doPush,
     noteDelete,
     noteChange,
+    releaseAlerts,
+    announceTwoReadings,
     followers: sharing ? feed.followers || [] : [],
     reactions,
     myReactions: following ? sync.reactions || {} : {},
