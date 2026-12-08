@@ -111,3 +111,16 @@ assert.equal(cleanDiet({ plan: 'mediterranean' }).plan, 'mediterranean')
 assert.equal(cleanDiet({ plan: 'keto' }).plan, 'none')
 assert.ok(PLAN_PROMPTS.mediterranean.includes('low in sodium'))
 console.log('eating plan: passed')
+// store search fallbacks
+import { overpassQuery, storesFromNominatim } from '../supabase/functions/notify-family/index.ts'
+const oq = overpassQuery({ lat: 36.07, lon: -86.95 })
+assert.match(oq, /node\["shop"="supermarket"\]\(around:12000,36.07,-86.95\)/)
+assert.ok(!oq.includes('~'), 'no slow regex')
+const nst = storesFromNominatim([
+  { osm_type: 'way', osm_id: 9, name: 'Kroger', lat: '36.08', lon: '-86.94', address: { house_number: '7640', road: 'US 70 S', city: 'Nashville' } },
+  { osm_type: 'node', osm_id: 8, name: 'Publix', lat: '36.07', lon: '-86.95', address: { road: 'Old Hickory Blvd', suburb: 'Bellevue' } },
+], { lat: 36.07, lon: -86.95 })
+assert.deepEqual(nst.map((x) => x.name), ['Publix', 'Kroger'])
+assert.equal(nst[1].address, '7640 US 70 S, Nashville')
+assert.equal(nst[1].kroger, true)
+console.log('store fallbacks: passed')

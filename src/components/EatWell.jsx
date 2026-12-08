@@ -223,6 +223,7 @@ function StoreStep({ h, store, onSave, onSkip, onBack }) {
   const [busy, setBusy] = useState('')
   const [err, setErr] = useState('')
   const [pick, setPick] = useState(store)
+  const [typed, setTyped] = useState('')
 
   const search = async (where) => {
     setErr('')
@@ -230,7 +231,7 @@ function StoreStep({ h, store, onSave, onSkip, onBack }) {
     try {
       const found = await findStores(where)
       setList(found)
-      if (!found.length) setErr('No grocery stores were found nearby. Try another ZIP code.')
+      if (!found.length) setErr('No grocery stores were found nearby. Try another ZIP code, or type your store’s name below.')
     } catch (e) {
       setErr(e?.message || 'That didn’t work. Try again.')
     } finally {
@@ -243,7 +244,7 @@ function StoreStep({ h, store, onSave, onSkip, onBack }) {
     setBusy('Finding where you are…')
     navigator.geolocation.getCurrentPosition(
       (pos) => search({ lat: pos.coords.latitude, lon: pos.coords.longitude }),
-      () => { setBusy(''); setErr('Location is turned off for this app. Type your ZIP code instead.') },
+      (e) => { setBusy(''); setErr(e?.code === 1 ? 'Location is turned off for this app. Type your ZIP code instead.' : 'Couldn’t find where you are. Type your ZIP code instead.') },
       { enableHighAccuracy: false, timeout: 15000, maximumAge: 600000 },
     )
   }
@@ -291,6 +292,15 @@ function StoreStep({ h, store, onSave, onSkip, onBack }) {
           <p className="m-0 mt-2 text-sm text-ink-soft">Store list © OpenStreetMap contributors</p>
         </fieldset>
       )}
+
+      <form className="mt-6" onSubmit={(e) => { e.preventDefault(); const n = typed.trim().slice(0, 60); if (n) onSave({ id: `typed-${n.toLowerCase()}`, name: n, address: '' }) }}>
+        <label htmlFor="store-name" className="mb-1 block text-lg font-bold">Or type your store’s name</label>
+        <div className="flex gap-2">
+          <input id="store-name" className={`${field} min-w-0 flex-1`} value={typed} maxLength={60}
+            placeholder="For example: Schnucks" onChange={(e) => setTyped(e.target.value)} autoComplete="off" />
+          <button type="submit" className={`${btnSecondary} !w-auto px-5`} disabled={!typed.trim()}>Use</button>
+        </div>
+      </form>
 
       <div className="mt-6 space-y-3">
         {pick && <button type="button" className={btnPrimary} onClick={() => onSave(pick)}>Use {pick.name}. Done</button>}

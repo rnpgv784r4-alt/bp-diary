@@ -146,6 +146,8 @@ CHECKS = [
     ('Meals: cook with what you have', C + 'EatWell.jsx', 'Find meals I can make'),
     ('Meals: shopping list by store section', 'lib/recipes.js', "label: 'Meat and seafood'"),
     ('Meals: health rules (diabetes carbs etc.)', 'lib/recipes.js', "key: 'diabetes'"),
+    ('Meals setup 3: type your store’s name', C + 'EatWell.jsx', 'Or type your store’s name'),
+    ('Server: store search backups (3 Overpass servers + Nominatim)', '../supabase/functions/notify-family/index.ts', 'nominatimStores'),
     ('Server: store finder (OpenStreetMap)', '../supabase/functions/notify-family/index.ts', 'handleStores'),
     ('Meals: risky recipes left out', C + 'EatWell.jsx', 'left out because of this'),
     ('Meals: new recipes each week', C + 'EatWell.jsx', 'New this week'),

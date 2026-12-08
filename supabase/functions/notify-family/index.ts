@@ -839,11 +839,17 @@ async function handleDiet(body) {
 
 // --------------------------------------------------------- store finder ----
 // Grocery stores near a rough spot (the phone rounds location to about half a mile) or a ZIP code.
-// Data: OpenStreetMap (Nominatim for ZIP codes, Overpass for stores). © OpenStreetMap contributors.
+// Data: OpenStreetMap. ZIP → place via Nominatim; stores via Overpass (3 public servers tried in turn),
+// then Nominatim's own "supermarket" search as a last resort. © OpenStreetMap contributors.
 const OSM_UA = 'BPDiary/1.0 (https://rnpgv784r4-alt.github.io/bp-diary)'
-const OVERPASS = () => Deno.env.get('OVERPASS_URL') || 'https://overpass-api.de/api/interpreter'
+const OVERPASS_URLS = () => [
+  Deno.env.get('OVERPASS_URL'),
+  'https://overpass-api.de/api/interpreter',
+  'https://overpass.kumi.systems/api/interpreter',
+  'https://overpass.private.coffee/api/interpreter',
+].filter(Boolean)
 const NOMINATIM = () => Deno.env.get('NOMINATIM_URL') || 'https://nominatim.openstreetmap.org/search'
-const STORE_RADIUS_M = 16000 // about 10 miles
+const STORE_RADIUS_M = 12000 // about 7.5 miles
 
 export function milesBetween(a, b) {
   const R = 3958.8
@@ -856,37 +862,103 @@ export function milesBetween(a, b) {
 
 const KROGER_FAMILY = /\b(kroger|ralphs|fred meyer|king soopers|smith'?s|fry'?s|dillons|qfc|harris teeter|mariano'?s|pick ?'?n ?save|metro market|food 4 less|foods co|city market|baker'?s|gerbes|jay c|pay ?less|ruler)\b/i
 
+/** Fast query: exact tag matches (indexed), not a regex over every shop. */
+export function overpassQuery(here, radius = STORE_RADIUS_M) {
+  const at = `(around:${radius},${here.lat},${here.lon})`
+  return `[out:json][timeout:25];(node["shop"="supermarket"]${at};way["shop"="supermarket"]${at};node["shop"="grocery"]${at};way["shop"="grocery"]${at};node["shop"="wholesale"]${at};way["shop"="wholesale"]${at};);out center tags 80;`
+}
+
+function addStore(out, seen, here, { id, name, lat, lon, street, city, brand }) {
+  name = String(name || brand || '').trim().slice(0, 60)
+  lat = Number(lat)
+  lon = Number(lon)
+  if (!name || !Number.isFinite(lat) || !Number.isFinite(lon)) return
+  const address = [street, city].filter(Boolean).join(', ').slice(0, 100)
+  const key = `${name.toLowerCase()}|${address.toLowerCase() || `${lat.toFixed(3)},${lon.toFixed(3)}`}`
+  if (seen.has(key)) return
+  seen.add(key)
+  out.push({
+    id, name, address,
+    miles: Math.round(milesBetween(here, { lat, lon }) * 10) / 10,
+    lat: Math.round(lat * 1e5) / 1e5, lon: Math.round(lon * 1e5) / 1e5,
+    kroger: KROGER_FAMILY.test(`${name} ${brand || ''}`),
+  })
+}
+
 /** Turns Overpass elements into a short, sorted, de-duplicated store list. */
 export function storesFromOsm(elements, here, max = 12) {
   const seen = new Set()
   const out = []
   for (const e of Array.isArray(elements) ? elements : []) {
     const t = e?.tags || {}
-    const name = String(t.name || t.brand || '').trim().slice(0, 60)
-    const lat = Number(e.lat ?? e.center?.lat)
-    const lon = Number(e.lon ?? e.center?.lon)
-    if (!name || !Number.isFinite(lat) || !Number.isFinite(lon)) continue
-    const street = [t['addr:housenumber'], t['addr:street']].filter(Boolean).join(' ')
-    const address = [street, t['addr:city']].filter(Boolean).join(', ').slice(0, 100)
-    const miles = Math.round(milesBetween(here, { lat, lon }) * 10) / 10
-    const key = `${name.toLowerCase()}|${address.toLowerCase() || `${lat.toFixed(3)},${lon.toFixed(3)}`}`
-    if (seen.has(key)) continue
-    seen.add(key)
-    out.push({
-      id: `osm-${e.type || 'n'}-${e.id}`,
-      name, address, miles,
-      lat: Math.round(lat * 1e5) / 1e5, lon: Math.round(lon * 1e5) / 1e5,
-      kroger: KROGER_FAMILY.test(`${name} ${t.brand || ''}`),
+    addStore(out, seen, here, {
+      id: `osm-${e.type || 'n'}-${e.id}`, name: t.name, brand: t.brand,
+      lat: e.lat ?? e.center?.lat, lon: e.lon ?? e.center?.lon,
+      street: [t['addr:housenumber'], t['addr:street']].filter(Boolean).join(' '), city: t['addr:city'],
     })
   }
   return out.sort((a, b) => a.miles - b.miles).slice(0, max)
+}
+
+/** Same, from Nominatim search results (format=jsonv2, addressdetails=1). */
+export function storesFromNominatim(results, here, max = 12) {
+  const seen = new Set()
+  const out = []
+  for (const r of Array.isArray(results) ? results : []) {
+    const a = r?.address || {}
+    addStore(out, seen, here, {
+      id: `osm-${String(r.osm_type || 'n').charAt(0)}-${r.osm_id}`, name: r.name || a.shop || a.supermarket,
+      lat: r.lat, lon: r.lon,
+      street: [a.house_number, a.road].filter(Boolean).join(' '), city: a.city || a.town || a.village || a.suburb,
+    })
+  }
+  return out.sort((a, b) => a.miles - b.miles).slice(0, max)
+}
+
+async function overpassStores(here) {
+  const q = overpassQuery(here)
+  for (const url of OVERPASS_URLS()) {
+    try {
+      const r = await fetch(url, {
+        method: 'POST',
+        headers: { 'User-Agent': OSM_UA, 'Content-Type': 'application/x-www-form-urlencoded', Accept: 'application/json' },
+        body: `data=${encodeURIComponent(q)}`,
+        signal: AbortSignal.timeout(20_000),
+      })
+      if (!r.ok) { console.error('store search: overpass status', url, r.status); continue }
+      const data = await r.json()
+      // A timed-out query still answers 200, with an empty list and a "remark".
+      if (data?.remark) console.error('store search: overpass remark', url, String(data.remark).slice(0, 200))
+      const stores = storesFromOsm(data?.elements, here)
+      if (stores.length) return stores
+      if (!data?.remark) return [] // a clean, truly empty answer
+    } catch (e) {
+      console.error('store search: overpass failed', url, String(e?.message || e).slice(0, 200))
+    }
+  }
+  return null // every server failed
+}
+
+async function nominatimStores(here) {
+  const d = 0.12 // about 8 miles
+  const box = [here.lon - d, here.lat + d, here.lon + d, here.lat - d].join(',')
+  try {
+    const r = await fetch(`${NOMINATIM()}?q=supermarket&format=jsonv2&addressdetails=1&limit=40&bounded=1&viewbox=${box}&countrycodes=us`, {
+      headers: { 'User-Agent': OSM_UA, Accept: 'application/json' }, signal: AbortSignal.timeout(15_000),
+    })
+    if (!r.ok) { console.error('store search: nominatim status', r.status); return null }
+    return storesFromNominatim(await r.json(), here)
+  } catch (e) {
+    console.error('store search: nominatim failed', String(e?.message || e).slice(0, 200))
+    return null
+  }
 }
 
 async function handleStores(body) {
   let here = null
   const lat = Number(body?.lat)
   const lon = Number(body?.lon)
-  if (Number.isFinite(lat) && Number.isFinite(lon) && Math.abs(lat) <= 90 && Math.abs(lon) <= 180) {
+  if (Number.isFinite(lat) && Number.isFinite(lon) && Math.abs(lat) <= 90 && Math.abs(lon) <= 180 && body?.lat !== null && body?.lon !== null) {
     here = { lat: Math.round(lat * 100) / 100, lon: Math.round(lon * 100) / 100 }
   } else if (typeof body?.zip === 'string' && /^\d{5}$/.test(body.zip.trim())) {
     try {
@@ -897,28 +969,20 @@ async function handleStores(body) {
       if (found?.[0]) here = { lat: Number(found[0].lat), lon: Number(found[0].lon) }
     } catch (e) {
       console.error('zip lookup failed', String(e?.message || e).slice(0, 200))
-      return reply(502, { error: 'failed' })
+      return reply(502, { error: 'stores_failed' })
     }
     if (!here) return reply(404, { error: 'zip_not_found' })
   } else {
     return reply(400, { error: 'bad request' })
   }
-  const q = `[out:json][timeout:20];nwr["shop"~"^(supermarket|grocery|greengrocer|wholesale)$"](around:${STORE_RADIUS_M},${here.lat},${here.lon});out center tags 80;`
-  let data
-  try {
-    const r = await fetch(OVERPASS(), {
-      method: 'POST',
-      headers: { 'User-Agent': OSM_UA, 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: `data=${encodeURIComponent(q)}`,
-      signal: AbortSignal.timeout(25_000),
-    })
-    if (!r.ok) throw new Error(`overpass ${r.status}`)
-    data = await r.json()
-  } catch (e) {
-    console.error('store search failed', String(e?.message || e).slice(0, 200))
-    return reply(502, { error: 'failed' })
+  let stores = await overpassStores(here)
+  if (!stores?.length) {
+    const more = await nominatimStores(here)
+    if (more?.length) stores = more
+    else if (stores === null && more === null) return reply(502, { error: 'stores_failed' })
+    else stores = stores || more || []
   }
-  return reply(200, { ok: true, stores: storesFromOsm(data?.elements, here) })
+  return reply(200, { ok: true, stores })
 }
 
 // ------------------------------------------------------------- server ----

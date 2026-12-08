@@ -219,6 +219,7 @@ const MESSAGES = {
   not_configured: 'This isn’t set up yet.',
   limit: 'Too many requests today. Try again tomorrow.',
   zip_not_found: 'That ZIP code wasn’t found. Check it and try again.',
+  stores_failed: 'Couldn’t reach the store list just now. Try again in a minute, or type your store’s name below.',
   busy: 'Too busy right now. Try again in a few minutes.',
   not_allowed: 'New recipes need this phone’s own diary.',
   offline: 'You seem to be offline. Try again when you’re connected.',
