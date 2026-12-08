@@ -228,9 +228,46 @@ export function costOf(recipe, itemState = {}, live = null) {
 }
 export const money = (n) => `$${Number(n || 0).toFixed(2)}`
 
+// ------------------------------------------------- this week's list ----
+/**
+ * Combines the week's meals into one shopping list. The same ingredient in several recipes becomes
+ * one line that says how much each recipe needs; its price counts once per recipe (each needs its own),
+ * except oils and spices, where one bottle or jar covers the week.
+ */
+export function combineRecipes(recipes) {
+  const byKey = new Map()
+  for (const r of recipes) {
+    for (const ing of r.ingredients) {
+      const k = itemKey(ing.item) || ing.item.toLowerCase()
+      const short = r.title.length > 28 ? `${r.title.slice(0, 26)}…` : r.title
+      const use = `${ing.amount || 'some'} for ${short}`
+      const cur = byKey.get(k)
+      if (cur) {
+        cur.uses.push(use)
+        // One bottle or jar covers every recipe for oils and spices; other items count per recipe.
+        if (!STAPLE.test(ing.item)) cur.price = Math.round(((cur.price || 0) + (ing.price || 0)) * 100) / 100
+        cur.have = cur.have && !!ing.have
+      } else {
+        byKey.set(k, { item: ing.item, uses: [use], price: ing.price || 0, have: !!ing.have })
+      }
+    }
+  }
+  return {
+    id: 'week',
+    title: 'This week’s shopping list',
+    ingredients: [...byKey.values()].map((x) => ({
+      item: x.item,
+      amount: x.uses.length > 1 ? x.uses.join(' · ') : x.uses[0].replace(/ for .*$/, ''),
+      ...(x.price ? { price: x.price } : {}),
+      ...(x.have ? { have: true } : {}),
+    })),
+  }
+}
+export const weekPlanOf = (settings) => (Array.isArray(settings?.weekPlan) ? settings.weekPlan : [])
+
 /** The shopping list as plain text, grouped by store section, for Share or Copy. */
 export function shoppingText(recipe, store, itemState = {}, live = null) {
-  const lines = [`Shopping list: ${recipe.title}`]
+  const lines = [recipe.id === 'week' ? recipe.title : `Shopping list: ${recipe.title}`]
   if (store?.name) lines.push(`At ${store.name}${store.address ? `, ${store.address}` : ''}`)
   for (const g of groupedList(recipe)) {
     const buy = g.items.filter((i) => !hasItem(i, itemState))

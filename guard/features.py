@@ -153,6 +153,8 @@ CHECKS = [
     ('Meals: shopping list prices + total', C + 'EatWell.jsx', 'data-testid="shop-total"'),
     ('Meals: tap items you already have', C + 'EatWell.jsx', 'I have it'),
     ('Server: Kroger live prices and aisles', '../supabase/functions/notify-family/index.ts', 'handlePrices'),
+    ('Meals: this week’s shopping list (meals combined)', C + 'EatWell.jsx', 'Open the shopping list'),
+    ('Meals: add a recipe to this week’s list', C + 'EatWell.jsx', 'Add to this week’s list'),
     ('Server: store finder (OpenStreetMap)', '../supabase/functions/notify-family/index.ts', 'handleStores'),
     ('Meals: risky recipes left out', C + 'EatWell.jsx', 'left out because of this'),
     ('Meals: new recipes each week', C + 'EatWell.jsx', 'New this week'),

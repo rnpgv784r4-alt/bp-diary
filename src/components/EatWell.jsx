@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { medsOf } from '../lib/meds.js'
 import {
   ALLERGIES, CONDITIONS, PLANS, STARTER_RECIPES, planOf, cleanRecipe, dietOf, dietProblem, fetchWeeklyRecipes, findStores, groupedList, readDiet,
-  costOf, fetchPrices, hasItem, itemKey, medRules, money, otherAllergies, pantryItems, priceOf, recipeNote, recipeProblem, recipesOf, shoppingText, weekOf,
+  combineRecipes, costOf, fetchPrices, weekPlanOf, hasItem, itemKey, medRules, money, otherAllergies, pantryItems, priceOf, recipeNote, recipeProblem, recipesOf, shoppingText, weekOf,
 } from '../lib/recipes.js'
 import { CheckIcon, ChevronIcon, ShareIcon } from './Icons.jsx'
 import Sheet from './Sheet.jsx'
@@ -350,6 +350,8 @@ function MealsHome({ settings, setSettings, readOnly, who, creds, toast, meds, r
   const fits = (r) => !recipeProblem(r, rules) && !dietProblem(r, diet)
   const all = [...saved, ...STARTER_RECIPES]
   const hidden = all.filter((r) => !fits(r)).length
+  const weekIds = weekPlanOf(settings)
+  const weekRecipes = weekIds.map((id) => all.find((r) => r.id === id)).filter((r) => r && fits(r))
   const thisWeek = saved.filter((r) => r.week === week && fits(r))
   const rest = [...saved.filter((r) => r.week !== week), ...STARTER_RECIPES].filter(fits)
   const plan = planOf(diet)
@@ -411,6 +413,31 @@ function MealsHome({ settings, setSettings, readOnly, who, creds, toast, meds, r
         <p className="m-0 mt-3 text-base text-ink-soft">Always follow your doctor’s or dietitian’s advice about food.</p>
       </div>
 
+      {/* Shop: this week's meals in one list */}
+      {!readOnly && (
+        <div className="mt-6 rounded-3xl border-2 border-brand bg-brand/10 p-5" data-testid="week-list">
+          <h2 className="m-0 text-xl font-extrabold">This week’s shopping list</h2>
+          {weekRecipes.length === 0 ? (
+            <p className="m-0 mt-1 text-lg">Pick meals for the week: open a recipe and tap <b>Add to this week’s list</b>. Everything goes on one shopping list.</p>
+          ) : (
+            <>
+              <p className="m-0 mt-1 text-lg">
+                {weekRecipes.length === 1 ? '1 meal' : `${weekRecipes.length} meals`}: {weekRecipes.map((r) => r.title).join(', ')}.
+              </p>
+              <button type="button" className={`${btnPrimary} mt-3`} onClick={() => setOpen(combineRecipes(weekRecipes))}>
+                Open the shopping list
+              </button>
+              <button type="button" className={`${linkBtn} mt-1`} onClick={() => {
+                if (!window.confirm('Start a new list? This takes all meals off this week’s list.')) return
+                setSettings((s) => ({ ...s, weekPlan: [] }))
+              }}>
+                Start a new list
+              </button>
+            </>
+          )}
+        </div>
+      )}
+
       {/* 2. Plan: this week's new recipes */}
       {(status || thisWeek.length > 0) && (
         <>
@@ -455,8 +482,13 @@ function MealsHome({ settings, setSettings, readOnly, who, creds, toast, meds, r
         <RecipeSheet recipe={open} store={readOnly ? null : store} note={recipeNote(open, rules)} toast={toast} onClose={() => setOpen(null)}
           creds={readOnly ? null : creds} itemState={settings.itemState || {}}
           onHave={(ing, have) => setSettings((s) => ({ ...s, itemState: { ...(s.itemState || {}), [itemKey(ing.item)]: have } }))}
+          inWeek={weekIds.includes(open.id)}
+          onWeek={readOnly || open.fromKitchen || open.id === 'week' ? null : (on) => {
+            setSettings((s) => ({ ...s, weekPlan: on ? [...weekPlanOf(s).filter((x) => x !== open.id), open.id] : weekPlanOf(s).filter((x) => x !== open.id) }))
+            toast(on ? 'Added to this week’s list' : 'Taken off this week’s list')
+          }}
           onSave={open.fromKitchen && !readOnly ? () => saveRecipe(open) : null}
-          onRemove={!readOnly && !open.starter && !open.fromKitchen ? () => remove(open) : null} />
+          onRemove={!readOnly && !open.starter && !open.fromKitchen && open.id !== 'week' ? () => remove(open) : null} />
       )}
     </section>
   )
@@ -485,7 +517,8 @@ function RecipeList({ list, onOpen, badge }) {
   )
 }
 
-function RecipeSheet({ recipe: r, store, note, toast, onClose, onSave, onRemove, creds, itemState, onHave }) {
+function RecipeSheet({ recipe: r, store, note, toast, onClose, onSave, onRemove, creds, itemState, onHave, inWeek, onWeek }) {
+  const isWeek = r.id === 'week'
   const [live, setLive] = useState(null) // { source: 'kroger', prices } when the store shares prices
   useEffect(() => {
     let on = true
@@ -499,7 +532,7 @@ function RecipeSheet({ recipe: r, store, note, toast, onClose, onSave, onRemove,
     const text = shoppingText(r, store, itemState, live)
     try {
       if (navigator.share) {
-        await navigator.share({ title: `Shopping list: ${r.title}`, text })
+        await navigator.share({ title: isWeek ? r.title : `Shopping list: ${r.title}`, text })
         return
       }
     } catch (e) {
@@ -516,9 +549,9 @@ function RecipeSheet({ recipe: r, store, note, toast, onClose, onSave, onRemove,
   return (
     <Sheet title={r.title} onClose={onClose} labelId="recipe-sheet-h">
       {r.summary && <p className="m-0 text-lg">{r.summary}</p>}
-      <p className="m-0 mt-2 text-lg font-bold">
+      {!isWeek && <p className="m-0 mt-2 text-lg font-bold">
         About {r.sodiumMg} mg sodium{r.carbsG != null && ` · ${r.carbsG} g carbs`} per serving · Serves {r.servings} · {r.minutes} min
-      </p>
+      </p>}
       {note && (
         <p className="m-0 mt-3 rounded-2xl border-4 border-due bg-due-bg p-4 text-lg font-bold text-due-ink" role="note">{note}</p>
       )}
@@ -582,14 +615,23 @@ function RecipeSheet({ recipe: r, store, note, toast, onClose, onSave, onRemove,
         </p>
       </div>
 
+      {!isWeek && (
+        <>
       <h3 className="m-0 mb-2 mt-6 text-xl font-extrabold">Steps</h3>
       <ol className="m-0 space-y-2 pl-6 text-lg">
         {r.steps.map((s, n) => <li key={n}>{s}</li>)}
       </ol>
+        </>
+      )}
 
       <div className="mt-6 space-y-3">
+        {onWeek && (
+          <button type="button" className={inWeek ? btnSecondary : btnPrimary} aria-pressed={inWeek} onClick={() => onWeek(!inWeek)}>
+            {inWeek ? '✓ On this week’s list. Tap to take it off' : 'Add to this week’s list'}
+          </button>
+        )}
         {onSave && <button type="button" className={btnPrimary} onClick={onSave}>Save to My recipes</button>}
-        <button type="button" className={onSave ? btnSecondary : btnPrimary} onClick={shareList}>
+        <button type="button" className={onSave || (onWeek && !inWeek) ? btnSecondary : btnPrimary} onClick={shareList}>
           <ShareIcon size={22} /> Share shopping list
         </button>
         <button type="button" className={btnSecondary} onClick={onClose}>Done</button>
