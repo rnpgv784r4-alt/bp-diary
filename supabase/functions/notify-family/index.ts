@@ -906,6 +906,9 @@ export function storesFromNominatim(results, here, max = 12) {
   const out = []
   for (const r of Array.isArray(results) ? results : []) {
     const a = r?.address || {}
+    // Department stores only when they sell groceries; name searches only when they are shops.
+    if (r?.type === 'department_store' && !/walmart|target|meijer|costco|sam'?s club/i.test(r?.name || '')) continue
+    if (r?.category && r.category !== 'shop') continue
     addStore(out, seen, here, {
       id: `osm-${String(r.osm_type || 'n').charAt(0)}-${r.osm_id}`, name: r.name || a.shop || a.supermarket,
       lat: r.lat, lon: r.lon,
@@ -923,7 +926,7 @@ async function overpassStores(here) {
         method: 'POST',
         headers: { 'User-Agent': OSM_UA, 'Content-Type': 'application/x-www-form-urlencoded', Accept: 'application/json' },
         body: `data=${encodeURIComponent(q)}`,
-        signal: AbortSignal.timeout(20_000),
+        signal: AbortSignal.timeout(10_000),
       })
       if (!r.ok) { console.error('store search: overpass status', url, r.status); continue }
       const data = await r.json()
@@ -940,18 +943,26 @@ async function overpassStores(here) {
 }
 
 async function nominatimStores(here) {
-  const d = 0.12 // about 8 miles
+  const d = 0.1 // about 7 miles
   const box = [here.lon - d, here.lat + d, here.lon + d, here.lat - d].join(',')
-  try {
-    const r = await fetch(`${NOMINATIM()}?q=supermarket&format=jsonv2&addressdetails=1&limit=40&bounded=1&viewbox=${box}&countrycodes=us`, {
-      headers: { 'User-Agent': OSM_UA, Accept: 'application/json' }, signal: AbortSignal.timeout(15_000),
-    })
-    if (!r.ok) { console.error('store search: nominatim status', r.status); return null }
-    return storesFromNominatim(await r.json(), here)
-  } catch (e) {
-    console.error('store search: nominatim failed', String(e?.message || e).slice(0, 200))
-    return null
+  let any = false
+  const found = []
+  // A store-type search needs the keyword in square brackets; plain "supermarket" only matches names.
+  for (const q of ['[supermarket]', '[shop=supermarket]', '[grocery]', '[department_store]', 'aldi', 'walmart']) {
+    try {
+      const r = await fetch(`${NOMINATIM()}?q=${encodeURIComponent(q)}&format=jsonv2&addressdetails=1&limit=40&bounded=1&viewbox=${box}&countrycodes=us`, {
+        headers: { 'User-Agent': OSM_UA, Accept: 'application/json' }, signal: AbortSignal.timeout(15_000),
+      })
+      if (!r.ok) { console.error('store search: nominatim status', q, r.status); continue }
+      any = true
+      const list = await r.json()
+      if (Array.isArray(list)) found.push(...list)
+    } catch (e) {
+      console.error('store search: nominatim failed', q, String(e?.message || e).slice(0, 200))
+    }
+    if (found.length >= 25) break
   }
+  return any ? storesFromNominatim(found, here) : null
 }
 
 async function handleStores(body) {
@@ -965,7 +976,8 @@ async function handleStores(body) {
       const r = await fetch(`${NOMINATIM()}?postalcode=${body.zip.trim()}&country=us&format=json&limit=1`, {
         headers: { 'User-Agent': OSM_UA, Accept: 'application/json' }, signal: AbortSignal.timeout(15_000),
       })
-      const found = r.ok ? await r.json() : []
+      if (!r.ok) { console.error('zip lookup status', r.status); return reply(502, { error: 'stores_failed' }) }
+      const found = await r.json()
       if (found?.[0]) here = { lat: Number(found[0].lat), lon: Number(found[0].lon) }
     } catch (e) {
       console.error('zip lookup failed', String(e?.message || e).slice(0, 200))
@@ -975,13 +987,15 @@ async function handleStores(body) {
   } else {
     return reply(400, { error: 'bad request' })
   }
-  let stores = await overpassStores(here)
+  // Nominatim first (it answers from Supabase reliably), Overpass as the backup.
+  let stores = await nominatimStores(here)
   if (!stores?.length) {
-    const more = await nominatimStores(here)
+    const more = await overpassStores(here)
     if (more?.length) stores = more
     else if (stores === null && more === null) return reply(502, { error: 'stores_failed' })
     else stores = stores || more || []
   }
+  console.log('store search', here.lat.toFixed(2), here.lon.toFixed(2), 'found', stores.length)
   return reply(200, { ok: true, stores })
 }
 

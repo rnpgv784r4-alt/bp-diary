@@ -124,3 +124,12 @@ assert.deepEqual(nst.map((x) => x.name), ['Publix', 'Kroger'])
 assert.equal(nst[1].address, '7640 US 70 S, Nashville')
 assert.equal(nst[1].kroger, true)
 console.log('store fallbacks: passed')
+// department stores only when they sell groceries; non-shops dropped
+const dep = storesFromNominatim([
+  { osm_type: 'way', osm_id: 1, category: 'shop', type: 'department_store', name: 'Walmart Supercenter', lat: '36.07', lon: '-86.95' },
+  { osm_type: 'way', osm_id: 2, category: 'shop', type: 'department_store', name: 'Macy’s', lat: '36.07', lon: '-86.95' },
+  { osm_type: 'node', osm_id: 3, category: 'highway', type: 'bus_stop', name: 'Aldi', lat: '36.07', lon: '-86.95' },
+  { osm_type: 'node', osm_id: 4, category: 'shop', type: 'supermarket', name: 'ALDI', lat: '36.07', lon: '-86.95' },
+], { lat: 36.07, lon: -86.95 })
+assert.deepEqual(dep.map((x) => x.name).sort(), ['ALDI', 'Walmart Supercenter'])
+console.log('grocery department stores: passed')
