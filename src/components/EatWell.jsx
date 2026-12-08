@@ -527,6 +527,11 @@ function RecipeSheet({ recipe: r, store, note, toast, onClose, onSave, onRemove,
       <p className="m-0 mb-1 text-lg text-ink-soft">
         {store ? `For ${store.name}. ` : ''}Tap anything you already have and it comes off the list.
       </p>
+      {!realPrices && (
+        <p className="m-0 mt-2 rounded-2xl border-2 border-line bg-card p-3 text-lg font-bold" data-testid="price-note">
+          {store ? `Prices are typical U.S. prices, not ${store.name}’s own.` : 'Prices are typical U.S. supermarket prices.'}
+        </p>
+      )}
       {groupedList(r).map((g) => (
         <div key={g.key} className="mt-3">
           <h4 className="m-0 text-lg font-extrabold text-brand">{g.label}</h4>
@@ -548,7 +553,12 @@ function RecipeSheet({ recipe: r, store, note, toast, onClose, onSave, onRemove,
                         {have ? 'I have it' : [i.amount, lp?.aisle, lp?.sale ? 'On sale' : ''].filter(Boolean).join(' · ')}
                       </span>
                     </span>
-                    {pr > 0 && <span className={`shrink-0 tabular-nums ${have ? 'line-through' : 'font-extrabold'}`}>{realPrices && lp ? '' : '~'}{money(pr)}</span>}
+                    {pr > 0 && (
+                      <span className={`shrink-0 text-right tabular-nums ${have ? 'line-through' : 'font-extrabold'}`}>
+                        {!(realPrices && lp) && <span className="block text-sm font-bold text-ink-soft">about</span>}
+                        {money(pr)}
+                      </span>
+                    )}
                   </button>
                 </li>
               )

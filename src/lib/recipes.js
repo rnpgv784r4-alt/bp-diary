@@ -200,7 +200,7 @@ export const SECTIONS = [
 ]
 export function sectionOf(item) {
   const t = String(item || '')
-  if (/frozen/i.test(t)) return 'frozen'
+  if (/frozen/i.test(t) && !/fresh or frozen|frozen or fresh/i.test(t)) return 'frozen'
   if (/\bcan\b|canned|no salt added|broth|dry |dried|rice|oats|lentil|beans?\b|pasta|quinoa|nuts?\b|walnut|almond|peanut|juice/i.test(t) && !/fresh|green bean/i.test(t)) return 'pantry'
   return SECTIONS.find((x) => x.re.test(t)).key
 }
