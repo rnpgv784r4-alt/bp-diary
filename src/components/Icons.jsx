@@ -136,3 +136,11 @@ export const ChartIcon = (p) => (
     <path d="M5 20V13" /><path d="M10 20V8" /><path d="M15 20V11" /><path d="M20 20V5" />
   </Svg>
 )
+
+/** Eat Well: a bowl with a leaf */
+export const BowlIcon = (p) => (
+  <Svg {...p}>
+    <path d="M3.5 12h17a8.5 8.5 0 0 1-17 0Z" /><path d="M9 20.5h6" />
+    <path d="M12 12c0-3.5 2.5-6.5 6-7-.3 3.6-2.6 6.4-6 7Z" /><path d="M12 12 9 8.5" />
+  </Svg>
+)

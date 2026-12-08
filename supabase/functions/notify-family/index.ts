@@ -573,6 +573,354 @@ async function handleScan(body) {
   return reply(200, { ok: true, ...cleanScan(use.input) })
 }
 
+// ------------------------------------------------------ weekly recipes ----
+// Once a week each phone asks for 3 new heart-healthy, low-sodium recipes. Only medicine NAMES are
+// sent (to avoid foods that clash with them). Every recipe is checked here before it goes back;
+// the phone checks again against her medicine list.
+export const RECIPE_SODIUM_LIMIT = 600
+
+const RECIPE_TOOL = {
+  name: 'record_recipes',
+  description: 'Record the new recipes.',
+  input_schema: {
+    type: 'object',
+    properties: {
+      recipes: {
+        type: 'array',
+        items: {
+          type: 'object',
+          properties: {
+            title: { type: 'string', description: 'Short plain name, e.g. "Baked cod with roasted carrots".' },
+            summary: { type: 'string', description: 'One friendly sentence about the dish.' },
+            servings: { type: 'integer' },
+            minutes: { type: 'integer', description: 'Total time in minutes.' },
+            sodiumMg: { type: 'integer', description: 'Careful estimate of sodium per serving in mg, from typical U.S. nutrition data for the ingredients exactly as listed.' },
+            carbsG: { type: 'integer', description: 'Careful estimate of total carbohydrate per serving in grams.' },
+            ingredients: {
+              type: 'array',
+              items: {
+                type: 'object',
+                properties: { item: { type: 'string' }, amount: { type: 'string' } },
+                required: ['item', 'amount'],
+              },
+            },
+            steps: { type: 'array', items: { type: 'string' } },
+          },
+          required: ['title', 'summary', 'servings', 'minutes', 'sodiumMg', 'carbsG', 'ingredients', 'steps'],
+        },
+      },
+    },
+    required: ['recipes'],
+  },
+}
+
+export const DIET_PROMPTS = {
+  diabetes: 'She has diabetes or prediabetes: keep each serving at or under 45 g of carbohydrate, no added sugar, choose whole grains and plenty of non-starchy vegetables.',
+  kidney: 'She has kidney disease: avoid high-potassium foods (potatoes, sweet potatoes, tomatoes, beans, lentils, spinach, avocado, bananas, oranges, dried fruit) and keep phosphorus low (no processed cheese, no cola).',
+  heartFailure: 'She has heart failure: keep sodium under 400 mg per serving and avoid soups or very liquid dishes.',
+  cholesterol: 'She has high cholesterol: no butter, cream, red meat, full-fat cheese, coconut oil or fried foods.',
+  gout: 'She has gout: no shellfish, organ meats, sardines, anchovies, red meat or beer.',
+  gluten: 'She must eat gluten-free: no wheat, barley, rye, regular bread, pasta, couscous, regular oats or soy sauce.',
+  chewing: 'She has trouble chewing or swallowing: choose soft, moist, tender foods, cut small; no tough meats, raw crunchy vegetables or whole nuts.',
+  vegetarian: 'She is vegetarian: no meat, poultry, fish or shellfish.',
+}
+export const PLAN_PROMPTS = {
+  mediterranean: 'Her doctor recommended the Mediterranean diet: extra-virgin olive oil as the main fat; fish or seafood often; beans, lentils and chickpeas; plenty of vegetables and fruit; whole grains; a small handful of unsalted nuts; herbs, garlic and lemon for flavor; poultry in moderation; little red meat and no sweets. Keep it low in sodium: no olives, feta, capers, anchovies or cured meats unless the amount is tiny and counted.',
+  dash: 'Her doctor recommended the DASH diet: vegetables, fruit, whole grains, beans, fish, skinless poultry, unsalted nuts and low-fat dairy.',
+  none: 'Follow the DASH eating style: vegetables, fruit, whole grains, beans, fish, skinless poultry, unsalted nuts, low-fat dairy.',
+}
+export const ALLERGY_NAMES = { peanuts: 'peanuts', treeNuts: 'tree nuts', fish: 'fish', shellfish: 'shellfish', eggs: 'eggs', milk: 'milk or dairy', soy: 'soy', wheat: 'wheat' }
+
+export function recipePrompt(meds = [], have = [], { plan = 'none', conditions = [], allergies = [], other = [], avoid = [], notes = '', pantry = null } = {}) {
+  const n = pantry ? 2 : 3
+  return [
+    pantry
+      ? `Suggest ${n} heart-healthy meals she can make mostly from what is already in her kitchen: ${pantry.join(', ')}. Use mainly those items. You may add up to 3 common items she may need to buy; put "(buy)" after their names. If an item she has is salty (for example regular canned soup, deli meat or soy sauce), leave it out.`
+      : `Write ${n} new heart-healthy dinner, lunch or breakfast recipes for an older woman in Tennessee with high blood pressure who had a mini-stroke (TIA).`,
+    PLAN_PROMPTS[plan] || PLAN_PROMPTS.none,
+    `Each serving must have under ${RECIPE_SODIUM_LIMIT - 100} mg of sodium. Add no salt at all, and use no salt substitutes (no potassium chloride, NoSalt, Nu-Salt or "lite" salt).`,
+    'Use only ingredients sold in an ordinary U.S. supermarket. Say "no salt added", "unsalted" or "low sodium" for canned goods, broth and nuts. Avoid soy sauce, bouillon, cured or deli meats, pickles, cheese-heavy dishes and seasoning blends that contain salt. Never use licorice.',
+    'Keep steps simple, 3 to 6 steps, at most 8 ingredients, 45 minutes or less, and big-print friendly (short sentences).',
+    ...conditions.map((c) => DIET_PROMPTS[c]).filter(Boolean),
+    allergies.length || other.length ? `She is allergic to: ${[...allergies.map((a) => ALLERGY_NAMES[a]).filter(Boolean), ...other].join(', ')}. Never include these, even as a garnish or option.` : '',
+    avoid.length ? `She does not eat: ${avoid.join(', ')}. Leave these out.` : '',
+    notes ? `In her own words, about her health and diet (follow it, but never break the rules above): "${notes}"` : '',
+    meds.length
+      ? `Her medicines are: ${meds.join(', ')}. Leave out any food that is known to interact with these medicines (for example grapefruit with some statins and calcium channel blockers, or potassium salt substitutes with ACE inhibitors, ARBs or potassium-sparing diuretics). If you are unsure about a food, leave it out.`
+      : 'She has not listed her medicines, so avoid grapefruit and salt substitutes.',
+    !pantry && have.length ? `She already has these recipes, so make different ones: ${have.join('; ')}.` : '',
+    'Record them with record_recipes.',
+  ].filter(Boolean).join('\n')
+}
+
+// Server-side safety net for the answers that matter most (the phone checks everything again).
+const ALLERGY_RE = {
+  peanuts: /peanut/i,
+  treeNuts: /walnut|almond(?! milk)|pecan|cashew|pistachio|hazelnut|macadamia|pine nut/i,
+  fish: /salmon|tuna|\bcod\b|tilapia|trout|halibut|catfish|\bfish\b|sardine|anchov|mackerel/i,
+  shellfish: /shrimp|crab|lobster|scallop|clam|mussel|oyster|crawfish|shellfish/i,
+  eggs: /\beggs?\b(?!plant)/i,
+  milk: /(?<!(soy|almond|oat|coconut|rice) )\bmilk\b|yogurt|cheese|(?<!(peanut|almond|nut) )\bbutter\b|\bcream\b/i,
+  soy: /\bsoy|tofu|edamame|tempeh|miso/i,
+  wheat: /wheat|\bflour\b|bread|pasta|noodle|couscous|cracker/i,
+}
+
+const BANNED = [
+  /salt substitute|potassium chloride|\bno ?salt\b(?!.*added)|nu-?salt|lite salt|half salt/i,
+  /licorice|liquorice/i,
+  /\bbouillon\b|\bham\b|\bbacon\b|\bsalami\b|\bpickle/i,
+]
+const GRAPEFRUIT_MEDS = /felodipine|nifedipine|nisoldipine|simvastatin|lovastatin|atorvastatin|amiodarone|cyclosporine|tacrolimus|zocor|lipitor|procardia|adalat/i
+
+/** Cleans what Claude sent and throws out any recipe that breaks a rule. */
+export function cleanRecipes(input, meds = [], { conditions = [], allergies = [], other = [], avoid = [] } = {}) {
+  const plain = (v, max) => String(v ?? '').replace(/[\u0000-\u001f<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max)
+  const noGrapefruit = meds.some((m) => GRAPEFRUIT_MEDS.test(m))
+  const out = []
+  for (const r of Array.isArray(input?.recipes) ? input.recipes.slice(0, 10) : []) {
+    const ingredients = (Array.isArray(r?.ingredients) ? r.ingredients : []).slice(0, 20)
+      .map((i) => ({ item: plain(i?.item, 80), amount: plain(i?.amount, 40) })).filter((i) => i.item)
+    const steps = (Array.isArray(r?.steps) ? r.steps : []).slice(0, 12).map((x) => plain(x, 300)).filter(Boolean)
+    const title = plain(r?.title, 80)
+    const sodiumMg = Math.round(Number(r?.sodiumMg))
+    if (!title || ingredients.length < 2 || steps.length < 1) continue
+    if (!(sodiumMg >= 0) || sodiumMg > RECIPE_SODIUM_LIMIT) continue
+    const text = [title, ...ingredients.map((i) => i.item)].join('\n')
+    if (BANNED.some((re) => re.test(text))) continue
+    if (ingredients.some((i) => /soy sauce|teriyaki/i.test(i.item) && !/(low|reduced|lower)[- ]sodium/i.test(i.item))) continue
+    // "salt" on its own (added salt) is not allowed; "no salt added", "unsalted", "salt-free" are fine.
+    if (ingredients.some((i) => /\bsalt\b/i.test(i.item) && !/no[- ]salt[- ]added|unsalted|salt[- ]free|no salt/i.test(i.item))) continue
+    if (noGrapefruit && /grapefruit|pomelo|seville orange/i.test(text)) continue
+    if (allergies.some((a) => ALLERGY_RE[a]?.test(text))) continue
+    if ([...other, ...avoid].some((w) => text.toLowerCase().includes(w.replace(/(ies)$/, 'y').replace(/(es|s)$/, '')))) continue
+    const carbsG = Number.isFinite(Number(r?.carbsG)) ? Math.max(0, Math.round(Number(r.carbsG))) : null
+    if (conditions.includes('diabetes') && (carbsG === null || carbsG > 60)) continue
+    if (conditions.includes('heartFailure') && sodiumMg > 450) continue
+    out.push({
+      id: `${title.toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 40)}`,
+      title, summary: plain(r?.summary, 200),
+      servings: Math.min(12, Math.max(1, Math.round(Number(r?.servings) || 2))),
+      minutes: Math.min(240, Math.max(5, Math.round(Number(r?.minutes) || 30))),
+      sodiumMg, carbsG, ingredients, steps,
+    })
+  }
+  return out.slice(0, 3)
+}
+
+async function handleRecipes(body) {
+  const { code, ownerKey, deviceKey } = body
+  const family = typeof code === 'string' && typeof ownerKey === 'string'
+  const device = !family && typeof deviceKey === 'string' && deviceKey.length >= 20 && deviceKey.length <= 80
+  if ((!family && !device) || (family && (code.length > 40 || ownerKey.length > 80))) return reply(400, { error: 'bad request' })
+  const clip = (a, n) => (Array.isArray(a) ? a : []).filter((x) => typeof x === 'string').map((x) => x.replace(/[\u0000-\u001f<>]/g, ' ').trim().slice(0, 80)).filter(Boolean).slice(0, n)
+  const meds = clip(body.meds, 30)
+  const have = clip(body.have, 40)
+  const plan = typeof body.plan === 'string' && body.plan in PLAN_PROMPTS ? body.plan : 'none'
+  const conditions = clip(body.conditions, 10).filter((c) => c in DIET_PROMPTS)
+  const allergies = clip(body.allergies, 10).filter((a) => a in ALLERGY_NAMES)
+  const avoid = clip(body.avoid, 10).map((x) => x.replace(/[^\p{L}\p{N} '-]/gu, '').trim().toLowerCase().slice(0, 30)).filter((x) => x.length >= 3)
+  const notes = typeof body.notes === 'string' ? body.notes.replace(/[\u0000-\u001f<>"]/g, ' ').trim().slice(0, 500) : ''
+  const other = clip(body.other, 10).map((x) => x.replace(/[^\p{L}\p{N} '-]/gu, '').trim().toLowerCase().slice(0, 30)).filter((x) => x.length >= 3)
+  const pantry = Array.isArray(body.pantry) ? clip(body.pantry, 30).map((x) => x.slice(0, 40)) : null
+  if (pantry && !pantry.length) return reply(400, { error: 'bad request' })
+  const apiKey = (Deno.env.get('ANTHROPIC_API_KEY') || '').trim()
+  if (!apiKey) return reply(503, { error: 'not_configured' })
+  // Same daily limits as the label scanner (a weekly request counts as one scan).
+  const gate = family
+    ? await rpc('bp_scan_job', { p_code: code, p_owner_key: ownerKey })
+    : await rpc('bp_scan_device', { p_device_key: deviceKey })
+  if (gate === 'not_allowed') return reply(403, { error: 'not_allowed' })
+  if (gate === 'limit') return reply(429, { error: 'limit' })
+  if (gate === 'busy') return reply(429, { error: 'busy' })
+  if (gate !== 'ok') return reply(500, { error: 'failed' })
+
+  let res
+  try {
+    res = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: { 'x-api-key': apiKey, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
+      body: JSON.stringify({
+        model: Deno.env.get('RECIPE_MODEL') || Deno.env.get('SCAN_MODEL') || 'claude-sonnet-5-5',
+        max_tokens: 4000,
+        tools: [RECIPE_TOOL],
+        messages: [{ role: 'user', content: recipePrompt(meds, have, { plan, conditions, allergies, other, avoid, notes, pantry }) }],
+      }),
+      signal: AbortSignal.timeout(90_000),
+    })
+  } catch (e) {
+    console.error('recipe helper unreachable', String(e?.name || ''), String(e?.message || e).slice(0, 200))
+    return reply(502, { error: 'failed' })
+  }
+  const data = await res.json().catch(() => null)
+  if (!res.ok) {
+    console.error('recipe helper error', res.status, data?.error?.type, data?.error?.message)
+    return reply(502, { error: 'failed' })
+  }
+  const use = Array.isArray(data?.content) ? data.content.find((c) => c.type === 'tool_use' && c.name === 'record_recipes') : null
+  const recipes = use ? cleanRecipes(use.input, meds, { conditions, allergies, other, avoid }) : []
+  if (!recipes.length) {
+    console.error('recipe helper gave no usable recipes', data?.stop_reason)
+    return reply(502, { error: 'failed' })
+  }
+  return reply(200, { ok: true, recipes })
+}
+
+// ------------------------------------------------- diet in her own words ----
+// She types her health needs and food rules; Claude turns them into the checklist for her to confirm.
+const DIET_TOOL = {
+  name: 'record_diet',
+  description: 'Record what the person said about their health and diet.',
+  input_schema: {
+    type: 'object',
+    properties: {
+      plan: { type: 'string', enum: ['mediterranean', 'dash', 'none'], description: 'An eating plan their doctor recommended, if they said so; otherwise none.' },
+      conditions: { type: 'array', items: { type: 'string', enum: Object.keys(DIET_PROMPTS) }, description: 'Only conditions the person clearly said they have.' },
+      allergies: { type: 'array', items: { type: 'string', enum: Object.keys(ALLERGY_NAMES) } },
+      otherAllergies: { type: 'array', items: { type: 'string' }, description: 'Other food allergies, one food per item, lower case.' },
+      avoid: { type: 'array', items: { type: 'string' }, description: 'Foods they do not eat or dislike (not allergies), one food per item, lower case, e.g. "pork", "mushrooms".' },
+    },
+    required: ['conditions', 'allergies', 'otherAllergies', 'avoid'],
+  },
+}
+
+export function cleanDiet(input) {
+  const words = (a) => (Array.isArray(a) ? a : []).filter((x) => typeof x === 'string')
+    .map((x) => x.replace(/[^\p{L}\p{N} '-]/gu, '').trim().toLowerCase().slice(0, 30)).filter((x) => x.length >= 3).slice(0, 10)
+  return {
+    plan: ['mediterranean', 'dash'].includes(input?.plan) ? input.plan : 'none',
+    conditions: [...new Set((Array.isArray(input?.conditions) ? input.conditions : []).filter((c) => c in DIET_PROMPTS))],
+    allergies: [...new Set((Array.isArray(input?.allergies) ? input.allergies : []).filter((a) => a in ALLERGY_NAMES))],
+    other: [...new Set(words(input?.otherAllergies))],
+    avoid: [...new Set(words(input?.avoid))],
+  }
+}
+
+async function handleDiet(body) {
+  const { code, ownerKey, deviceKey } = body
+  const family = typeof code === 'string' && typeof ownerKey === 'string'
+  const device = !family && typeof deviceKey === 'string' && deviceKey.length >= 20 && deviceKey.length <= 80
+  const text = typeof body.text === 'string' ? body.text.replace(/[\u0000-\u001f<>]/g, ' ').trim().slice(0, 500) : ''
+  if ((!family && !device) || !text) return reply(400, { error: 'bad request' })
+  const apiKey = (Deno.env.get('ANTHROPIC_API_KEY') || '').trim()
+  if (!apiKey) return reply(503, { error: 'not_configured' })
+  const gate = family
+    ? await rpc('bp_scan_job', { p_code: code, p_owner_key: ownerKey })
+    : await rpc('bp_scan_device', { p_device_key: deviceKey })
+  if (gate === 'not_allowed') return reply(403, { error: 'not_allowed' })
+  if (gate === 'limit') return reply(429, { error: 'limit' })
+  if (gate === 'busy') return reply(429, { error: 'busy' })
+  if (gate !== 'ok') return reply(500, { error: 'failed' })
+  let res
+  try {
+    res = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: { 'x-api-key': apiKey, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
+      body: JSON.stringify({
+        model: Deno.env.get('RECIPE_MODEL') || Deno.env.get('SCAN_MODEL') || 'claude-sonnet-5-5',
+        max_tokens: 800,
+        tools: [DIET_TOOL],
+        messages: [{ role: 'user', content: `A person using a blood pressure app described their health and diet in their own words:\n"""${text}"""\nRecord it with record_diet. Only include what they actually said. Condition keys: diabetes (diabetes or prediabetes), kidney (kidney disease), heartFailure, cholesterol (high cholesterol), gout, gluten (celiac or gluten-free), chewing (trouble chewing or swallowing), vegetarian.` }],
+      }),
+      signal: AbortSignal.timeout(45_000),
+    })
+  } catch (e) {
+    console.error('diet helper unreachable', String(e?.message || e).slice(0, 200))
+    return reply(502, { error: 'failed' })
+  }
+  const data = await res.json().catch(() => null)
+  if (!res.ok) {
+    console.error('diet helper error', res.status, data?.error?.type, data?.error?.message)
+    return reply(502, { error: 'failed' })
+  }
+  const use = Array.isArray(data?.content) ? data.content.find((c) => c.type === 'tool_use' && c.name === 'record_diet') : null
+  if (!use) return reply(502, { error: 'failed' })
+  return reply(200, { ok: true, diet: cleanDiet(use.input) })
+}
+
+// --------------------------------------------------------- store finder ----
+// Grocery stores near a rough spot (the phone rounds location to about half a mile) or a ZIP code.
+// Data: OpenStreetMap (Nominatim for ZIP codes, Overpass for stores). © OpenStreetMap contributors.
+const OSM_UA = 'BPDiary/1.0 (https://rnpgv784r4-alt.github.io/bp-diary)'
+const OVERPASS = () => Deno.env.get('OVERPASS_URL') || 'https://overpass-api.de/api/interpreter'
+const NOMINATIM = () => Deno.env.get('NOMINATIM_URL') || 'https://nominatim.openstreetmap.org/search'
+const STORE_RADIUS_M = 16000 // about 10 miles
+
+export function milesBetween(a, b) {
+  const R = 3958.8
+  const rad = (d) => (d * Math.PI) / 180
+  const dLat = rad(b.lat - a.lat)
+  const dLon = rad(b.lon - a.lon)
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.sin(dLon / 2) ** 2
+  return 2 * R * Math.asin(Math.sqrt(h))
+}
+
+const KROGER_FAMILY = /\b(kroger|ralphs|fred meyer|king soopers|smith'?s|fry'?s|dillons|qfc|harris teeter|mariano'?s|pick ?'?n ?save|metro market|food 4 less|foods co|city market|baker'?s|gerbes|jay c|pay ?less|ruler)\b/i
+
+/** Turns Overpass elements into a short, sorted, de-duplicated store list. */
+export function storesFromOsm(elements, here, max = 12) {
+  const seen = new Set()
+  const out = []
+  for (const e of Array.isArray(elements) ? elements : []) {
+    const t = e?.tags || {}
+    const name = String(t.name || t.brand || '').trim().slice(0, 60)
+    const lat = Number(e.lat ?? e.center?.lat)
+    const lon = Number(e.lon ?? e.center?.lon)
+    if (!name || !Number.isFinite(lat) || !Number.isFinite(lon)) continue
+    const street = [t['addr:housenumber'], t['addr:street']].filter(Boolean).join(' ')
+    const address = [street, t['addr:city']].filter(Boolean).join(', ').slice(0, 100)
+    const miles = Math.round(milesBetween(here, { lat, lon }) * 10) / 10
+    const key = `${name.toLowerCase()}|${address.toLowerCase() || `${lat.toFixed(3)},${lon.toFixed(3)}`}`
+    if (seen.has(key)) continue
+    seen.add(key)
+    out.push({
+      id: `osm-${e.type || 'n'}-${e.id}`,
+      name, address, miles,
+      lat: Math.round(lat * 1e5) / 1e5, lon: Math.round(lon * 1e5) / 1e5,
+      kroger: KROGER_FAMILY.test(`${name} ${t.brand || ''}`),
+    })
+  }
+  return out.sort((a, b) => a.miles - b.miles).slice(0, max)
+}
+
+async function handleStores(body) {
+  let here = null
+  const lat = Number(body?.lat)
+  const lon = Number(body?.lon)
+  if (Number.isFinite(lat) && Number.isFinite(lon) && Math.abs(lat) <= 90 && Math.abs(lon) <= 180) {
+    here = { lat: Math.round(lat * 100) / 100, lon: Math.round(lon * 100) / 100 }
+  } else if (typeof body?.zip === 'string' && /^\d{5}$/.test(body.zip.trim())) {
+    try {
+      const r = await fetch(`${NOMINATIM()}?postalcode=${body.zip.trim()}&country=us&format=json&limit=1`, {
+        headers: { 'User-Agent': OSM_UA, Accept: 'application/json' }, signal: AbortSignal.timeout(15_000),
+      })
+      const found = r.ok ? await r.json() : []
+      if (found?.[0]) here = { lat: Number(found[0].lat), lon: Number(found[0].lon) }
+    } catch (e) {
+      console.error('zip lookup failed', String(e?.message || e).slice(0, 200))
+      return reply(502, { error: 'failed' })
+    }
+    if (!here) return reply(404, { error: 'zip_not_found' })
+  } else {
+    return reply(400, { error: 'bad request' })
+  }
+  const q = `[out:json][timeout:20];nwr["shop"~"^(supermarket|grocery|greengrocer|wholesale)$"](around:${STORE_RADIUS_M},${here.lat},${here.lon});out center tags 80;`
+  let data
+  try {
+    const r = await fetch(OVERPASS(), {
+      method: 'POST',
+      headers: { 'User-Agent': OSM_UA, 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: `data=${encodeURIComponent(q)}`,
+      signal: AbortSignal.timeout(25_000),
+    })
+    if (!r.ok) throw new Error(`overpass ${r.status}`)
+    data = await r.json()
+  } catch (e) {
+    console.error('store search failed', String(e?.message || e).slice(0, 200))
+    return reply(502, { error: 'failed' })
+  }
+  return reply(200, { ok: true, stores: storesFromOsm(data?.elements, here) })
+}
+
 // ------------------------------------------------------------- server ----
 const reply = (status, data) =>
   new Response(JSON.stringify(data), { status, headers: { ...CORS, 'Content-Type': 'application/json' } })
@@ -594,6 +942,17 @@ export async function handle(req) {
 
     if (body?.action === 'scan') {
       return await handleScan(body)
+    }
+
+    if (body?.action === 'recipes') {
+      return await handleRecipes(body)
+    }
+
+    if (body?.action === 'diet') {
+      return await handleDiet(body)
+    }
+    if (body?.action === 'stores') {
+      return await handleStores(body)
     }
 
     if (body?.action === 'key') {

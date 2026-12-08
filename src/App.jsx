@@ -17,7 +17,8 @@ import ReadingForm from './components/ReadingForm.jsx'
 import { noticeFollowed, turnOffFamilyNotifications } from './lib/push.js'
 import Reminders from './components/Reminders.jsx'
 import Settings from './components/Settings.jsx'
-import { ChartIcon, ChevronIcon, DoctorIcon, HomeIcon, MeIcon } from './components/Icons.jsx'
+import { BowlIcon, ChartIcon, ChevronIcon, DoctorIcon, HomeIcon, MeIcon } from './components/Icons.jsx'
+import EatWell from './components/EatWell.jsx'
 import Toast from './components/Toast.jsx'
 import { btnCall, btnPrimary, btnSecondary } from './components/ui.js'
 import { verseForDay } from './data/verses.js'
@@ -47,6 +48,7 @@ import { bestStreak, currentStreak, dayComplete, latestFor } from './lib/streak.
 const TABS = [
   { id: 'today', label: 'Today', Icon: HomeIcon },
   { id: 'history', label: 'History', Icon: ChartIcon },
+  { id: 'eat', label: 'Meals', Icon: BowlIcon },
   { id: 'doctor', label: 'Doctor', Icon: DoctorIcon },
   { id: 'me', label: 'Me', Icon: MeIcon },
 ]
@@ -307,6 +309,9 @@ function Diary({ profile, theme, onProfiles, onStopFollowing }) {
   } else if (tab === 'history') {
     content = <HistoryView readings={readings} now={now} onOpenReading={(r) => setSheet({ type: 'reading', reading: r })}
       reactions={fam.reactions} myReactions={fam.myReactions} target={settings.target} />
+  } else if (tab === 'eat') {
+    content = <EatWell settings={settings} setSettings={setSettings} readOnly={readOnly} who={settings.name} creds={fam.scanCreds} toast={toast}
+      onDoctor={() => { setTab('doctor'); window.scrollTo(0, 0) }} />
   } else if (tab === 'doctor') {
     content = <DoctorReport readings={readings} settings={settings} toast={toast}
       doctorsSlot={<>
@@ -375,7 +380,7 @@ function Diary({ profile, theme, onProfiles, onStopFollowing }) {
         {!screen && (
           <nav aria-label="Main"
             className="fixed bottom-0 left-0 right-0 z-50 border-t border-line bg-card/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl print:hidden">
-            <div className="mx-auto grid max-w-xl grid-cols-4 gap-1 px-2 pb-1.5 pt-1.5">
+            <div className="mx-auto grid max-w-xl grid-cols-5 gap-0.5 px-1 pb-1.5 pt-1.5">
               {TABS.map(({ id, label, Icon }) => {
                 const on = tab === id
                 return (

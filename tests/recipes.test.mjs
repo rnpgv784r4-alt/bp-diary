@@ -1,0 +1,113 @@
+// Run: node --experimental-strip-types --no-warnings tests/recipes.test.mjs
+import assert from 'node:assert/strict'
+import { cleanRecipes, recipePrompt, RECIPE_SODIUM_LIMIT } from '../supabase/functions/notify-family/index.ts'
+
+const ok = (title, extra = {}) => ({
+  title, summary: 'Tasty.', servings: 2, minutes: 30, sodiumMg: 200,
+  ingredients: [{ item: 'Cod fillets', amount: '8 oz' }, { item: 'Black beans, no salt added', amount: '1 can' }],
+  steps: ['Bake it.'], ...extra,
+})
+
+// Good recipes pass, at most 3.
+let out = cleanRecipes({ recipes: [ok('A'), ok('B'), ok('C'), ok('D')] })
+assert.equal(out.length, 3)
+assert.equal(out[0].title, 'A')
+
+// Too much sodium, missing sodium, added salt, salt substitutes, licorice, soy sauce and bouillon are thrown out.
+out = cleanRecipes({ recipes: [
+  ok('Salty', { sodiumMg: RECIPE_SODIUM_LIMIT + 1 }),
+  ok('No number', { sodiumMg: undefined }),
+  ok('Added salt', { ingredients: [{ item: 'Kosher salt', amount: '1 tsp' }, { item: 'Rice', amount: '1 cup' }] }),
+  ok('Substitute', { ingredients: [{ item: 'NoSalt salt substitute', amount: '1 tsp' }, { item: 'Rice', amount: '1 cup' }] }),
+  ok('Potassium', { ingredients: [{ item: 'Potassium chloride', amount: 'pinch' }, { item: 'Rice', amount: '1 cup' }] }),
+  ok('Licorice tea', {}),
+  ok('Soy', { ingredients: [{ item: 'Soy sauce', amount: '2 tbsp' }, { item: 'Rice', amount: '1 cup' }] }),
+  ok('Cube', { ingredients: [{ item: 'Chicken bouillon cube', amount: '1' }, { item: 'Rice', amount: '1 cup' }] }),
+  ok('Fine', { ingredients: [{ item: 'Unsalted almonds', amount: '¼ cup' }, { item: 'Low-sodium soy sauce', amount: '1 tsp' }] }),
+] })
+assert.deepEqual(out.map((r) => r.title), ['Fine'])
+
+// Grapefruit is removed only when a medicine clashes with it.
+const gf = ok('Citrus salad', { ingredients: [{ item: 'Grapefruit', amount: '1' }, { item: 'Spinach', amount: '2 cups' }] })
+assert.equal(cleanRecipes({ recipes: [gf] }, ['Lisinopril']).length, 1)
+assert.equal(cleanRecipes({ recipes: [gf] }, ['Atorvastatin 20 mg']).length, 0)
+
+// Text is cleaned and capped.
+out = cleanRecipes({ recipes: [ok('<b>Bold</b>\n title', { steps: ['x'.repeat(500)] })] })
+assert.equal(out[0].title, 'b Bold /b title')
+assert.equal(out[0].steps[0].length, 300)
+
+// Junk input never throws.
+assert.deepEqual(cleanRecipes(null), [])
+assert.deepEqual(cleanRecipes({ recipes: 'nope' }), [])
+
+// The prompt names her medicines and the sodium rule.
+const p = recipePrompt(['Lisinopril', 'Atorvastatin'], ['Lemon herb salmon'])
+assert.match(p, /Lisinopril, Atorvastatin/)
+assert.match(p, /under 500 mg of sodium/)
+assert.match(p, /Lemon herb salmon/)
+assert.match(recipePrompt([], []), /avoid grapefruit and salt substitutes/)
+
+console.log('recipes: all passed')
+
+// ---- health needs and kitchen
+import { recipePrompt as rp, storesFromOsm, milesBetween } from '../supabase/functions/notify-family/index.ts'
+const nut = ok('Walnut oats', { carbsG: 40, ingredients: [{ item: 'Oats', amount: '½ cup' }, { item: 'Walnuts', amount: '1 tbsp' }] })
+assert.equal(cleanRecipes({ recipes: [nut] }, [], { allergies: ['treeNuts'] }).length, 0)
+assert.equal(cleanRecipes({ recipes: [nut] }, [], { allergies: ['peanuts'] }).length, 1)
+assert.equal(cleanRecipes({ recipes: [ok('Carby', { carbsG: 75 })] }, [], { conditions: ['diabetes'] }).length, 0)
+assert.equal(cleanRecipes({ recipes: [ok('No carbs given')] }, [], { conditions: ['diabetes'] }).length, 0)
+assert.equal(cleanRecipes({ recipes: [ok('Fine carbs', { carbsG: 45 })] }, [], { conditions: ['diabetes'] })[0].carbsG, 45)
+assert.equal(cleanRecipes({ recipes: [ok('Salty-ish', { sodiumMg: 500 })] }, [], { conditions: ['heartFailure'] }).length, 0)
+assert.equal(cleanRecipes({ recipes: [ok('Almond milk ok', { ingredients: [{ item: 'Almond milk', amount: '1 cup' }, { item: 'Oats', amount: '½ cup' }] })] }, [], { allergies: ['milk'] }).length, 1)
+const pp = rp(['Metformin'], [], { conditions: ['diabetes', 'kidney'], allergies: ['shellfish'], pantry: ['chicken', 'rice'] })
+assert.match(pp, /chicken, rice/)
+assert.match(pp, /45 g of carbohydrate/)
+assert.match(pp, /high-potassium/)
+assert.match(pp, /allergic to: shellfish/)
+assert.match(pp, /Suggest 2/)
+
+// ---- store finder
+const here = { lat: 36.1, lon: -86.75 }
+const els = [
+  { type: 'node', id: 1, lat: 36.11, lon: -86.75, tags: { shop: 'supermarket', name: 'Kroger', 'addr:housenumber': '100', 'addr:street': 'Main St', 'addr:city': 'Nashville' } },
+  { type: 'way', id: 2, center: { lat: 36.101, lon: -86.751 }, tags: { shop: 'supermarket', name: 'Publix' } },
+  { type: 'node', id: 3, lat: 36.11, lon: -86.75, tags: { shop: 'supermarket', name: 'Kroger', 'addr:housenumber': '100', 'addr:street': 'Main St', 'addr:city': 'Nashville' } },
+  { type: 'node', id: 4, lat: 36.2, lon: -86.75, tags: { shop: 'supermarket' } },
+  { type: 'node', id: 5, lat: 36.3, lon: -86.75, tags: { shop: 'supermarket', name: 'Harris Teeter' } },
+]
+const st = storesFromOsm(els, here)
+assert.deepEqual(st.map((x) => x.name), ['Publix', 'Kroger', 'Harris Teeter'])
+assert.equal(st[1].address, '100 Main St, Nashville')
+assert.equal(st[1].kroger, true)
+assert.equal(st[0].kroger, false)
+assert.equal(st[2].kroger, true)
+assert.ok(Math.abs(milesBetween(here, { lat: 36.2, lon: -86.75 }) - 6.9) < 0.1)
+console.log('health, kitchen, stores: all passed')
+// other allergies typed in
+const berry = ok('Strawberry oats', { ingredients: [{ item: 'Strawberries', amount: '1 cup' }, { item: 'Oats', amount: '½ cup' }] })
+assert.equal(cleanRecipes({ recipes: [berry] }, [], { other: ['strawberries'] }).length, 0)
+assert.equal(cleanRecipes({ recipes: [berry] }, [], { other: ['sesame'] }).length, 1)
+assert.match(rp([], [], { allergies: ['eggs'], other: ['sesame'] }), /allergic to: eggs, sesame/)
+console.log('other allergies: passed')
+// diet in her own words
+import { cleanDiet } from '../supabase/functions/notify-family/index.ts'
+const cd = cleanDiet({ conditions: ['diabetes', 'bogus', 'diabetes'], allergies: ['shellfish', 'nope'], otherAllergies: ['Sesame!', 'x'], avoid: ['Pork', 'mushrooms'] })
+assert.deepEqual(cd, { plan: 'none', conditions: ['diabetes'], allergies: ['shellfish'], other: ['sesame'], avoid: ['pork', 'mushrooms'] })
+assert.deepEqual(cleanDiet(null), { plan: 'none', conditions: [], allergies: [], other: [], avoid: [] })
+assert.equal(cleanRecipes({ recipes: [ok('Pork chops', { ingredients: [{ item: 'Pork chops', amount: '2' }, { item: 'Apples', amount: '2' }] })] }, [], { avoid: ['pork'] }).length, 0)
+const np = rp([], [], { avoid: ['pork'], notes: 'I hate spicy food' })
+assert.match(np, /does not eat: pork/)
+assert.match(np, /In her own words.*I hate spicy food/)
+console.log('own words: passed')
+// eating plan
+import { PLAN_PROMPTS } from '../supabase/functions/notify-family/index.ts'
+const med = rp([], [], { plan: 'mediterranean' })
+assert.match(med, /Mediterranean diet/)
+assert.ok(!med.includes('Follow the DASH eating style'))
+assert.match(rp([], [], {}), /Follow the DASH eating style/)
+assert.match(rp([], [], { plan: 'bogus' }), /DASH/)
+assert.equal(cleanDiet({ plan: 'mediterranean' }).plan, 'mediterranean')
+assert.equal(cleanDiet({ plan: 'keto' }).plan, 'none')
+assert.ok(PLAN_PROMPTS.mediterranean.includes('low in sodium'))
+console.log('eating plan: passed')
