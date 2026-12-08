@@ -600,8 +600,11 @@ const RECIPE_TOOL = {
               type: 'array',
               items: {
                 type: 'object',
-                properties: { item: { type: 'string' }, amount: { type: 'string' } },
-                required: ['item', 'amount'],
+                properties: {
+                  item: { type: 'string' }, amount: { type: 'string' },
+                  price: { type: 'number', description: 'Typical U.S. supermarket price in dollars of the smallest package that covers this amount (e.g. a can of beans 1.09).' },
+                },
+                required: ['item', 'amount', 'price'],
               },
             },
             steps: { type: 'array', items: { type: 'string' } },
@@ -640,6 +643,7 @@ export function recipePrompt(meds = [], have = [], { plan = 'none', conditions =
     PLAN_PROMPTS[plan] || PLAN_PROMPTS.none,
     `Each serving must have under ${RECIPE_SODIUM_LIMIT - 100} mg of sodium. Add no salt at all, and use no salt substitutes (no potassium chloride, NoSalt, Nu-Salt or "lite" salt).`,
     'Use only ingredients sold in an ordinary U.S. supermarket. Say "no salt added", "unsalted" or "low sodium" for canned goods, broth and nuts. Avoid soy sauce, bouillon, cured or deli meats, pickles, cheese-heavy dishes and seasoning blends that contain salt. Never use licorice.',
+    'Give each ingredient an estimated price (typical U.S. supermarket price of the package she would buy).',
     'Keep steps simple, 3 to 6 steps, at most 8 ingredients, 45 minutes or less, and big-print friendly (short sentences).',
     ...conditions.map((c) => DIET_PROMPTS[c]).filter(Boolean),
     allergies.length || other.length ? `She is allergic to: ${[...allergies.map((a) => ALLERGY_NAMES[a]).filter(Boolean), ...other].join(', ')}. Never include these, even as a garnish or option.` : '',
@@ -673,13 +677,18 @@ const BANNED = [
 const GRAPEFRUIT_MEDS = /felodipine|nifedipine|nisoldipine|simvastatin|lovastatin|atorvastatin|amiodarone|cyclosporine|tacrolimus|zocor|lipitor|procardia|adalat/i
 
 /** Cleans what Claude sent and throws out any recipe that breaks a rule. */
-export function cleanRecipes(input, meds = [], { conditions = [], allergies = [], other = [], avoid = [] } = {}) {
+export function cleanRecipes(input, meds = [], { conditions = [], allergies = [], other = [], avoid = [], pantryMode = false } = {}) {
   const plain = (v, max) => String(v ?? '').replace(/[\u0000-\u001f<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max)
   const noGrapefruit = meds.some((m) => GRAPEFRUIT_MEDS.test(m))
   const out = []
   for (const r of Array.isArray(input?.recipes) ? input.recipes.slice(0, 10) : []) {
     const ingredients = (Array.isArray(r?.ingredients) ? r.ingredients : []).slice(0, 20)
-      .map((i) => ({ item: plain(i?.item, 80), amount: plain(i?.amount, 40) })).filter((i) => i.item)
+      .map((i) => ({
+        item: plain(i?.item, 80), amount: plain(i?.amount, 40),
+        ...(Number(i?.price) > 0 && Number(i?.price) < 100 ? { price: Math.round(Number(i.price) * 100) / 100 } : {}),
+        // Kitchen meals: anything not marked "(buy)" is already in her kitchen.
+        ...(pantryMode && !/\(buy\)/i.test(String(i?.item || '')) ? { have: true } : {}),
+      })).filter((i) => i.item)
     const steps = (Array.isArray(r?.steps) ? r.steps : []).slice(0, 12).map((x) => plain(x, 300)).filter(Boolean)
     const title = plain(r?.title, 80)
     const sodiumMg = Math.round(Number(r?.sodiumMg))
@@ -757,7 +766,7 @@ async function handleRecipes(body) {
     return reply(502, { error: 'failed' })
   }
   const use = Array.isArray(data?.content) ? data.content.find((c) => c.type === 'tool_use' && c.name === 'record_recipes') : null
-  const recipes = use ? cleanRecipes(use.input, meds, { conditions, allergies, other, avoid }) : []
+  const recipes = use ? cleanRecipes(use.input, meds, { conditions, allergies, other, avoid, pantryMode: !!pantry }) : []
   if (!recipes.length) {
     console.error('recipe helper gave no usable recipes', data?.stop_reason)
     return reply(502, { error: 'failed' })
@@ -948,7 +957,9 @@ async function nominatimStores(here) {
   let any = false
   const found = []
   // A store-type search needs the keyword in square brackets; plain "supermarket" only matches names.
-  for (const q of ['[supermarket]', '[shop=supermarket]', '[grocery]', '[department_store]', 'aldi', 'walmart']) {
+  const queries = ['[supermarket]', '[grocery]', 'walmart']
+  for (const [i, q] of queries.entries()) {
+    if (i) await new Promise((ok) => setTimeout(ok, 1100)) // Nominatim allows 1 request a second
     try {
       const r = await fetch(`${NOMINATIM()}?q=${encodeURIComponent(q)}&format=jsonv2&addressdetails=1&limit=40&bounded=1&viewbox=${box}&countrycodes=us`, {
         headers: { 'User-Agent': OSM_UA, Accept: 'application/json' }, signal: AbortSignal.timeout(15_000),
@@ -965,6 +976,65 @@ async function nominatimStores(here) {
   return any ? storesFromNominatim(found, here) : null
 }
 
+// Google (main, when GOOGLE_PLACES_KEY is set): Geocoding for ZIP codes, Places API (New) Nearby Search for stores.
+const GOOGLE_KEY = () => (Deno.env.get('GOOGLE_PLACES_KEY') || '').trim()
+
+async function googleZip(zip, key) {
+  try {
+    const r = await fetch(`https://maps.googleapis.com/maps/api/geocode/json?components=postal_code:${zip}|country:US&key=${encodeURIComponent(key)}`, {
+      signal: AbortSignal.timeout(10_000),
+    })
+    const d = await r.json()
+    if (d?.status === 'ZERO_RESULTS') return 'none'
+    const loc = d?.results?.[0]?.geometry?.location
+    if (d?.status !== 'OK' || !loc) { console.error('google zip lookup', d?.status, String(d?.error_message || '').slice(0, 200)); return null }
+    return { lat: Number(loc.lat), lon: Number(loc.lng) }
+  } catch (e) {
+    console.error('google zip lookup failed', String(e?.message || e).slice(0, 200))
+    return null
+  }
+}
+
+/** Places API (New) results → our store list. */
+export function storesFromGoogle(places, here, max = 12) {
+  const seen = new Set()
+  const out = []
+  for (const p of Array.isArray(places) ? places : []) {
+    addStore(out, seen, here, {
+      id: `g-${p?.id}`, name: p?.displayName?.text,
+      lat: p?.location?.latitude, lon: p?.location?.longitude,
+      street: p?.shortFormattedAddress || '', city: '',
+    })
+  }
+  return out.sort((a, b) => a.miles - b.miles).slice(0, max)
+}
+
+async function googleStores(here, key) {
+  try {
+    const r = await fetch('https://places.googleapis.com/v1/places:searchNearby', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Goog-Api-Key': key,
+        'X-Goog-FieldMask': 'places.id,places.displayName,places.shortFormattedAddress,places.location',
+      },
+      body: JSON.stringify({
+        includedTypes: ['grocery_store', 'supermarket'],
+        maxResultCount: 20,
+        rankPreference: 'DISTANCE',
+        locationRestriction: { circle: { center: { latitude: here.lat, longitude: here.lon }, radius: STORE_RADIUS_M } },
+      }),
+      signal: AbortSignal.timeout(10_000),
+    })
+    const d = await r.json().catch(() => null)
+    if (!r.ok) { console.error('google store search', r.status, String(d?.error?.message || '').slice(0, 200)); return null }
+    return storesFromGoogle(d?.places, here)
+  } catch (e) {
+    console.error('google store search failed', String(e?.message || e).slice(0, 200))
+    return null
+  }
+}
+
 async function handleStores(body) {
   let here = null
   const lat = Number(body?.lat)
@@ -972,7 +1042,11 @@ async function handleStores(body) {
   if (Number.isFinite(lat) && Number.isFinite(lon) && Math.abs(lat) <= 90 && Math.abs(lon) <= 180 && body?.lat !== null && body?.lon !== null) {
     here = { lat: Math.round(lat * 100) / 100, lon: Math.round(lon * 100) / 100 }
   } else if (typeof body?.zip === 'string' && /^\d{5}$/.test(body.zip.trim())) {
-    try {
+    const gkey = GOOGLE_KEY()
+    const g = gkey ? await googleZip(body.zip.trim(), gkey) : null
+    if (g === 'none') return reply(404, { error: 'zip_not_found' })
+    if (g) here = g
+    else try {
       const r = await fetch(`${NOMINATIM()}?postalcode=${body.zip.trim()}&country=us&format=json&limit=1`, {
         headers: { 'User-Agent': OSM_UA, Accept: 'application/json' }, signal: AbortSignal.timeout(15_000),
       })
@@ -987,7 +1061,15 @@ async function handleStores(body) {
   } else {
     return reply(400, { error: 'bad request' })
   }
-  // Nominatim first (it answers from Supabase reliably), Overpass as the backup.
+  // Google first when a key is set; then OpenStreetMap (Nominatim, then Overpass) as the backup.
+  const gkey = GOOGLE_KEY()
+  if (gkey) {
+    const g = await googleStores(here, gkey)
+    if (g?.length) {
+      console.log('store search (google)', here.lat.toFixed(2), here.lon.toFixed(2), 'found', g.length)
+      return reply(200, { ok: true, stores: g, source: 'google' })
+    }
+  }
   let stores = await nominatimStores(here)
   if (!stores?.length) {
     const more = await overpassStores(here)
@@ -996,7 +1078,77 @@ async function handleStores(body) {
     else stores = stores || more || []
   }
   console.log('store search', here.lat.toFixed(2), here.lon.toFixed(2), 'found', stores.length)
-  return reply(200, { ok: true, stores })
+  return reply(200, { ok: true, stores, source: 'osm' })
+}
+
+// ------------------------------------------------------- Kroger prices ----
+// Real shelf prices and aisles for Kroger-family stores (Kroger's public API, KROGER_CLIENT_ID/SECRET).
+// Other chains don't share prices with apps; the phone shows estimates for them.
+let krogerToken = null // { token, until }
+async function krogerAuth() {
+  const id = (Deno.env.get('KROGER_CLIENT_ID') || '').trim()
+  const secret = (Deno.env.get('KROGER_CLIENT_SECRET') || '').trim()
+  if (!id || !secret) return null
+  if (krogerToken && krogerToken.until > Date.now() + 60_000) return krogerToken.token
+  const r = await fetch('https://api.kroger.com/v1/connect/oauth2/token', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded', Authorization: `Basic ${btoa(`${id}:${secret}`)}` },
+    body: 'grant_type=client_credentials&scope=product.compact',
+    signal: AbortSignal.timeout(10_000),
+  })
+  const d = await r.json().catch(() => null)
+  if (!r.ok || !d?.access_token) { console.error('kroger auth', r.status, String(d?.error_description || d?.error || '').slice(0, 200)); return null }
+  krogerToken = { token: d.access_token, until: Date.now() + (Number(d.expires_in) || 1800) * 1000 }
+  return krogerToken.token
+}
+
+/** Turns an ingredient line into words Kroger's product search understands. */
+export function krogerTerm(item) {
+  const t = String(item || '').toLowerCase()
+  const salt = /no salt added|unsalted|low[- ]sodium/.test(t) ? ' no salt added' : ''
+  return (t.replace(/\(.*?\)|“.*?”|".*?"/g, ' ').replace(/,.*$/, '').replace(/\b(fresh|plain|chopped|sliced|halved|grated|rinsed|cooked|optional|or frozen|frozen or fresh)\b/g, ' ')
+    .replace(/[^a-z ]/g, ' ').replace(/\s+/g, ' ').trim() + salt).slice(0, 50)
+}
+
+async function handlePrices(body) {
+  const st = body?.store || {}
+  const lat = Number(st.lat)
+  const lon = Number(st.lon)
+  const items = (Array.isArray(body?.items) ? body.items : []).filter((x) => typeof x === 'string').slice(0, 20)
+  if (!items.length) return reply(400, { error: 'bad request' })
+  if (!st.kroger || !Number.isFinite(lat) || !Number.isFinite(lon)) return reply(200, { ok: true, source: 'estimate' })
+  let token
+  try { token = await krogerAuth() } catch (e) { console.error('kroger auth failed', String(e?.message || e).slice(0, 200)) }
+  if (!token) return reply(200, { ok: true, source: 'estimate' })
+  const get = (path) => fetch(`https://api.kroger.com/v1${path}`, {
+    headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' }, signal: AbortSignal.timeout(10_000),
+  }).then((r) => (r.ok ? r.json() : Promise.reject(new Error(`kroger ${r.status}`))))
+  try {
+    const locs = await get(`/locations?filter.lat.near=${lat}&filter.lon.near=${lon}&filter.radiusInMiles=3&filter.limit=1`)
+    const loc = locs?.data?.[0]
+    if (!loc?.locationId) return reply(200, { ok: true, source: 'estimate' })
+    const prices = {}
+    await Promise.all(items.map(async (item) => {
+      try {
+        const d = await get(`/products?filter.term=${encodeURIComponent(krogerTerm(item))}&filter.locationId=${loc.locationId}&filter.limit=1`)
+        const prod = d?.data?.[0]
+        const it = prod?.items?.[0]
+        const regular = Number(it?.price?.regular) || 0
+        const promo = Number(it?.price?.promo) || 0
+        if (!regular && !promo) return
+        prices[item] = {
+          price: promo > 0 && promo < regular ? promo : regular,
+          sale: promo > 0 && promo < regular,
+          aisle: String(prod?.aisleLocations?.[0]?.description || '').slice(0, 40),
+          product: String(prod?.description || '').slice(0, 80),
+        }
+      } catch { /* leave this item as an estimate */ }
+    }))
+    return reply(200, { ok: true, source: 'kroger', storeName: String(loc.name || '').slice(0, 60), prices })
+  } catch (e) {
+    console.error('kroger prices failed', String(e?.message || e).slice(0, 200))
+    return reply(200, { ok: true, source: 'estimate' })
+  }
 }
 
 // ------------------------------------------------------------- server ----
@@ -1028,6 +1180,9 @@ export async function handle(req) {
 
     if (body?.action === 'diet') {
       return await handleDiet(body)
+    }
+    if (body?.action === 'prices') {
+      return await handlePrices(body)
     }
     if (body?.action === 'stores') {
       return await handleStores(body)

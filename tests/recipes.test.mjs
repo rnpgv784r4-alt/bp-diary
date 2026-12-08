@@ -133,3 +133,26 @@ const dep = storesFromNominatim([
 ], { lat: 36.07, lon: -86.95 })
 assert.deepEqual(dep.map((x) => x.name).sort(), ['ALDI', 'Walmart Supercenter'])
 console.log('grocery department stores: passed')
+// Google Places results
+import { storesFromGoogle } from '../supabase/functions/notify-family/index.ts'
+const gs = storesFromGoogle([
+  { id: 'W1', displayName: { text: 'Walmart Supercenter' }, shortFormattedAddress: '7044 Charlotte Pike', location: { latitude: 36.09, longitude: -86.92 } },
+  { id: 'A1', displayName: { text: 'ALDI' }, shortFormattedAddress: '7092 Hwy 70 S', location: { latitude: 36.065, longitude: -86.94 } },
+  { id: 'X', displayName: {}, location: {} },
+], { lat: 36.07, lon: -86.95 })
+assert.deepEqual(gs.map((x) => x.name), ['ALDI', 'Walmart Supercenter'])
+assert.equal(gs[0].id, 'g-A1')
+assert.equal(gs[0].address, '7092 Hwy 70 S')
+console.log('google stores: passed')
+// prices: recipe prices kept; kitchen items marked have; Kroger search terms
+import { krogerTerm } from '../supabase/functions/notify-family/index.ts'
+const pr = cleanRecipes({ recipes: [ok('Priced', { ingredients: [{ item: 'Cod', amount: '1', price: 8.994 }, { item: 'Rice', amount: '1', price: 500 }] })] })
+assert.equal(pr[0].ingredients[0].price, 8.99)
+assert.equal(pr[0].ingredients[1].price, undefined)
+const kit = cleanRecipes({ recipes: [ok('Kitchen', { ingredients: [{ item: 'Chicken', amount: '1' }, { item: 'Lemon (buy)', amount: '1', price: 0.79 }] })] }, [], { pantryMode: true })
+assert.equal(kit[0].ingredients[0].have, true)
+assert.equal(kit[0].ingredients[1].have, undefined)
+assert.equal(krogerTerm('Black beans, “no salt added”, rinsed'), 'black beans no salt added')
+assert.equal(krogerTerm('Fresh green beans, ends trimmed'), 'green beans')
+assert.match(rp([], [], {}), /estimated price/)
+console.log('prices: passed')

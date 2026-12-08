@@ -176,7 +176,11 @@ export function cleanRecipe(r, extra = {}) {
     sodiumMg: Math.max(0, Math.round(Number(r?.sodiumMg))),
     carbsG: Number.isFinite(Number(r?.carbsG)) && r?.carbsG !== null && r?.carbsG !== '' ? Math.max(0, Math.round(Number(r.carbsG))) : null,
     ingredients: (Array.isArray(r?.ingredients) ? r.ingredients : []).slice(0, 20)
-      .map((i) => ({ item: plain(i?.item, LIMITS.item), amount: plain(i?.amount, LIMITS.amount) })).filter((i) => i.item),
+      .map((i) => ({
+        item: plain(i?.item, LIMITS.item), amount: plain(i?.amount, LIMITS.amount),
+        ...(Number(i?.price) > 0 && Number(i?.price) < 100 ? { price: Math.round(Number(i.price) * 100) / 100 } : {}),
+        ...(i?.have === true ? { have: true } : {}),
+      })).filter((i) => i.item),
     steps: (Array.isArray(r?.steps) ? r.steps : []).slice(0, 12).map((s) => plain(s, LIMITS.step)).filter(Boolean),
     ...extra,
   }
@@ -204,13 +208,36 @@ export function groupedList(recipe) {
   return SECTIONS.map((sec) => ({ ...sec, items: recipe.ingredients.filter((i) => sectionOf(i.item) === sec.key) })).filter((g) => g.items.length)
 }
 
+// ------------------------------------------------- what to buy, and cost ----
+// Prices are estimates (typical U.S. supermarket price of the package you'd buy), not this store's.
+const STAPLE = /olive oil|canola oil|\boil\b|black pepper|^dried |dried (dill|thyme|oregano)|paprika|cumin|cinnamon|powder|oregano|thyme|\bdill\b|spice|vinegar/i
+/** One name per ingredient, so "I have it" carries across recipes. */
+export const itemKey = (item) => String(item || '').toLowerCase().replace(/\(.*?\)|“.*?”|".*?"/g, ' ').replace(/,.*$/, '').replace(/[^a-z ]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 40)
+/** Does she already have it? Her own taps win; otherwise staples (and kitchen items) start as "have". */
+export function hasItem(ing, itemState = {}) {
+  const k = itemKey(ing.item)
+  if (k in itemState) return !!itemState[k]
+  return !!ing.have || STAPLE.test(ing.item)
+}
+/** Price to show for an ingredient: the store's live price when we have it, else the estimate. */
+export const priceOf = (ing, live) => live?.prices?.[ing.item]?.price || ing.price || 0
+export function costOf(recipe, itemState = {}, live = null) {
+  const buy = recipe.ingredients.filter((i) => !hasItem(i, itemState))
+  const priced = buy.filter((i) => priceOf(i, live) > 0)
+  return { buy, total: Math.round(priced.reduce((t, i) => t + priceOf(i, live), 0) * 100) / 100, unpriced: buy.length - priced.length }
+}
+export const money = (n) => `$${Number(n || 0).toFixed(2)}`
+
 /** The shopping list as plain text, grouped by store section, for Share or Copy. */
-export function shoppingText(recipe, store) {
+export function shoppingText(recipe, store, itemState = {}, live = null) {
   const lines = [`Shopping list: ${recipe.title}`]
   if (store?.name) lines.push(`At ${store.name}${store.address ? `, ${store.address}` : ''}`)
   for (const g of groupedList(recipe)) {
-    lines.push('', g.label.toUpperCase(), ...g.items.map((i) => `• ${i.item}${i.amount ? ` (${i.amount})` : ''}`))
+    const buy = g.items.filter((i) => !hasItem(i, itemState))
+    if (buy.length) lines.push('', g.label.toUpperCase(), ...buy.map((i) => { const lp = live?.prices?.[i.item]; const pr = priceOf(i, live); return `• ${i.item}${i.amount ? ` (${i.amount})` : ''}${pr ? ` ${lp ? '' : 'about '}${money(pr)}` : ''}${lp?.aisle ? `, ${lp.aisle}` : ''}` }))
   }
+  const { buy, total } = costOf(recipe, itemState, live)
+  lines.push('', buy.length ? (live?.source === 'kroger' ? `Total ${money(total)} (${store?.name || 'store'} prices)` : `About ${money(total)} total (estimated prices)`) : 'You already have everything.')
   return lines.join('\n')
 }
 
@@ -279,11 +306,24 @@ export async function readDiet({ creds, text }) {
   return data.diet || {}
 }
 
+/** Live prices for a Kroger-family store ({ source: 'kroger', prices: { [item]: { price, sale, aisle } } }), else { source: 'estimate' }. */
+export async function fetchPrices({ creds, store, items }) {
+  if (!store?.kroger || !whoOf(creds)) return { source: 'estimate' }
+  try {
+    const data = await callServer({ action: 'prices', ...whoOf(creds), store: { lat: store.lat, lon: store.lon, kroger: true }, items: items.slice(0, 20) })
+    return data.source === 'kroger' ? data : { source: 'estimate' }
+  } catch {
+    return { source: 'estimate' }
+  }
+}
+
 /** Grocery stores near a rough location ({ lat, lon }, rounded here to about half a mile) or a 5-digit ZIP. */
 export async function findStores({ lat, lon, zip }) {
   const body = zip ? { action: 'stores', zip: String(zip).trim() } : { action: 'stores', lat: Math.round(lat * 100) / 100, lon: Math.round(lon * 100) / 100 }
   const data = await callServer(body)
-  return Array.isArray(data.stores) ? data.stores : []
+  const stores = Array.isArray(data.stores) ? data.stores : []
+  stores.source = data.source === 'google' ? 'google' : 'osm'
+  return stores
 }
 
 // --------------------------------------------------------- starter set ----
@@ -296,13 +336,13 @@ export const STARTER_RECIPES = [
     summary: 'Baked salmon with lemon, garlic and dill, and crisp green beans on the same pan.',
     servings: 2, minutes: 25, sodiumMg: 110, carbsG: 10,
     ingredients: [
-      { item: 'Salmon fillets, fresh or frozen (plain, not seasoned)', amount: '2 (4 oz each)' },
-      { item: 'Fresh green beans, ends trimmed', amount: '½ lb' },
-      { item: 'Olive oil', amount: '1 tbsp' },
-      { item: 'Lemon', amount: '1' },
-      { item: 'Garlic cloves, chopped', amount: '2' },
-      { item: 'Dried dill', amount: '1 tsp' },
-      { item: 'Black pepper', amount: 'to taste' },
+      { item: 'Salmon fillets, fresh or frozen (plain, not seasoned)', amount: '2 (4 oz each)', price: 9.99 },
+      { item: 'Fresh green beans, ends trimmed', amount: '½ lb', price: 1.99 },
+      { item: 'Olive oil', amount: '1 tbsp', price: 7.99 },
+      { item: 'Lemon', amount: '1', price: 0.79 },
+      { item: 'Garlic cloves, chopped', amount: '2', price: 0.69 },
+      { item: 'Dried dill', amount: '1 tsp', price: 2.49 },
+      { item: 'Black pepper', amount: 'to taste', price: 2.99 },
     ],
     steps: [
       'Heat the oven to 400°F. Line a baking sheet with foil.',
@@ -318,13 +358,13 @@ export const STARTER_RECIPES = [
     summary: 'One pan, no salt needed: paprika and garlic do the work.',
     servings: 2, minutes: 35, sodiumMg: 140, carbsG: 20,
     ingredients: [
-      { item: 'Boneless chicken breast (plain, not “enhanced” or with “solution added”)', amount: '8 oz' },
-      { item: 'Sweet potato, cut in 1-inch cubes', amount: '1 medium' },
-      { item: 'Broccoli florets', amount: '2 cups' },
-      { item: 'Olive oil', amount: '1½ tbsp' },
-      { item: 'Paprika', amount: '1 tsp' },
-      { item: 'Garlic powder (not garlic salt)', amount: '1 tsp' },
-      { item: 'Black pepper', amount: 'to taste' },
+      { item: 'Boneless chicken breast (plain, not “enhanced” or with “solution added”)', amount: '8 oz', price: 4.49 },
+      { item: 'Sweet potato, cut in 1-inch cubes', amount: '1 medium', price: 1.29 },
+      { item: 'Broccoli florets', amount: '2 cups', price: 2.99 },
+      { item: 'Olive oil', amount: '1½ tbsp', price: 7.99 },
+      { item: 'Paprika', amount: '1 tsp', price: 1.99 },
+      { item: 'Garlic powder (not garlic salt)', amount: '1 tsp', price: 1.99 },
+      { item: 'Black pepper', amount: 'to taste', price: 2.99 },
     ],
     steps: [
       'Heat the oven to 425°F.',
@@ -339,14 +379,14 @@ export const STARTER_RECIPES = [
     summary: 'Brown rice topped with beans, corn, fresh tomato, avocado and lime.',
     servings: 2, minutes: 20, sodiumMg: 60, carbsG: 70,
     ingredients: [
-      { item: 'Black beans, “no salt added”, rinsed', amount: '1 can (15 oz)' },
-      { item: 'Frozen corn', amount: '1 cup' },
-      { item: 'Cooked brown rice (plain)', amount: '1 cup' },
-      { item: 'Tomato, chopped', amount: '1' },
-      { item: 'Avocado', amount: '½' },
-      { item: 'Lime', amount: '1' },
-      { item: 'Ground cumin', amount: '½ tsp' },
-      { item: 'Fresh cilantro (optional)', amount: 'a handful' },
+      { item: 'Black beans, “no salt added”, rinsed', amount: '1 can (15 oz)', price: 1.09 },
+      { item: 'Frozen corn', amount: '1 cup', price: 1.79 },
+      { item: 'Cooked brown rice (plain)', amount: '1 cup', price: 2.29 },
+      { item: 'Tomato, chopped', amount: '1', price: 0.89 },
+      { item: 'Avocado', amount: '½', price: 1.29 },
+      { item: 'Lime', amount: '1', price: 0.5 },
+      { item: 'Ground cumin', amount: '½ tsp', price: 2.49 },
+      { item: 'Fresh cilantro (optional)', amount: 'a handful', price: 0.99 },
     ],
     steps: [
       'Warm the beans and corn in a pan with the cumin for 5 minutes.',
@@ -360,11 +400,11 @@ export const STARTER_RECIPES = [
     summary: 'Make it the night before. Breakfast is ready when you wake up.',
     servings: 1, minutes: 5, sodiumMg: 110, carbsG: 47,
     ingredients: [
-      { item: 'Old-fashioned rolled oats', amount: '½ cup' },
-      { item: 'Low-fat milk or unsweetened soy milk', amount: '¾ cup' },
-      { item: 'Berries, fresh or frozen', amount: '½ cup' },
-      { item: 'Unsalted walnuts, chopped', amount: '1 tbsp' },
-      { item: 'Cinnamon', amount: '¼ tsp' },
+      { item: 'Old-fashioned rolled oats', amount: '½ cup', price: 3.49 },
+      { item: 'Low-fat milk or unsweetened soy milk', amount: '¾ cup', price: 2.89 },
+      { item: 'Berries, fresh or frozen', amount: '½ cup', price: 3.99 },
+      { item: 'Unsalted walnuts, chopped', amount: '1 tbsp', price: 4.99 },
+      { item: 'Cinnamon', amount: '¼ tsp', price: 2.49 },
     ],
     steps: [
       'Stir the oats, milk and cinnamon together in a jar.',
@@ -378,15 +418,15 @@ export const STARTER_RECIPES = [
     summary: 'A big pot of hearty soup that keeps for days. Freezes well too.',
     servings: 4, minutes: 45, sodiumMg: 150, carbsG: 38,
     ingredients: [
-      { item: 'Dry lentils, rinsed', amount: '1 cup' },
-      { item: 'Diced tomatoes, “no salt added”', amount: '1 can (14.5 oz)' },
-      { item: 'Vegetable broth, “no salt added” or “unsalted”', amount: '4 cups' },
-      { item: 'Carrots, chopped', amount: '2' },
-      { item: 'Celery stalks, chopped', amount: '2' },
-      { item: 'Onion, chopped', amount: '1' },
-      { item: 'Garlic cloves, chopped', amount: '2' },
-      { item: 'Olive oil', amount: '1 tbsp' },
-      { item: 'Dried thyme', amount: '1 tsp' },
+      { item: 'Dry lentils, rinsed', amount: '1 cup', price: 1.79 },
+      { item: 'Diced tomatoes, “no salt added”', amount: '1 can (14.5 oz)', price: 1.19 },
+      { item: 'Vegetable broth, “no salt added” or “unsalted”', amount: '4 cups', price: 2.99 },
+      { item: 'Carrots, chopped', amount: '2', price: 1.29 },
+      { item: 'Celery stalks, chopped', amount: '2', price: 1.99 },
+      { item: 'Onion, chopped', amount: '1', price: 0.99 },
+      { item: 'Garlic cloves, chopped', amount: '2', price: 0.69 },
+      { item: 'Olive oil', amount: '1 tbsp', price: 7.99 },
+      { item: 'Dried thyme', amount: '1 tsp', price: 2.49 },
     ],
     steps: [
       'Warm the oil in a large pot. Cook the onion, carrot and celery for 5 minutes.',
@@ -402,15 +442,15 @@ export const STARTER_RECIPES = [
     summary: 'Fresh ginger, garlic and orange juice instead of salty soy sauce.',
     servings: 2, minutes: 25, sodiumMg: 140, carbsG: 36,
     ingredients: [
-      { item: 'Lean ground turkey (plain)', amount: '8 oz' },
-      { item: 'Bell pepper, sliced', amount: '1' },
-      { item: 'Snap peas or green beans', amount: '1 cup' },
-      { item: 'Carrot, thinly sliced', amount: '1' },
-      { item: 'Fresh ginger, grated', amount: '1 tbsp' },
-      { item: 'Garlic cloves, chopped', amount: '2' },
-      { item: 'Orange juice', amount: '¼ cup' },
-      { item: 'Olive or canola oil', amount: '1 tbsp' },
-      { item: 'Cooked brown rice (plain)', amount: '1 cup' },
+      { item: 'Lean ground turkey (plain)', amount: '8 oz', price: 5.49 },
+      { item: 'Bell pepper, sliced', amount: '1', price: 1.29 },
+      { item: 'Snap peas or green beans', amount: '1 cup', price: 2.99 },
+      { item: 'Carrot, thinly sliced', amount: '1', price: 1.29 },
+      { item: 'Fresh ginger, grated', amount: '1 tbsp', price: 0.99 },
+      { item: 'Garlic cloves, chopped', amount: '2', price: 0.69 },
+      { item: 'Orange juice', amount: '¼ cup', price: 3.49 },
+      { item: 'Olive or canola oil', amount: '1 tbsp', price: 7.99 },
+      { item: 'Cooked brown rice (plain)', amount: '1 cup', price: 2.29 },
     ],
     steps: [
       'Heat the oil in a large pan. Cook the turkey until browned, about 6 minutes.',
@@ -425,12 +465,12 @@ export const STARTER_RECIPES = [
     summary: 'A quick, filling breakfast with fresh tomato and herbs.',
     servings: 1, minutes: 10, sodiumMg: 290, carbsG: 15,
     ingredients: [
-      { item: 'Eggs', amount: '2' },
-      { item: 'Cherry tomatoes, halved', amount: '½ cup' },
-      { item: 'Green onion, sliced', amount: '1' },
-      { item: 'Olive oil', amount: '1 tsp' },
-      { item: 'Whole wheat bread', amount: '1 slice' },
-      { item: 'Black pepper', amount: 'to taste' },
+      { item: 'Eggs', amount: '2', price: 3.49 },
+      { item: 'Cherry tomatoes, halved', amount: '½ cup', price: 2.99 },
+      { item: 'Green onion, sliced', amount: '1', price: 0.99 },
+      { item: 'Olive oil', amount: '1 tsp', price: 7.99 },
+      { item: 'Whole wheat bread', amount: '1 slice', price: 3.49 },
+      { item: 'Black pepper', amount: 'to taste', price: 2.99 },
     ],
     steps: [
       'Warm the oil in a small pan. Cook the tomatoes and green onion for 2 minutes.',
@@ -444,13 +484,13 @@ export const STARTER_RECIPES = [
     summary: 'No-cook lunch with crunchy celery and a lemon-yogurt dressing.',
     servings: 2, minutes: 10, sodiumMg: 90, carbsG: 5,
     ingredients: [
-      { item: 'Tuna in water, “no salt added”', amount: '1 can (5 oz)' },
-      { item: 'Plain Greek yogurt', amount: '3 tbsp' },
-      { item: 'Celery stalk, chopped', amount: '1' },
-      { item: 'Red onion, chopped', amount: '2 tbsp' },
-      { item: 'Lemon', amount: '½' },
-      { item: 'Butter or romaine lettuce leaves', amount: '6' },
-      { item: 'Black pepper', amount: 'to taste' },
+      { item: 'Tuna in water, “no salt added”', amount: '1 can (5 oz)', price: 1.79 },
+      { item: 'Plain Greek yogurt', amount: '3 tbsp', price: 1.49 },
+      { item: 'Celery stalk, chopped', amount: '1', price: 1.99 },
+      { item: 'Red onion, chopped', amount: '2 tbsp', price: 1.19 },
+      { item: 'Lemon', amount: '½', price: 0.79 },
+      { item: 'Butter or romaine lettuce leaves', amount: '6', price: 2.49 },
+      { item: 'Black pepper', amount: 'to taste', price: 2.99 },
     ],
     steps: [
       'Drain the tuna and put it in a bowl.',
@@ -464,13 +504,13 @@ export const STARTER_RECIPES = [
     summary: 'White fish baked in olive oil with tomatoes, garlic, lemon and oregano.',
     servings: 2, minutes: 25, sodiumMg: 120, carbsG: 10,
     ingredients: [
-      { item: 'Cod fillets, fresh or frozen (plain)', amount: '2 (5 oz each)' },
-      { item: 'Diced tomatoes, “no salt added”', amount: '1 can (14.5 oz)' },
-      { item: 'Garlic cloves, sliced', amount: '3' },
-      { item: 'Extra-virgin olive oil', amount: '1½ tbsp' },
-      { item: 'Lemon', amount: '1' },
-      { item: 'Dried oregano', amount: '1 tsp' },
-      { item: 'Fresh parsley (optional)', amount: 'a handful' },
+      { item: 'Cod fillets, fresh or frozen (plain)', amount: '2 (5 oz each)', price: 8.99 },
+      { item: 'Diced tomatoes, “no salt added”', amount: '1 can (14.5 oz)', price: 1.19 },
+      { item: 'Garlic cloves, sliced', amount: '3', price: 0.69 },
+      { item: 'Extra-virgin olive oil', amount: '1½ tbsp', price: 7.99 },
+      { item: 'Lemon', amount: '1', price: 0.79 },
+      { item: 'Dried oregano', amount: '1 tsp', price: 1.99 },
+      { item: 'Fresh parsley (optional)', amount: 'a handful', price: 0.99 },
     ],
     steps: [
       'Heat the oven to 400°F.',
@@ -486,14 +526,14 @@ export const STARTER_RECIPES = [
     summary: 'A no-cook Mediterranean salad with lemon and olive oil. Good for lunch.',
     servings: 2, minutes: 10, sodiumMg: 40, carbsG: 30,
     ingredients: [
-      { item: 'Chickpeas, “no salt added”, rinsed', amount: '1 can (15 oz)' },
-      { item: 'Cucumber, chopped', amount: '1' },
-      { item: 'Cherry tomatoes, halved', amount: '1 cup' },
-      { item: 'Red onion, chopped', amount: '¼ cup' },
-      { item: 'Extra-virgin olive oil', amount: '1½ tbsp' },
-      { item: 'Lemon', amount: '1' },
-      { item: 'Dried oregano', amount: '½ tsp' },
-      { item: 'Black pepper', amount: 'to taste' },
+      { item: 'Chickpeas, “no salt added”, rinsed', amount: '1 can (15 oz)', price: 1.09 },
+      { item: 'Cucumber, chopped', amount: '1', price: 0.79 },
+      { item: 'Cherry tomatoes, halved', amount: '1 cup', price: 2.99 },
+      { item: 'Red onion, chopped', amount: '¼ cup', price: 1.19 },
+      { item: 'Extra-virgin olive oil', amount: '1½ tbsp', price: 7.99 },
+      { item: 'Lemon', amount: '1', price: 0.79 },
+      { item: 'Dried oregano', amount: '½ tsp', price: 1.99 },
+      { item: 'Black pepper', amount: 'to taste', price: 2.99 },
     ],
     steps: [
       'Put the chickpeas, cucumber, tomatoes and onion in a bowl.',

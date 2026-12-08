@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { medsOf } from '../lib/meds.js'
 import {
   ALLERGIES, CONDITIONS, PLANS, STARTER_RECIPES, planOf, cleanRecipe, dietOf, dietProblem, fetchWeeklyRecipes, findStores, groupedList, readDiet,
-  medRules, otherAllergies, pantryItems, recipeNote, recipeProblem, recipesOf, shoppingText, weekOf,
+  costOf, fetchPrices, hasItem, itemKey, medRules, money, otherAllergies, pantryItems, priceOf, recipeNote, recipeProblem, recipesOf, shoppingText, weekOf,
 } from '../lib/recipes.js'
 import { CheckIcon, ChevronIcon, ShareIcon } from './Icons.jsx'
 import Sheet from './Sheet.jsx'
@@ -289,7 +289,7 @@ function StoreStep({ h, store, onSave, onSkip, onBack }) {
               )
             })}
           </div>
-          <p className="m-0 mt-2 text-sm text-ink-soft">Store list © OpenStreetMap contributors</p>
+          <p className="m-0 mt-2 text-sm text-ink-soft">{list.source === 'google' ? 'Store list powered by Google' : 'Store list © OpenStreetMap contributors'}</p>
         </fieldset>
       )}
 
@@ -453,6 +453,8 @@ function MealsHome({ settings, setSettings, readOnly, who, creds, toast, meds, r
 
       {open && (
         <RecipeSheet recipe={open} store={readOnly ? null : store} note={recipeNote(open, rules)} toast={toast} onClose={() => setOpen(null)}
+          creds={readOnly ? null : creds} itemState={settings.itemState || {}}
+          onHave={(ing, have) => setSettings((s) => ({ ...s, itemState: { ...(s.itemState || {}), [itemKey(ing.item)]: have } }))}
           onSave={open.fromKitchen && !readOnly ? () => saveRecipe(open) : null}
           onRemove={!readOnly && !open.starter && !open.fromKitchen ? () => remove(open) : null} />
       )}
@@ -483,9 +485,18 @@ function RecipeList({ list, onOpen, badge }) {
   )
 }
 
-function RecipeSheet({ recipe: r, store, note, toast, onClose, onSave, onRemove }) {
+function RecipeSheet({ recipe: r, store, note, toast, onClose, onSave, onRemove, creds, itemState, onHave }) {
+  const [live, setLive] = useState(null) // { source: 'kroger', prices } when the store shares prices
+  useEffect(() => {
+    let on = true
+    if (store?.kroger && creds) fetchPrices({ creds, store, items: r.ingredients.map((i) => i.item) }).then((d) => { if (on) setLive(d) })
+    return () => { on = false }
+  }, [r.id, store?.id]) // eslint-disable-line react-hooks/exhaustive-deps
+  const realPrices = live?.source === 'kroger'
+  const { buy, total, unpriced } = costOf(r, itemState, live)
+
   const shareList = async () => {
-    const text = shoppingText(r, store)
+    const text = shoppingText(r, store, itemState, live)
     try {
       if (navigator.share) {
         await navigator.share({ title: `Shopping list: ${r.title}`, text })
@@ -513,17 +524,53 @@ function RecipeSheet({ recipe: r, store, note, toast, onClose, onSave, onRemove 
       )}
 
       <h3 className="m-0 mt-5 text-xl font-extrabold">Shopping list</h3>
-      <p className="m-0 mb-1 text-lg text-ink-soft">{store ? `For ${store.name}, grouped by store section.` : 'Grouped by store section.'}</p>
+      <p className="m-0 mb-1 text-lg text-ink-soft">
+        {store ? `For ${store.name}. ` : ''}Tap anything you already have and it comes off the list.
+      </p>
       {groupedList(r).map((g) => (
         <div key={g.key} className="mt-3">
           <h4 className="m-0 text-lg font-extrabold text-brand">{g.label}</h4>
-          <ul className="m-0 mt-1 space-y-1 pl-6 text-lg">
-            {g.items.map((i, n) => (
-              <li key={n}>{i.item}{i.amount && <span className="text-ink-soft"> ({i.amount})</span>}</li>
-            ))}
+          <ul className="m-0 mt-1 list-none space-y-2 p-0">
+            {g.items.map((i, n) => {
+              const have = hasItem(i, itemState)
+              const lp = live?.prices?.[i.item]
+              const pr = priceOf(i, live)
+              return (
+                <li key={n}>
+                  <button type="button" aria-pressed={have} data-testid="shop-item" onClick={() => onHave(i, !have)}
+                    className={`flex min-h-14 w-full items-center gap-3 rounded-2xl border-2 px-3 py-2 text-left text-lg ${have ? 'border-line bg-transparent text-ink-soft' : 'border-line bg-card'}`}>
+                    <span aria-hidden="true" className={`grid h-8 w-8 shrink-0 place-items-center rounded-lg border-2 ${have ? 'border-line-strong bg-line text-ink' : 'border-line-strong bg-card'}`}>
+                      {have && <CheckIcon size={18} />}
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className={`block ${have ? 'line-through' : 'font-bold'}`}>{i.item}</span>
+                      <span className="block text-base text-ink-soft">
+                        {have ? 'I have it' : [i.amount, lp?.aisle, lp?.sale ? 'On sale' : ''].filter(Boolean).join(' · ')}
+                      </span>
+                    </span>
+                    {pr > 0 && <span className={`shrink-0 tabular-nums ${have ? 'line-through' : 'font-extrabold'}`}>{realPrices && lp ? '' : '~'}{money(pr)}</span>}
+                  </button>
+                </li>
+              )
+            })}
           </ul>
         </div>
       ))}
+      <div className="mt-4 rounded-2xl border-2 border-brand bg-brand/10 p-4" data-testid="shop-total" role="status">
+        <p className="m-0 text-xl font-extrabold">
+          {buy.length === 0 ? 'You already have everything.' : `${realPrices ? 'Total' : 'About'} ${money(total)} for ${buy.length === 1 ? '1 item' : `${buy.length} items`}`}
+        </p>
+        <p className="m-0 mt-1 text-base text-ink-soft">
+          {realPrices
+            ? `Prices from ${live.storeName || store.name}. Sale prices included.`
+            : store?.kroger
+              ? `Estimated prices. Live ${store.name} prices aren’t turned on yet.`
+              : store
+                ? `Estimated prices. ${store.name} doesn’t share its prices with apps.`
+              : 'Estimated prices from typical U.S. supermarkets.'}
+          {unpriced > 0 && buy.length > 0 ? ` ${unpriced === 1 ? '1 item has' : `${unpriced} items have`} no price.` : ''}
+        </p>
+      </div>
 
       <h3 className="m-0 mb-2 mt-6 text-xl font-extrabold">Steps</h3>
       <ol className="m-0 space-y-2 pl-6 text-lg">
