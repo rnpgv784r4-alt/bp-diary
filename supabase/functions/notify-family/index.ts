@@ -646,6 +646,7 @@ export const DIET_PROMPTS = {
   gluten: 'She must eat gluten-free: no wheat, barley, rye, regular bread, pasta, couscous, regular oats or soy sauce.',
   chewing: 'She has trouble chewing or swallowing: choose soft, moist, tender foods, cut small; no tough meats, raw crunchy vegetables or whole nuts.',
   vegetarian: 'She is vegetarian: no meat, poultry, fish or shellfish.',
+  stroke: 'She had a stroke or mini-stroke (TIA): build every recipe around stroke prevention: vegetables and fruit, fish, beans, whole grains, unsalted nuts and olive oil; very little saturated fat and no added sugar.',
 }
 export const PLAN_PROMPTS = {
   mediterranean: 'Her doctor recommended the Mediterranean diet: extra-virgin olive oil as the main fat; fish or seafood often; beans, lentils and chickpeas; plenty of vegetables and fruit; whole grains; a small handful of unsalted nuts; herbs, garlic and lemon for flavor; poultry in moderation; little red meat and no sweets. Keep it low in sodium: no olives, feta, capers, anchovies or cured meats unless the amount is tiny and counted.',
@@ -661,12 +662,28 @@ export const MEAL_PROMPTS = {
 }
 export const ALLERGY_NAMES = { peanuts: 'peanuts', treeNuts: 'tree nuts', fish: 'fish', shellfish: 'shellfish', eggs: 'eggs', milk: 'milk or dairy', soy: 'soy', wheat: 'wheat' }
 
-export function recipePrompt(meds = [], have = [], { plan = 'none', conditions = [], allergies = [], other = [], avoid = [], notes = '', pantry = null, meal = null } = {}) {
+/** Who the recipes are for, from what they filled in (nothing assumed). */
+export function personLine(age, sex, conditions = []) {
+  const who = sex === 'woman' ? 'woman' : sex === 'man' ? 'man' : 'adult'
+  const aged = Number.isInteger(age) ? `${age}-year-old ${who}` : who
+  const extra = conditions.includes('stroke') ? ' who had a stroke or mini-stroke (TIA)' : ''
+  const older = Number.isInteger(age) && age >= 65 ? ' Portions and textures should suit an older adult, with enough protein.' : ''
+  return `They are for ${/^[aeiou8]/.test(aged) || /^1[18]-/.test(aged) ? 'an' : 'a'} ${aged} who is watching their blood pressure${extra}.${older}`
+}
+/** The prompts say "she/her"; for a man or when not given, say "he/his" or "this person/their". */
+export function voice(text, sex) {
+  if (sex === 'woman') return text
+  const [S, s, P, p] = sex === 'man' ? ['He', 'he', 'His', 'his'] : ['This person', 'this person', 'Their', 'their']
+  return text.replace(/\bShe\b/g, S).replace(/\bshe\b/g, s).replace(/\bHer\b/g, P).replace(/\bher\b/g, p)
+}
+
+export function recipePrompt(meds = [], have = [], { plan = 'none', conditions = [], allergies = [], other = [], avoid = [], notes = '', pantry = null, meal = null, age = null, sex = '' } = {}) {
   const n = pantry ? 2 : meal ? 4 : 3
-  return [
+  return voice([
     pantry
       ? `Suggest ${n} heart-healthy meals she can make mostly from what is already in her kitchen: ${pantry.join(', ')}. Use mainly those items. You may add up to 3 common items she may need to buy; put "(buy)" after their names. If an item she has is salty (for example regular canned soup, deli meat or soy sauce), leave it out.`
-      : `Write ${n} new heart-healthy ${meal ? MEAL_PROMPTS[meal] : 'dinner, lunch or breakfast recipes'} They are for an older woman in Tennessee with high blood pressure who had a mini-stroke (TIA).${meal ? ` Set meal to "${meal}" on each one. Make the ${n} recipes different from each other.` : ''}`,
+      : `Write ${n} new heart-healthy ${meal ? MEAL_PROMPTS[meal] : 'dinner, lunch or breakfast recipes.'} ${personLine(age, sex, conditions)}${meal ? ` Set meal to "${meal}" on each one. Make the ${n} recipes different from each other.` : ''}`,
+    pantry ? personLine(age, sex, conditions) : '',
     PLAN_PROMPTS[plan] || PLAN_PROMPTS.none,
     `Each serving must have under ${RECIPE_SODIUM_LIMIT - 100} mg of sodium. Add no salt at all, and use no salt substitutes (no potassium chloride, NoSalt, Nu-Salt or "lite" salt).`,
     'Use only ingredients sold in an ordinary U.S. supermarket. Say "no salt added", "unsalted" or "low sodium" for canned goods, broth and nuts. Avoid soy sauce, bouillon, cured or deli meats, pickles, cheese-heavy dishes and seasoning blends that contain salt. Never use licorice.',
@@ -682,7 +699,7 @@ export function recipePrompt(meds = [], have = [], { plan = 'none', conditions =
     !pantry && have.length ? `She already has these recipes, so make different ones: ${have.join('; ')}.` : '',
     pantry ? 'Set meal to breakfast, lunch, dinner, snack or dessert for each one.' : '',
     'Record them with record_recipes.',
-  ].filter(Boolean).join('\n')
+  ].filter(Boolean).join('\n'), sex)
 }
 
 // Server-side safety net for the answers that matter most (the phone checks everything again).
@@ -766,6 +783,8 @@ async function handleRecipes(body) {
   const other = clip(body.other, 10).map((x) => x.replace(/[^\p{L}\p{N} '-]/gu, '').trim().toLowerCase().slice(0, 30)).filter((x) => x.length >= 3)
   const pantry = Array.isArray(body.pantry) ? clip(body.pantry, 30).map((x) => x.slice(0, 40)) : null
   const meal = !pantry && typeof body.meal === 'string' && body.meal in MEAL_PROMPTS ? body.meal : null
+  const age = Number.isInteger(body.age) && body.age >= 18 && body.age <= 110 ? body.age : null
+  const sex = body.sex === 'woman' || body.sex === 'man' ? body.sex : ''
   if (pantry && !pantry.length) return reply(400, { error: 'bad request' })
   const apiKey = (Deno.env.get('ANTHROPIC_API_KEY') || '').trim()
   if (!apiKey) return reply(503, { error: 'not_configured' })
@@ -787,7 +806,7 @@ async function handleRecipes(body) {
         model: Deno.env.get('RECIPE_MODEL') || Deno.env.get('SCAN_MODEL') || 'claude-sonnet-5-5',
         max_tokens: 6000,
         tools: [RECIPE_TOOL],
-        messages: [{ role: 'user', content: recipePrompt(meds, have, { plan, conditions, allergies, other, avoid, notes, pantry, meal }) }],
+        messages: [{ role: 'user', content: recipePrompt(meds, have, { plan, conditions, allergies, other, avoid, notes, pantry, meal, age, sex }) }],
       }),
       signal: AbortSignal.timeout(90_000),
     })
@@ -822,6 +841,8 @@ const DIET_TOOL = {
       allergies: { type: 'array', items: { type: 'string', enum: Object.keys(ALLERGY_NAMES) } },
       otherAllergies: { type: 'array', items: { type: 'string' }, description: 'Other food allergies, one food per item, lower case.' },
       avoid: { type: 'array', items: { type: 'string' }, description: 'Foods they do not eat or dislike (not allergies), one food per item, lower case, e.g. "pork", "mushrooms".' },
+      age: { type: 'integer', description: 'Their age in years, only if they said it.' },
+      sex: { type: 'string', enum: ['woman', 'man', 'unknown'], description: 'Only if they said it or it is clear (e.g. "I am a 70-year-old woman").' },
     },
     required: ['conditions', 'allergies', 'otherAllergies', 'avoid'],
   },
@@ -836,6 +857,8 @@ export function cleanDiet(input) {
     allergies: [...new Set((Array.isArray(input?.allergies) ? input.allergies : []).filter((a) => a in ALLERGY_NAMES))],
     other: [...new Set(words(input?.otherAllergies))],
     avoid: [...new Set(words(input?.avoid))],
+    ...(Number.isInteger(input?.age) && input.age >= 18 && input.age <= 110 ? { age: input.age } : {}),
+    ...(input?.sex === 'woman' || input?.sex === 'man' ? { sex: input.sex } : {}),
   }
 }
 

@@ -98,7 +98,7 @@ assert.deepEqual(cleanDiet(null), { plan: 'none', conditions: [], allergies: [],
 assert.equal(cleanRecipes({ recipes: [ok('Pork chops', { ingredients: [{ item: 'Pork chops', amount: '2' }, { item: 'Apples', amount: '2' }] })] }, [], { avoid: ['pork'] }).length, 0)
 const np = rp([], [], { avoid: ['pork'], notes: 'I hate spicy food' })
 assert.match(np, /does not eat: pork/)
-assert.match(np, /In her own words.*I hate spicy food/)
+assert.match(np, /In their own words.*I hate spicy food/)
 console.log('own words: passed')
 // eating plan
 import { PLAN_PROMPTS } from '../supabase/functions/notify-family/index.ts'
@@ -184,4 +184,25 @@ console.log('prices: passed')
   // "strawberries" allergy also catches "strawberry"
   assert.equal(cleanRecipes({ recipes: [{ ...r('Strawberry cup'), ingredients: [{ item: 'Strawberry', amount: '1' }, { item: 'Yogurt', amount: '1' }] }] }, [], { other: ['strawberries'] }).length, 0)
   console.log('meal recipes ok')
+}
+
+// ---- who the recipes are for (Dec 9): from her answers, nothing assumed
+import { personLine, voice } from '../supabase/functions/notify-family/index.ts'
+{
+  assert.equal(personLine(70, 'woman', ['stroke']), 'They are for a 70-year-old woman who is watching their blood pressure who had a stroke or mini-stroke (TIA). Portions and textures should suit an older adult, with enough protein.')
+  assert.equal(personLine(null, '', []), 'They are for an adult who is watching their blood pressure.')
+  assert.equal(personLine(80, 'man', []).startsWith('They are for an 80-year-old man'), true)
+  assert.equal(personLine(45, 'man', []), 'They are for a 45-year-old man who is watching their blood pressure.')
+  const p = recipePrompt([], [], { meal: 'dinner', age: 52, sex: 'man', conditions: ['diabetes'] })
+  assert.doesNotMatch(p, /Tennessee|older woman|\bShe\b|\bher\b/)
+  assert.match(p, /52-year-old man/)
+  assert.match(p, /He has diabetes/)
+  const q = recipePrompt([], [], { meal: 'lunch' })
+  assert.match(q, /This person has not listed their medicines/)
+  assert.doesNotMatch(q, /\bShe\b|\bher\b|TIA/)
+  assert.match(recipePrompt([], [], { meal: 'lunch', sex: 'woman', conditions: ['stroke'] }), /She had a stroke or mini-stroke/)
+  assert.equal(voice('Her doctor said she can.', 'man'), 'His doctor said he can.')
+  assert.deepEqual(cleanDiet({ conditions: ['stroke'], allergies: [], otherAllergies: [], avoid: [], age: 70, sex: 'woman' }), { plan: 'none', conditions: ['stroke'], allergies: [], other: [], avoid: [], age: 70, sex: 'woman' })
+  assert.equal(cleanDiet({ conditions: [], allergies: [], otherAllergies: [], avoid: [], age: 7, sex: 'x' }).age, undefined)
+  console.log('person and voice: passed')
 }

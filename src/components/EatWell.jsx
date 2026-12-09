@@ -3,7 +3,7 @@ import { medsOf } from '../lib/meds.js'
 import {
   ALLERGIES, CONDITIONS, PLANS, STARTER_RECIPES, planOf, cleanRecipe, dietOf, dietProblem, fetchWeeklyRecipes, findStores, groupedList, readDiet,
   basisLines, combineRecipes, tidyRecipe, costOf, fetchPrices, weekPlanOf, hasItem, itemKey, medRules, money, otherAllergies, pantryItems, priceOf, recipeNote, recipeProblem, recipesOf, shoppingText, weekOf,
-  MEALS, MEAL_KEYS, PER_MEAL, favRecipesOf, mealOf, mealShelf, rotateRecipes,
+  MEALS, MEAL_KEYS, PER_MEAL, favRecipesOf, mealOf, mealShelf, rotateRecipes, aboutLine, cleanAge, cleanSex,
 } from '../lib/recipes.js'
 import Fold from './Fold.jsx'
 import { CheckIcon, ChevronIcon, ShareIcon } from './Icons.jsx'
@@ -92,6 +92,8 @@ function HealthStep({ h, diet, creds, onSave }) {
   const [other, setOther] = useState((diet.other || []).join(', '))
   const [avoid, setAvoid] = useState((diet.avoid || []).join(', '))
   const [notes, setNotes] = useState(diet.notes || '')
+  const [age, setAge] = useState(diet.age ? String(diet.age) : '')
+  const [sex, setSex] = useState(diet.sex || '')
   const [reading, setReading] = useState(null) // null | 'busy' | { done } | { error }
   const toggle = (list, set, key) => (on) => set(on ? [...list, key] : list.filter((k) => k !== key))
   const none = plan === 'none' && !conditions.length && !allergies.length && !otherAllergies(other).length && !otherAllergies(avoid).length
@@ -103,6 +105,8 @@ function HealthStep({ h, diet, creds, onSave }) {
     try {
       const d = await readDiet({ creds, text: notes })
       if (d.plan && d.plan !== 'none') setPlan(d.plan)
+      if (d.age) setAge(String(d.age))
+      if (d.sex) setSex(d.sex)
       setConditions((c) => [...new Set([...c, ...(d.conditions || [])])])
       setAllergies((a) => [...new Set([...a, ...(d.allergies || [])])])
       setOther((o) => join(o, d.other))
@@ -117,6 +121,25 @@ function HealthStep({ h, diet, creds, onSave }) {
     <>
       <h1 ref={h} id="setup-h" tabIndex={-1} className="m-0 text-2xl font-extrabold">Your health needs</h1>
       <p className="m-0 mt-1 text-lg">So every recipe fits you, tell us in your own words, or check the boxes below.</p>
+
+      <fieldset className="m-0 mt-5 rounded-3xl border-2 border-line bg-card p-5" data-testid="about-you">
+        <legend className="sr-only">About you</legend>
+        <p className="m-0 text-xl font-extrabold" aria-hidden="true">About you</p>
+        <p className="m-0 mt-1 text-base text-ink-soft">Optional. Helps fit portions and recipes to you.</p>
+        <label htmlFor="diet-age" className="mt-3 block text-lg font-bold">Age</label>
+        <input id="diet-age" className={`${field} mt-1 !w-32`} inputMode="numeric" pattern="[0-9]*" maxLength={3} autoComplete="off"
+          value={age} onChange={(e) => setAge(e.target.value.replace(/\D/g, '').slice(0, 3))} />
+        {age && !cleanAge(age) && <p className="m-0 mt-1 text-base font-bold text-due-ink" role="alert">Please enter an age from 18 to 110.</p>}
+        <p className="m-0 mt-4 text-lg font-bold" id="diet-sex-l">Sex</p>
+        <div className="mt-1 flex flex-wrap gap-2" role="radiogroup" aria-labelledby="diet-sex-l">
+          {[['woman', 'Woman'], ['man', 'Man'], ['', 'Prefer not to say']].map(([k, l]) => (
+            <label key={k || 'none'} className={`flex min-h-12 cursor-pointer items-center rounded-2xl border-2 px-4 text-lg font-bold ${sex === k ? 'border-brand bg-brand/10' : 'border-line bg-card'}`}>
+              <input type="radio" name="diet-sex" className="sr-only" checked={sex === k} onChange={() => setSex(k)} />
+              {sex === k && <CheckIcon size={18} />}<span className={sex === k ? 'ml-2' : ''}>{l}</span>
+            </label>
+          ))}
+        </div>
+      </fieldset>
 
       <div className="mt-5 rounded-3xl border-2 border-line bg-card p-5">
         <label htmlFor="diet-notes" className="block text-xl font-extrabold">Tell us in your own words</label>
@@ -179,7 +202,7 @@ function HealthStep({ h, diet, creds, onSave }) {
       </p>
       <div className="mt-5">
         <button type="button" className={btnPrimary}
-          onClick={() => onSave({ plan, conditions, allergies, other: otherAllergies(other), avoid: otherAllergies(avoid), notes: notes.trim().slice(0, 500) })}>
+          onClick={() => onSave({ plan, conditions, allergies, other: otherAllergies(other), avoid: otherAllergies(avoid), notes: notes.trim().slice(0, 500), age: cleanAge(age), sex: cleanSex(sex) })}>
           {none ? 'None of these. Next' : 'Next'}
         </button>
       </div>
@@ -324,6 +347,10 @@ function MealsHome({ settings, setSettings, readOnly, who, creds, toast, meds, r
   const [pantry, setPantry] = useState('')
   const [cook, setCook] = useState(null) // null | 'loading' | { error } | { recipes }
   const asked = useRef(false)
+  // "Get 4 new": up to 2 times a week for each meal. Starred recipes (and ones on her list) stay.
+  const MORE_PER_WEEK = 2
+  const [more, setMore] = useState(null) // null | { meal, busy } | { meal, error }
+  const moreLeft = (meal) => MORE_PER_WEEK - (settings.recipeMore?.week === week ? settings.recipeMore.counts?.[meal] || 0 : 0)
 
   // Once a week: ask for 4 new recipes for each meal. They replace last week's; favorites and
   // recipes on her shopping list stay. A meal that didn't come through is asked again later.
@@ -360,6 +387,30 @@ function MealsHome({ settings, setSettings, readOnly, who, creds, toast, meds, r
         }
       })
   }, [readOnly, creds, week]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  const getMore = async (meal) => {
+    if (readOnly || !creds || moreLeft(meal) <= 0 || more?.busy) return
+    setMore({ meal, busy: true })
+    try {
+      const have = [...saved, ...STARTER_RECIPES].map((r) => r.title)
+      const list = await fetchWeeklyRecipes({ creds, meds, diet, have, meal })
+      if (!list.length) throw new Error('No new recipes came back. Please try again later.')
+      const stamp = Date.now().toString(36)
+      const added = list.map((r) => cleanRecipe({ ...r, meal }, { week, id: `w-${week}-${meal}-${stamp}-${r.id}`, basis: r.basis }))
+      setSettings((s) => {
+        const keep = new Set([...favRecipesOf(s), ...weekPlanOf(s), ...pickIds])
+        const titles = new Set(added.map((r) => r.title.toLowerCase()))
+        const rest = recipesOf(s).filter((r) => !(r.week === week && mealOf(r) === meal && !keep.has(r.id)) && !titles.has(r.title.toLowerCase()))
+        const counts = { ...(s.recipeMore?.week === week ? s.recipeMore.counts : {}) }
+        counts[meal] = (counts[meal] || 0) + 1
+        return { ...s, recipes: [...added, ...rest].slice(0, 80), recipeMore: { week, counts } }
+      })
+      setMore(null)
+      toast(`${list.length} new ${MEALS.find((m) => m.key === meal)?.label.toLowerCase() || 'recipes'} added`)
+    } catch (e) {
+      setMore({ meal, error: e?.message || 'That didn’t work. Please try again later.' })
+    }
+  }
 
   // Checked on this phone too: recipes that clash with her medicines or health needs are left out.
   const fits = (r) => !recipeProblem(r, rules) && !dietProblem(r, diet)
@@ -413,7 +464,9 @@ function MealsHome({ settings, setSettings, readOnly, who, creds, toast, meds, r
         toast(on ? 'Added to Favorites' : 'Taken out of Favorites')
       }
   const plan = planOf(diet)
+  const about = aboutLine(diet)
   const needs = [
+    ...(about ? [{ key: 'about', label: readOnly ? 'About' : 'About you', note: `${about}.` }] : []),
     ...(plan.key !== 'none' ? [{ key: 'plan', label: `${plan.label.replace(/ \(.*\)/, '')} eating plan`, note: plan.note }] : []),
     ...CONDITIONS.filter((c) => diet.conditions.includes(c.key)),
     ...(diet.allergies.length || diet.other?.length
@@ -513,6 +566,26 @@ function MealsHome({ settings, setSettings, readOnly, who, creds, toast, meds, r
               {m.list.length
                 ? <RecipeList list={m.list} onOpen={setOpen} isFav={isFav} onStar={toggleFav} newWeek={week} suggestedBy={suggestedBy} starWord={starWord} />
                 : <p className="m-0 text-lg">None fit your needs right now. New ones come next week.</p>}
+              {!readOnly && creds && (() => {
+                const left = moreLeft(m.key)
+                const busy = more?.meal === m.key && more.busy
+                return (
+                  <div className="mt-4 rounded-2xl border-2 border-line p-4" data-testid={`more-${m.key}`}>
+                    {left > 0 ? (
+                      <>
+                        <p className="m-0 text-lg">Don’t like these? Tap ☆ on any you want to keep first. The rest are swapped out.</p>
+                        <button type="button" className={`${btnSecondary} mt-3`} disabled={busy || !!more?.busy} onClick={() => getMore(m.key)}>
+                          {busy ? 'Getting new recipes…' : `Get ${PER_MEAL} new ${m.label.toLowerCase()}`}
+                        </button>
+                        <p className="m-0 mt-2 text-base text-ink-soft">{left === 1 ? '1 more time' : `${left} more times`} this week.</p>
+                      </>
+                    ) : (
+                      <p className="m-0 text-lg">You’ve asked for new {m.label.toLowerCase()} twice this week. More come next week.</p>
+                    )}
+                    {more?.meal === m.key && more.error && <p className="m-0 mt-2 text-lg font-bold text-due-ink" role="alert">{more.error}</p>}
+                  </div>
+                )
+              })()}
             </Fold>
           )
         })}

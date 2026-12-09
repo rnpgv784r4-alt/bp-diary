@@ -84,6 +84,7 @@ export const CONDITIONS = [
   { key: 'gluten', label: 'Celiac disease or gluten-free', note: 'No wheat, barley, rye, regular bread, pasta or soy sauce.' },
   { key: 'chewing', label: 'Trouble chewing or swallowing', note: 'New recipes favor soft, tender foods.' },
   { key: 'vegetarian', label: 'Vegetarian (no meat or fish)', note: 'No meat, poultry or fish.' },
+  { key: 'stroke', label: 'Had a stroke or mini-stroke (TIA)', note: 'Recipes focus on stroke prevention: vegetables, fish, beans, whole grains and olive oil.' },
 ]
 // The eating plan her doctor recommended. Every recipe follows it, inside the sodium and carb limits.
 export const PLANS = [
@@ -124,7 +125,18 @@ const AVOID = {
   vegetarian: new RegExp(`${MEAT.source}|${FISH.source}|${SHELLFISH.source}`, 'i'),
 }
 
-export const blankDiet = () => ({ answered: false, plan: 'none', conditions: [], allergies: [], other: [], avoid: [], notes: '' })
+export const blankDiet = () => ({ answered: false, plan: 'none', conditions: [], allergies: [], other: [], avoid: [], notes: '', age: null, sex: '' })
+/** Age 18–110 or null; sex 'woman' | 'man' | '' (not given). Both optional. */
+export const cleanAge = (v) => { const n = Number(v); return Number.isInteger(n) && n >= 18 && n <= 110 ? n : null }
+export const cleanSex = (v) => (v === 'woman' || v === 'man' ? v : '')
+/** "70-year-old woman", "Man", "Age 70" or '' */
+export function aboutLine(d) {
+  const sex = d?.sex === 'woman' ? 'woman' : d?.sex === 'man' ? 'man' : ''
+  const age = cleanAge(d?.age)
+  if (age && sex) return `${age}-year-old ${sex}`
+  if (age) return `Age ${age}`
+  return sex ? sex[0].toUpperCase() + sex.slice(1) : ''
+}
 /** "strawberries, sesame" → ['strawberries', 'sesame'] */
 export const otherAllergies = (text) => [...new Set(String(text || '').split(/[,;\n]+/).map((x) => x.replace(/[^\p{L}\p{N} '-]/gu, '').trim().toLowerCase().slice(0, 30)).filter((x) => x.length >= 3))].slice(0, 10)
 const stem = (w) => w.replace(/(ies)$/, 'y').replace(/(es|s)$/, '')
@@ -137,6 +149,7 @@ export function dietOf(settings) {
   return {
     answered: !!d.answered, plan: PLANS.some((p) => p.key === d.plan) ? d.plan : 'none', conditions: keep(d.conditions, CONDITIONS), allergies: keep(d.allergies, ALLERGIES),
     other: otherAllergies((d.other || []).join(',')), avoid: otherAllergies((d.avoid || []).join(',')), notes: plain(d.notes, 500),
+    age: cleanAge(d.age), sex: cleanSex(d.sex),
   }
 }
 
@@ -244,6 +257,7 @@ export function basisLines(recipe, { diet = blankDiet(), meds = [], rules = [], 
     out.push(['Health needs', `${who || 'Their'}${who ? '’s' : ''} health needs, eating plan and allergies stay on ${who ? 'her' : 'their'} phone, so they weren’t used here.`])
   } else {
     const d = b || diet
+    if (aboutLine(d)) out.push(['About you', `${aboutLine(d)}.`])
     const plan = PLANS.find((p) => p.key === d.plan)
     if (plan && plan.key !== 'none') out.push(['Eating plan', `${plan.label.replace(/ \(.*\)/, '')}.`])
     const conds = CONDITIONS.filter((c) => (d.conditions || []).includes(c.key)).map((c) => (CARB_NOTE[c.key] ? `${c.label} (${CARB_NOTE[c.key]})` : c.label))
@@ -274,7 +288,7 @@ export function mealsShareOf(settings) {
   const st = settings.store
   return {
     v: 1,
-    diet: { plan: d.plan, conditions: d.conditions, allergies: d.allergies, other: d.other, avoid: d.avoid },
+    diet: { plan: d.plan, conditions: d.conditions, allergies: d.allergies, other: d.other, avoid: d.avoid, age: d.age, sex: d.sex },
     // Her own words stay on her phone, so they're taken out of each recipe's record too.
     recipes: recipesOf(settings).slice(0, 80).map((r) => (r.basis ? { ...r, basis: { ...r.basis, notes: '' } } : r)),
     favRecipes: favRecipesOf(settings).slice(0, 40),
@@ -482,6 +496,7 @@ export async function fetchWeeklyRecipes({ creds, meds = [], have = [], diet = b
     meds: meds.map((m) => plain(m?.name, 80)).filter(Boolean).slice(0, 30),
     have: have.map((t) => plain(t, 80)).slice(-40),
     plan: diet.plan || 'none', conditions: diet.conditions, allergies: diet.allergies, other: diet.other || [], avoid: diet.avoid || [], notes: diet.notes || '',
+    ...(cleanAge(diet.age) ? { age: cleanAge(diet.age) } : {}), ...(cleanSex(diet.sex) ? { sex: cleanSex(diet.sex) } : {}),
     ...(pantry ? { pantry: pantry.map((t) => plain(t, 40)).filter(Boolean).slice(0, 30) } : {}),
     ...(MEAL_KEYS.includes(meal) ? { meal } : {}),
   })
@@ -489,6 +504,7 @@ export async function fetchWeeklyRecipes({ creds, meds = [], have = [], diet = b
   // Remember exactly what was sent, to show on the recipe ("How this recipe was picked").
   const basis = {
     plan: diet.plan || 'none', conditions: diet.conditions, allergies: diet.allergies, other: diet.other || [], avoid: diet.avoid || [],
+    age: cleanAge(diet.age), sex: cleanSex(diet.sex),
     notes: plain(diet.notes || '', 200), meds: meds.map((m) => plain(m?.name, 80)).filter(Boolean).slice(0, 30),
     ...(pantry ? { pantry: pantry.map((t) => plain(t, 40)).filter(Boolean).slice(0, 30) } : {}),
   }
