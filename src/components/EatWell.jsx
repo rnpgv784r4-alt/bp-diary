@@ -848,7 +848,7 @@ function RecipeSheet({ recipe: r, store, note, toast, onClose, fav, onFav, sugge
 /** A Nutrition Facts label (per serving, estimated), laid out like the one on food packages. */
 function NutritionFacts({ r }) {
   if (!hasFacts(r)) {
-    return <p className="m-0 mt-3 text-base text-ink-soft" data-testid="nutrition-none">Full Nutrition Facts aren’t available for this older recipe. New recipes include them.</p>
+    return <p className="m-0 mt-3 text-base text-ink-soft" data-testid="nutrition-none">Nutrition Facts for this recipe are being worked out. Check back in a minute.</p>
   }
   return (
     <Fold id="nutrition" headingId="nutrition-h" level={3} className="mt-4" bodyClass="px-3 pb-3"

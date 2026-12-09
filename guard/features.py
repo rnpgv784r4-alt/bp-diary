@@ -203,6 +203,8 @@ CHECKS = [
     ('Meals: saturated fat and added-sugar limits', 'lib/recipes.js', 'export const ADDED_SUGAR_LIMIT_DIABETES'),
     ('Meals: dietitian referral note (Medicare)', C + 'EatWell.jsx', 'data-testid="dietitian-note"'),
     ('Server: recipes include Nutrition Facts', '../supabase/functions/notify-family/index.ts', 'export function nutritionOf'),
+    ('Older recipes get Nutrition Facts filled in', 'lib/factsBackfill.js', 'export function useFactsBackfill'),
+    ('Server: Nutrition Facts for older recipes', '../supabase/functions/notify-family/index.ts', 'async function handleFacts'),
     ('Meals: family can suggest favorites', C + 'EatWell.jsx', 'Suggested by'),
     ('Family recipe suggestions synced', 'lib/sync.js', "rpc('pick_recipe'"),
     ('Server SQL: pick_recipe and owner_drop_pick', '../supabase/schema.sql', 'create or replace function public.owner_drop_pick'),

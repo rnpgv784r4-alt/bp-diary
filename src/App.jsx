@@ -46,6 +46,7 @@ import MyMeds from './components/MyMeds.jsx'
 import { sendFamilyInvite } from './lib/share.js'
 import { syncAvailable } from './lib/supabase.js'
 import { useMedReview } from './lib/medReview.js'
+import { useFactsBackfill } from './lib/factsBackfill.js'
 import { bestStreak, currentStreak, dayComplete, latestFor } from './lib/streak.js'
 
 const TABS = [
@@ -103,6 +104,8 @@ function Diary({ profile, theme, onProfiles, onStopFollowing }) {
       }
     } catch { /* the toast is enough */ }
   } })
+  // Older recipes get their Nutrition Facts filled in, in the background.
+  useFactsBackfill({ settings, setSettings, creds: fam.scanCreds, readOnly })
 
   // Once, after the two-readings update: tell family phones that alerts now come as one update
   // with the average. Tried again on later visits until the server confirms it went out.

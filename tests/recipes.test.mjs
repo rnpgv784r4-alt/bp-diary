@@ -241,3 +241,14 @@ import { nutritionOf } from '../supabase/functions/notify-family/index.ts'
   assert.match(recipePrompt([], [], { meal: 'dinner', conditions: ['diabetes'] }), /added sugars under 6 g/)
   console.log('nutrition facts: passed')
 }
+
+// ---- Nutrition Facts for older recipes (Dec 9)
+import { cleanFacts, cleanFactsRecipes, factsPrompt } from '../supabase/functions/notify-family/index.ts'
+{
+  const rs = cleanFactsRecipes([{ id: 'a', title: 'Avocado toast', servings: 2, items: ['2 slices Bread', '1 Avocado'] }, { id: 'b', title: 'No items', items: [] }])
+  assert.equal(rs.length, 1)
+  assert.match(factsPrompt(rs), /- a \| Avocado toast \| serves 2 \| 2 slices Bread; 1 Avocado/)
+  assert.deepEqual(cleanFacts({ recipes: [{ id: 'a', fatG: 14.2, satFatG: 2.4, cholMg: 33, fiberG: 8, sugarG: 3, addedSugarG: 1, proteinG: 20 }, { id: 'zzz', fatG: 1 }] }, ['a']),
+    { a: { fatG: 14, satFatG: 2.5, cholMg: 35, fiberG: 8, sugarG: 3, addedSugarG: 1, proteinG: 20 } })
+  console.log('older recipe facts: passed')
+}

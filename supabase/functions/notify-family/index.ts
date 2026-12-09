@@ -1033,6 +1033,107 @@ async function handleReview(body) {
   return reply(200, { ok: true, flagged: cleanReview(use.input, recipes.map((r) => r.id)) })
 }
 
+// ------------------------------------------------ nutrition facts backfill ----
+// Recipes saved before Dec 9 have only sodium and carbs. Her phone sends them (name, servings,
+// ingredients with amounts) and gets per-serving Nutrition Facts estimates back.
+export const FACTS_TOOL = {
+  name: 'record_facts',
+  description: 'Record estimated per-serving Nutrition Facts for each recipe.',
+  input_schema: {
+    type: 'object',
+    properties: {
+      recipes: {
+        type: 'array',
+        items: {
+          type: 'object',
+          properties: {
+            id: { type: 'string', description: 'The recipe id exactly as given.' },
+            fatG: { type: 'number' }, satFatG: { type: 'number' }, cholMg: { type: 'integer' },
+            fiberG: { type: 'number' }, sugarG: { type: 'number' }, addedSugarG: { type: 'number' }, proteinG: { type: 'number' },
+          },
+          required: ['id', 'fatG', 'satFatG', 'cholMg', 'fiberG', 'sugarG', 'addedSugarG', 'proteinG'],
+        },
+      },
+    },
+    required: ['recipes'],
+  },
+}
+
+export function cleanFactsRecipes(list) {
+  const t = (v, n) => String(v ?? '').replace(/[\u0000-\u001f<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n)
+  return (Array.isArray(list) ? list : []).slice(0, 40).map((r) => ({
+    id: t(r?.id, 80), title: t(r?.title, 80),
+    servings: Math.min(12, Math.max(1, Math.round(Number(r?.servings) || 2))),
+    items: (Array.isArray(r?.items) ? r.items : []).slice(0, 15).map((x) => t(x, 90)).filter(Boolean),
+  })).filter((r) => r.id && r.title && r.items.length)
+}
+
+export function factsPrompt(recipes) {
+  return [
+    'For each recipe below, estimate the Nutrition Facts for ONE serving from typical U.S. nutrition data for the ingredients and amounts as listed: total fat (g), saturated fat (g), cholesterol (mg), dietary fiber (g), total sugars (g), added sugars (g: honey, syrup, sugar; not the natural sugar in fruit or milk) and protein (g).',
+    'Recipes (id | name | servings | ingredients):',
+    ...recipes.map((r) => `- ${r.id} | ${r.title} | serves ${r.servings} | ${r.items.join('; ')}`),
+    'Call record_facts right away with one entry per recipe. Do not write anything else.',
+  ].join('\n')
+}
+
+export function cleanFacts(input, ids) {
+  const ok = new Set(ids)
+  const out = {}
+  for (const f of Array.isArray(input?.recipes) ? input.recipes : []) {
+    const id = typeof f?.id === 'string' ? f.id.trim() : ''
+    if (!ok.has(id) || out[id]) continue
+    const facts = nutritionOf(f)
+    if (Object.keys(facts).length) out[id] = facts
+  }
+  return out
+}
+
+async function handleFacts(body) {
+  const { code, ownerKey, deviceKey } = body
+  const family = typeof code === 'string' && typeof ownerKey === 'string'
+  const device = !family && typeof deviceKey === 'string' && deviceKey.length >= 20 && deviceKey.length <= 80
+  const recipes = cleanFactsRecipes(body.recipes)
+  if ((!family && !device) || !recipes.length) return reply(400, { error: 'bad request' })
+  const apiKey = (Deno.env.get('ANTHROPIC_API_KEY') || '').trim()
+  if (!apiKey) return reply(503, { error: 'not_configured' })
+  const gate = family
+    ? await rpc('bp_scan_job', { p_code: code, p_owner_key: ownerKey })
+    : await rpc('bp_scan_device', { p_device_key: deviceKey })
+  if (gate === 'not_allowed') return reply(403, { error: 'not_allowed' })
+  if (gate === 'limit') return reply(429, { error: 'limit' })
+  if (gate === 'busy') return reply(429, { error: 'busy' })
+  if (gate !== 'ok') return reply(500, { error: 'failed' })
+  let res
+  try {
+    res = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: { 'x-api-key': apiKey, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
+      body: JSON.stringify({
+        model: Deno.env.get('RECIPE_MODEL') || Deno.env.get('SCAN_MODEL') || 'claude-sonnet-5-5',
+        max_tokens: 8000,
+        tools: [FACTS_TOOL],
+        messages: [{ role: 'user', content: factsPrompt(recipes) }],
+      }),
+      signal: AbortSignal.timeout(120_000),
+    })
+  } catch (e) {
+    console.error('facts helper unreachable', String(e?.message || e).slice(0, 200))
+    return reply(502, { error: 'failed' })
+  }
+  const data = await res.json().catch(() => null)
+  if (!res.ok) {
+    console.error('facts helper error', res.status, data?.error?.type, data?.error?.message)
+    return reply(502, { error: 'failed' })
+  }
+  const use = Array.isArray(data?.content) ? data.content.find((c) => c.type === 'tool_use' && c.name === 'record_facts') : null
+  if (!use) {
+    console.error('facts helper gave no answer', data?.stop_reason)
+    return reply(502, { error: 'failed' })
+  }
+  return reply(200, { ok: true, facts: cleanFacts(use.input, recipes.map((r) => r.id)) })
+}
+
 // --------------------------------------------------------- store finder ----
 // Grocery stores near a rough spot (the phone rounds location to about half a mile) or a ZIP code.
 // Data: OpenStreetMap. ZIP → place via Nominatim; stores via Overpass (3 public servers tried in turn),
@@ -1389,6 +1490,7 @@ export async function handle(req) {
     }
 
     if (body?.action === 'review') return await handleReview(body)
+    if (body?.action === 'facts') return await handleFacts(body)
     if (body?.action === 'diet') {
       return await handleDiet(body)
     }
