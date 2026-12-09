@@ -3,7 +3,7 @@ import { medsOf } from '../lib/meds.js'
 import {
   ALLERGIES, CONDITIONS, PLANS, STARTER_RECIPES, planOf, cleanRecipe, dietOf, dietProblem, fetchWeeklyRecipes, findStores, groupedList, readDiet,
   basisLines, combineRecipes, tidyRecipe, costOf, fetchPrices, weekPlanOf, hasItem, itemKey, medRules, money, otherAllergies, pantryItems, priceOf, recipeNote, recipeProblem, recipesOf, shoppingText, weekOf,
-  MEALS, MEAL_KEYS, PER_MEAL, favRecipesOf, mealOf, mealShelf, rotateRecipes, aboutLine, cleanAge, cleanSex,
+  MEALS, MEAL_KEYS, PER_MEAL, favRecipesOf, mealOf, mealShelf, rotateRecipes, haveFor, swappedOf, aboutLine, cleanAge, cleanSex,
 } from '../lib/recipes.js'
 import Fold from './Fold.jsx'
 import { reviewFlagsOf } from '../lib/medReview.js'
@@ -363,9 +363,8 @@ function MealsHome({ settings, setSettings, readOnly, who, creds, toast, meds, r
     asked.current = true
     const got = settings.recipeGot?.week === week ? settings.recipeGot.meals || [] : []
     const missing = MEAL_KEYS.filter((m) => !got.includes(m))
-    const have = [...saved, ...STARTER_RECIPES].map((r) => r.title)
     setStatus('loading')
-    Promise.allSettled(missing.map((meal) => fetchWeeklyRecipes({ creds, meds, diet, have, meal }).then((list) => ({ meal, list }))))
+    Promise.allSettled(missing.map((meal) => fetchWeeklyRecipes({ creds, meds, diet, have: haveFor(meal, saved, STARTER_RECIPES), meal }).then((list) => ({ meal, list }))))
       .then((results) => {
         const ok = results.filter((x) => x.status === 'fulfilled' && x.value.list.length).map((x) => x.value)
         const added = ok.flatMap(({ meal, list }) => list.map((r) => cleanRecipe({ ...r, meal }, { week, id: `w-${week}-${meal}-${r.id}`, basis: r.basis })))
@@ -393,8 +392,9 @@ function MealsHome({ settings, setSettings, readOnly, who, creds, toast, meds, r
     if (readOnly || !creds || moreLeft(meal) <= 0 || more?.busy) return
     setMore({ meal, busy: true })
     try {
-      const have = [...saved, ...STARTER_RECIPES].map((r) => r.title)
-      const list = await fetchWeeklyRecipes({ creds, meds, diet, have, meal })
+      const swapped = swappedOf(settings, week)
+      const shown = shelves.find((x) => x.key === meal)?.list || []
+      const list = await fetchWeeklyRecipes({ creds, meds, diet, have: haveFor(meal, saved, STARTER_RECIPES, [...swapped, ...shown.map((r) => r.title)]), meal })
       if (!list.length) throw new Error('No new recipes came back. Please try again later.')
       const stamp = Date.now().toString(36)
       const added = list.map((r) => cleanRecipe({ ...r, meal }, { week, id: `w-${week}-${meal}-${stamp}-${r.id}`, basis: r.basis }))
@@ -402,9 +402,12 @@ function MealsHome({ settings, setSettings, readOnly, who, creds, toast, meds, r
         const keep = new Set([...favRecipesOf(s), ...weekPlanOf(s), ...pickIds])
         const titles = new Set(added.map((r) => r.title.toLowerCase()))
         const rest = recipesOf(s).filter((r) => !(r.week === week && mealOf(r) === meal && !keep.has(r.id)) && !titles.has(r.title.toLowerCase()))
+        // What was on the shelf and not kept doesn't come back this week (built-in ones included).
+        const out = shown.filter((r) => !keep.has(r.id)).map((r) => r.title)
+        const swappedNow = [...new Set([...swappedOf(s, week), ...out])].slice(0, 100)
         const counts = { ...(s.recipeMore?.week === week ? s.recipeMore.counts : {}) }
         counts[meal] = (counts[meal] || 0) + 1
-        return { ...s, recipes: [...added, ...rest].slice(0, 80), recipeMore: { week, counts } }
+        return { ...s, recipes: [...added, ...rest].slice(0, 80), recipeMore: { week, counts }, recipeSwapped: { week, titles: swappedNow } }
       })
       setMore(null)
       toast(`${list.length} new ${MEALS.find((m) => m.key === meal)?.label.toLowerCase() || 'recipes'} added`)
@@ -437,7 +440,7 @@ function MealsHome({ settings, setSettings, readOnly, who, creds, toast, meds, r
   }
   const favList = [...favIds, ...pickIds.filter((id) => !favIds.includes(id))]
     .map((id) => all.find((r) => r.id === id) || pickedRecipe(id)).filter((r) => r && fits(r))
-  const shelves = MEALS.map((m) => ({ ...m, list: mealShelf({ recipes: saved, starters: STARTER_RECIPES, meal: m.key, fits, week }) }))
+  const shelves = MEALS.map((m) => ({ ...m, list: mealShelf({ recipes: saved, starters: STARTER_RECIPES, meal: m.key, fits, week, skip: swappedOf(settings, week) }) }))
   const isFav = (r) => favIds.includes(r.id) || pickIds.includes(r.id)
   const starWord = readOnly ? `Add to ${who ? `${who}’s ` : ''}Favorites` : 'Add to Favorites'
   // A star keeps a recipe in Favorites (and keeps it when the week's recipes change).

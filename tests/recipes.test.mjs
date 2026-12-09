@@ -171,7 +171,7 @@ console.log('prices: passed')
 // ---- recipes for each meal (Dec 8)
 {
   const p = recipePrompt([], [], { meal: 'dessert' })
-  assert.match(p, /^Write 4 new heart-healthy light dessert recipes/)
+  assert.match(p, /^Write 5 new heart-healthy light dessert recipes/)
   assert.match(p, /Set meal to "dessert"/)
   assert.match(recipePrompt([], [], { meal: 'breakfast' }), /No bacon, sausage/)
   assert.match(recipePrompt([], [], {}), /^Write 3 new heart-healthy dinner, lunch or breakfast recipes/)

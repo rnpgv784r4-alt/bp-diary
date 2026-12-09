@@ -190,6 +190,20 @@ export function mealOf(r) {
   return 'dinner'
 }
 
+/** Titles she swapped out with "Get 4 new" this week. */
+export const swappedOf = (settings, week) => (settings?.recipeSwapped?.week === week && Array.isArray(settings.recipeSwapped.titles) ? settings.recipeSwapped.titles : [])
+
+/** Names sent so new recipes differ: this meal's first (what she has, built-in, swapped out), then the rest. */
+export function haveFor(meal, recipes, starters, swapped = []) {
+  const all = [...recipes, ...starters]
+  const titles = [
+    ...all.filter((r) => mealOf(r) === meal).map((r) => r.title),
+    ...swapped,
+    ...all.filter((r) => mealOf(r) !== meal).map((r) => r.title),
+  ]
+  return [...new Set(titles)].slice(0, 80)
+}
+
 /** Recipe ids she starred. Recipes she saved before stars existed count as favorites. */
 export function favRecipesOf(settings) {
   if (Array.isArray(settings?.favRecipes)) return settings.favRecipes.filter((x) => typeof x === 'string')
@@ -200,13 +214,15 @@ export function favRecipesOf(settings) {
  * One meal's shelf: the newest week's recipes for that meal, topped up to 4 with older weekly
  * recipes, then built-in ones (a different order each week).
  */
-export function mealShelf({ recipes, starters, meal, fits, week }) {
-  const weekly = recipes.filter((r) => r.week && mealOf(r) === meal && fits(r)).sort((a, b) => (a.week < b.week ? 1 : a.week > b.week ? -1 : 0))
+export function mealShelf({ recipes, starters, meal, fits, week, skip = [] }) {
+  // skip: titles she swapped out this week ("Get 4 new"), so they don't come back to fill the shelf.
+  const gone = new Set(skip.map((t) => String(t).toLowerCase()))
+  const weekly = recipes.filter((r) => r.week && mealOf(r) === meal && fits(r) && !gone.has(r.title.toLowerCase())).sort((a, b) => (a.week < b.week ? 1 : a.week > b.week ? -1 : 0))
   const newest = weekly[0]?.week
   const shelf = weekly.filter((r) => r.week === newest)
   const titles = new Set(shelf.map((r) => r.title.toLowerCase()))
   const extra = weekly.filter((r) => r.week !== newest)
-  const base = starters.filter((r) => mealOf(r) === meal && fits(r))
+  const base = starters.filter((r) => mealOf(r) === meal && fits(r) && !gone.has(r.title.toLowerCase()))
   const turn = base.length ? Math.floor(Date.parse(`${week || weekOf()}T00:00:00Z`) / 604800000) % base.length : 0
   for (const r of [...extra, ...base.slice(turn), ...base.slice(0, turn)]) {
     if (shelf.length >= PER_MEAL) break

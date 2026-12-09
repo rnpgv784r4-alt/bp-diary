@@ -678,7 +678,8 @@ export function voice(text, sex) {
 }
 
 export function recipePrompt(meds = [], have = [], { plan = 'none', conditions = [], allergies = [], other = [], avoid = [], notes = '', pantry = null, meal = null, age = null, sex = '' } = {}) {
-  const n = pantry ? 2 : meal ? 4 : 3
+  // One spare for each meal batch: if one doesn't pass her health rules, 4 are still left.
+  const n = pantry ? 2 : meal ? 5 : 3
   return voice([
     pantry
       ? `Suggest ${n} heart-healthy meals she can make mostly from what is already in her kitchen: ${pantry.join(', ')}. Use mainly those items. You may add up to 3 common items she may need to buy; put "(buy)" after their names. If an item she has is salty (for example regular canned soup, deli meat or soy sauce), leave it out.`
@@ -696,7 +697,7 @@ export function recipePrompt(meds = [], have = [], { plan = 'none', conditions =
     meds.length
       ? `Her medicines are: ${meds.join(', ')}. Leave out any food that is known to interact with these medicines (for example grapefruit with some statins and calcium channel blockers, or potassium salt substitutes with ACE inhibitors, ARBs or potassium-sparing diuretics). If you are unsure about a food, leave it out.`
       : 'She has not listed her medicines, so avoid grapefruit and salt substitutes.',
-    !pantry && have.length ? `She already has these recipes, so make different ones: ${have.join('; ')}.` : '',
+    !pantry && have.length ? `She already has or has seen these recipes. Make different dishes, not the same dish under another name: ${have.join('; ')}.` : '',
     pantry ? 'Set meal to breakfast, lunch, dinner, snack or dessert for each one.' : '',
     'Call record_recipes right away with all of them. Do not write anything before or after it; keep each summary to one sentence.',
   ].filter(Boolean).join('\n'), sex)
@@ -774,7 +775,7 @@ async function handleRecipes(body) {
   if ((!family && !device) || (family && (code.length > 40 || ownerKey.length > 80))) return reply(400, { error: 'bad request' })
   const clip = (a, n) => (Array.isArray(a) ? a : []).filter((x) => typeof x === 'string').map((x) => x.replace(/[\u0000-\u001f<>]/g, ' ').trim().slice(0, 80)).filter(Boolean).slice(0, n)
   const meds = clip(body.meds, 30)
-  const have = clip(body.have, 40)
+  const have = clip(body.have, 80).map((x) => x.slice(0, 80))
   const plan = typeof body.plan === 'string' && body.plan in PLAN_PROMPTS ? body.plan : 'none'
   const conditions = clip(body.conditions, 10).filter((c) => c in DIET_PROMPTS)
   const allergies = clip(body.allergies, 10).filter((a) => a in ALLERGY_NAMES)

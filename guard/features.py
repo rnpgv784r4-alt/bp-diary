@@ -197,6 +197,7 @@ CHECKS = [
     ('Meals re-reviewed when medicines change', 'lib/medReview.js', 'export function useMedReview'),
     ('Notice: Meals updated after medicine changes', 'lib/medReview.js', 'Meals updated after reviewing your medicine changes'),
     ('Server: medicine review action', '../supabase/functions/notify-family/index.ts', 'async function handleReview'),
+    ('Meals: swapped-out recipes stay gone that week', 'lib/recipes.js', 'export const swappedOf'),
     ('Meals: family can suggest favorites', C + 'EatWell.jsx', 'Suggested by'),
     ('Family recipe suggestions synced', 'lib/sync.js', "rpc('pick_recipe'"),
     ('Server SQL: pick_recipe and owner_drop_pick', '../supabase/schema.sql', 'create or replace function public.owner_drop_pick'),
