@@ -3,10 +3,11 @@ import { medsOf } from '../lib/meds.js'
 import {
   ALLERGIES, CONDITIONS, PLANS, STARTER_RECIPES, planOf, cleanRecipe, dietOf, dietProblem, fetchWeeklyRecipes, findStores, groupedList, readDiet,
   basisLines, combineRecipes, tidyRecipe, costOf, fetchPrices, weekPlanOf, hasItem, itemKey, medRules, money, otherAllergies, pantryItems, priceOf, recipeNote, recipeProblem, recipesOf, shoppingText, weekOf,
-  MEALS, MEAL_KEYS, PER_MEAL, favRecipesOf, mealOf, mealShelf, rotateRecipes, haveFor, swappedOf, factRows, hasFacts, aboutLine, cleanAge, cleanSex,
+  SEARCHES_PER_DAY, searchesLeft, MEALS, MEAL_KEYS, PER_MEAL, favRecipesOf, mealOf, mealShelf, rotateRecipes, haveFor, swappedOf, factRows, hasFacts, aboutLine, cleanAge, cleanSex,
 } from '../lib/recipes.js'
 import Fold from './Fold.jsx'
 import { reviewFlagsOf } from '../lib/medReview.js'
+import { dayKey } from '../lib/dates.js'
 import { CheckIcon, ChevronIcon, ShareIcon } from './Icons.jsx'
 import Sheet from './Sheet.jsx'
 import { btnPrimary, btnSecondary, field } from './ui.js'
@@ -351,6 +352,12 @@ function MealsHome({ settings, setSettings, readOnly, who, creds, toast, meds, r
   // "Get 4 new": up to 2 times a week for each meal. Starred recipes (and ones on her list) stay.
   const MORE_PER_WEEK = 2
   const [more, setMore] = useState(null) // null | { meal, busy } | { meal, error }
+  // "What are you in the mood for?": 2 searches a day; results show in their own fold until the
+  // next search (starred ones stay in Favorites).
+  const [query, setQuery] = useState('')
+  const [searching, setSearching] = useState(null) // null | 'busy' | { error }
+  const today = dayKey()
+  const searchLeft = searchesLeft(settings, today)
   const moreLeft = (meal) => MORE_PER_WEEK - (settings.recipeMore?.week === week ? settings.recipeMore.counts?.[meal] || 0 : 0)
 
   // Once a week: ask for 4 new recipes for each meal. They replace last week's; favorites and
@@ -413,6 +420,33 @@ function MealsHome({ settings, setSettings, readOnly, who, creds, toast, meds, r
       toast(`${list.length} new ${MEALS.find((m) => m.key === meal)?.label.toLowerCase() || 'recipes'} added`)
     } catch (e) {
       setMore({ meal, error: e?.message || 'That didn’t work. Please try again later.' })
+    }
+  }
+
+  const runSearch = async (e) => {
+    e.preventDefault()
+    const q = query.trim().slice(0, 80)
+    if (!q || readOnly || !creds || searchLeft <= 0 || searching === 'busy') return
+    setSearching('busy')
+    try {
+      const list = await fetchWeeklyRecipes({ creds, meds, diet, have: haveFor('dinner', saved, STARTER_RECIPES), craving: q })
+      const stamp = Date.now().toString(36)
+      const added = list.map((r) => cleanRecipe(r, { id: `q-${stamp}-${r.id}`.slice(0, 60), basis: r.basis }))
+      try { localStorage.setItem('bpdiary.fold.meals-search', '1') } catch { /* opens closed */ }
+      setSettings((s) => {
+        const keep = new Set([...favRecipesOf(s), ...weekPlanOf(s)])
+        const used = (s.recipeSearch?.day === today ? s.recipeSearch.used || 0 : 0) + 1
+        return {
+          ...s,
+          // The last search's recipes go, unless she starred them or put them on her list.
+          recipes: [...added, ...recipesOf(s).filter((r) => !String(r.id).startsWith('q-') || keep.has(r.id))].slice(0, 80),
+          recipeSearch: { day: today, used, query: q, ids: added.map((r) => r.id), at: Date.now() },
+        }
+      })
+      setQuery('')
+      setSearching(null)
+    } catch (err) {
+      setSearching({ error: err?.message || 'That didn’t work. Please try again.' })
     }
   }
 
@@ -581,7 +615,45 @@ function MealsHome({ settings, setSettings, readOnly, who, creds, toast, meds, r
       {!readOnly && <p className="m-0 mb-3 text-base text-ink-soft">{PER_MEAL} new recipes for each meal every week, made for your health needs. Tap ☆ to keep one in Favorites.</p>}
       {status === 'loading' && <p className="m-0 mb-3 text-lg" role="status">Getting this week’s new recipes…</p>}
       {status?.error && <p className="m-0 mb-3 text-lg text-ink-soft" role="status">{status.error}</p>}
+      {!readOnly && creds && (
+        <form onSubmit={runSearch} role="search" className="mb-4" data-testid="meal-search">
+          <label htmlFor="meal-search-q" className="sr-only">What are you in the mood for?</label>
+          <div className="relative">
+            <svg aria-hidden="true" viewBox="0 0 24 24" className="pointer-events-none absolute left-4 top-1/2 size-6 -translate-y-1/2 text-ink-soft" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round">
+              <circle cx="10.5" cy="10.5" r="6.5" /><path d="M15.5 15.5 21 21" />
+            </svg>
+            <input id="meal-search-q" type="search" enterKeyHint="search" autoComplete="off" maxLength={80}
+              className={`${field} !pl-12`} placeholder="What are you in the mood for?"
+              value={query} onChange={(e) => setQuery(e.target.value)} disabled={searching === 'busy' || searchLeft <= 0} />
+          </div>
+          {searchLeft > 0 && (
+            <button type="submit" className={`${btnPrimary} mt-2`} disabled={!query.trim() || searching === 'busy'}>
+              {searching === 'busy' ? 'Finding recipes…' : 'Find recipes'}
+            </button>
+          )}
+          <p className="m-0 mt-2 text-base text-ink-soft">
+            {searchLeft > 0
+              ? `${searchLeft === 1 ? '1 search' : `${searchLeft} searches`} left today. Every recipe is checked against your health needs and medicines.`
+              : `You’ve used today’s ${SEARCHES_PER_DAY} searches. You can search again tomorrow.`}
+          </p>
+          {searching === 'busy' && <p className="m-0 mt-2 text-lg font-bold" role="status">Finding recipes… this can take up to a minute.</p>}
+          {searching?.error && <p className="m-0 mt-2 text-lg font-bold text-due-ink" role="alert">{searching.error}</p>}
+        </form>
+      )}
       <div data-testid="meal-folds">
+        {!readOnly && settings.recipeSearch?.query && (() => {
+          const rs = settings.recipeSearch
+          const list = (rs.ids || []).map((id) => all.find((r) => r.id === id)).filter((r) => r && fits(r))
+          return (
+            <Fold key={rs.at || rs.query} id="meals-search" headingId="meals-search-h" level={3} className="mb-3" bodyClass="px-3 pb-4"
+              title={`🔍 “${rs.query}”`} summary={list.length ? `${list.length === 1 ? '1 recipe' : `${list.length} recipes`} that fit your needs` : 'Nothing fit your needs'}>
+              {list.length
+                ? <RecipeList list={list} onOpen={setOpen} isFav={isFav} onStar={toggleFav} suggestedBy={suggestedBy} starWord={starWord} />
+                : <p className="m-0 text-lg" data-testid="search-none">Nothing for “{rs.query}” fits your health needs. Try a different food.</p>}
+              <p className="m-0 mt-3 text-base text-ink-soft">Tap ☆ to keep one. These are replaced by your next search.</p>
+            </Fold>
+          )
+        })()}
         <Fold id="meals-fav" headingId="meals-fav-h" level={3} className="mb-3" bodyClass="px-3 pb-4" title="⭐ Favorites"
           summary={favList.length ? `${favList.length} saved` : 'None yet'}>
           {favList.length

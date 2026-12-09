@@ -684,14 +684,16 @@ export function voice(text, sex) {
   return text.replace(/\bShe\b/g, S).replace(/\bshe\b/g, s).replace(/\bHer\b/g, P).replace(/\bher\b/g, p)
 }
 
-export function recipePrompt(meds = [], have = [], { plan = 'none', conditions = [], allergies = [], other = [], avoid = [], notes = '', pantry = null, meal = null, age = null, sex = '' } = {}) {
+export function recipePrompt(meds = [], have = [], { plan = 'none', conditions = [], allergies = [], other = [], avoid = [], notes = '', pantry = null, meal = null, age = null, sex = '', craving = '' } = {}) {
   // One spare for each meal batch: if one doesn't pass her health rules, 4 are still left.
   const n = pantry ? 2 : meal ? 5 : 3
   return voice([
-    pantry
+    craving
+      ? `She is in the mood for: "${craving}". Write ${n} different recipes that satisfy that craving, made to fit every rule below. If that food can't fit as it is (for example fried, cured or very salty foods), make the closest heart-healthy version and say so in the summary. ${personLine(age, sex, conditions)}`
+      : pantry
       ? `Suggest ${n} heart-healthy meals she can make mostly from what is already in her kitchen: ${pantry.join(', ')}. Use mainly those items. You may add up to 3 common items she may need to buy; put "(buy)" after their names. If an item she has is salty (for example regular canned soup, deli meat or soy sauce), leave it out.`
       : `Write ${n} new heart-healthy ${meal ? MEAL_PROMPTS[meal] : 'dinner, lunch or breakfast recipes.'} ${personLine(age, sex, conditions)}${meal ? ` Set meal to "${meal}" on each one. Make the ${n} recipes different from each other.` : ''}`,
-    pantry ? personLine(age, sex, conditions) : '',
+    pantry && !craving ? personLine(age, sex, conditions) : '',
     PLAN_PROMPTS[plan] || PLAN_PROMPTS.none,
     `Each serving must have under ${RECIPE_SODIUM_LIMIT - 100} mg of sodium. Add no salt at all, and use no salt substitutes (no potassium chloride, NoSalt, Nu-Salt or "lite" salt).`,
     'Use only ingredients sold in an ordinary U.S. supermarket. Say "no salt added", "unsalted" or "low sodium" for canned goods, broth and nuts. Avoid soy sauce, bouillon, cured or deli meats, pickles, cheese-heavy dishes and seasoning blends that contain salt. Never use licorice.',
@@ -706,7 +708,7 @@ export function recipePrompt(meds = [], have = [], { plan = 'none', conditions =
       ? `Her medicines are: ${meds.join(', ')}. Leave out any food that is known to interact with these medicines (for example grapefruit with some statins and calcium channel blockers, or potassium salt substitutes with ACE inhibitors, ARBs or potassium-sparing diuretics). If you are unsure about a food, leave it out.`
       : 'She has not listed her medicines, so avoid grapefruit and salt substitutes.',
     !pantry && have.length ? `She already has or has seen these recipes. Make different dishes, not the same dish under another name: ${have.join('; ')}.` : '',
-    pantry ? 'Set meal to breakfast, lunch, dinner, snack or dessert for each one.' : '',
+    pantry || craving ? 'Set meal to breakfast, lunch, dinner, snack or dessert for each one.' : '',
     'Call record_recipes right away with all of them. Do not write anything before or after it; keep each summary to one sentence.',
   ].filter(Boolean).join('\n'), sex)
 }
@@ -811,6 +813,8 @@ async function handleRecipes(body) {
   const other = clip(body.other, 10).map((x) => x.replace(/[^\p{L}\p{N} '-]/gu, '').trim().toLowerCase().slice(0, 30)).filter((x) => x.length >= 3)
   const pantry = Array.isArray(body.pantry) ? clip(body.pantry, 30).map((x) => x.slice(0, 40)) : null
   const meal = !pantry && typeof body.meal === 'string' && body.meal in MEAL_PROMPTS ? body.meal : null
+  // "What are you in the mood for?" (Meals search): a short food name she typed.
+  const craving = !pantry && !meal && typeof body.craving === 'string' ? body.craving.replace(/[\u0000-\u001f<>"]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80) : ''
   const age = Number.isInteger(body.age) && body.age >= 18 && body.age <= 110 ? body.age : null
   const sex = body.sex === 'woman' || body.sex === 'man' ? body.sex : ''
   if (pantry && !pantry.length) return reply(400, { error: 'bad request' })
@@ -834,7 +838,7 @@ async function handleRecipes(body) {
         model: Deno.env.get('RECIPE_MODEL') || Deno.env.get('SCAN_MODEL') || 'claude-sonnet-5-5',
         max_tokens: 12000, // Dec 9: 6000 ran out mid-answer for a lunch batch (stop_reason max_tokens)
         tools: [RECIPE_TOOL],
-        messages: [{ role: 'user', content: recipePrompt(meds, have, { plan, conditions, allergies, other, avoid, notes, pantry, meal, age, sex }) }],
+        messages: [{ role: 'user', content: recipePrompt(meds, have, { plan, conditions, allergies, other, avoid, notes, pantry, meal, age, sex, craving }) }],
       }),
       signal: AbortSignal.timeout(120_000),
     })
@@ -848,7 +852,9 @@ async function handleRecipes(body) {
     return reply(502, { error: 'failed' })
   }
   const use = Array.isArray(data?.content) ? data.content.find((c) => c.type === 'tool_use' && c.name === 'record_recipes') : null
-  const recipes = use ? cleanRecipes(use.input, meds, { conditions, allergies, other, avoid, pantryMode: !!pantry, meal, max: meal ? 4 : 3 }) : []
+  const recipes = use ? cleanRecipes(use.input, meds, { conditions, allergies, other, avoid, pantryMode: !!pantry, meal, max: meal ? 4 : craving ? 2 : 3 }) : []
+  // A search where nothing written could fit her rules: say so (not an error).
+  if (!recipes.length && craving && use && data?.stop_reason !== 'max_tokens') return reply(200, { ok: true, recipes: [], none: true })
   if (!recipes.length) {
     console.error('recipe helper gave no usable recipes', data?.stop_reason)
     return reply(502, { error: 'failed' })

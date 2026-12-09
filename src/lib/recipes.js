@@ -224,6 +224,10 @@ export function mealOf(r) {
   return 'dinner'
 }
 
+/** "What are you in the mood for?" searches: 2 a day. */
+export const SEARCHES_PER_DAY = 2
+export const searchesLeft = (settings, day) => SEARCHES_PER_DAY - (settings?.recipeSearch?.day === day ? settings.recipeSearch.used || 0 : 0)
+
 /** Titles she swapped out with "Get 4 new" this week. */
 export const swappedOf = (settings, week) => (settings?.recipeSwapped?.week === week && Array.isArray(settings.recipeSwapped.titles) ? settings.recipeSwapped.titles : [])
 
@@ -542,7 +546,7 @@ export const whoOf = (creds) => (creds?.code && creds?.ownerKey ? { code: creds.
  * Asks the server for new recipes: this week's 4 for one meal (breakfast, lunch…), or (with pantry) meals from what's in her kitchen.
  * Sends only medicine names, her checked health needs, and recipe titles she already has.
  */
-export async function fetchWeeklyRecipes({ creds, meds = [], have = [], diet = blankDiet(), pantry = null, meal = null }) {
+export async function fetchWeeklyRecipes({ creds, meds = [], have = [], diet = blankDiet(), pantry = null, meal = null, craving = '' }) {
   const who = whoOf(creds)
   if (!who) throw new Error(MESSAGES.not_allowed)
   const data = await callServer({
@@ -553,6 +557,7 @@ export async function fetchWeeklyRecipes({ creds, meds = [], have = [], diet = b
     ...(cleanAge(diet.age) ? { age: cleanAge(diet.age) } : {}), ...(cleanSex(diet.sex) ? { sex: cleanSex(diet.sex) } : {}),
     ...(pantry ? { pantry: pantry.map((t) => plain(t, 40)).filter(Boolean).slice(0, 30) } : {}),
     ...(MEAL_KEYS.includes(meal) ? { meal } : {}),
+    ...(craving ? { craving: plain(craving, 80) } : {}),
   })
   if (!Array.isArray(data.recipes)) throw new Error(MESSAGES.failed)
   // Remember exactly what was sent, to show on the recipe ("How this recipe was picked").

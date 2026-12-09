@@ -252,3 +252,15 @@ import { cleanFacts, cleanFactsRecipes, factsPrompt } from '../supabase/function
     { a: { fatG: 14, satFatG: 2.5, cholMg: 35, fiberG: 8, sugarG: 3, addedSugarG: 1, proteinG: 20 } })
   console.log('older recipe facts: passed')
 }
+
+// ---- "What are you in the mood for?" (Dec 9)
+{
+  const p = recipePrompt(['Lisinopril'], [], { craving: 'pizza', conditions: ['diabetes'], sex: 'woman' })
+  assert.match(p, /^She is in the mood for: "pizza"\. Write 3 different recipes/)
+  assert.match(p, /closest heart-healthy version/)
+  assert.match(p, /Set meal to breakfast, lunch, dinner, snack or dessert/)
+  assert.match(p, /Each serving must have under 500 mg of sodium/)
+  assert.match(p, /Lisinopril/)
+  assert.match(recipePrompt([], [], { craving: 'tacos' }), /^This person is in the mood for: "tacos"\. Write 3 different recipes that satisfy that craving/)
+  console.log('craving search prompt: passed')
+}
