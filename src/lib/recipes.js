@@ -164,8 +164,42 @@ export function dietProblem(recipe, diet = blankDiet()) {
   if ((diet.avoid || []).some((w) => mentions(low, w))) return 'avoid'
   if (diet.conditions.includes('diabetes') && (recipe.carbsG == null || recipe.carbsG > 60)) return 'diabetes'
   if (diet.conditions.includes('heartFailure') && recipe.sodiumMg > 450) return 'heartFailure'
+  if (recipe.satFatG != null && recipe.satFatG > SAT_FAT_LIMIT) return 'satFat'
+  if (diet.conditions.includes('diabetes') && recipe.addedSugarG != null && recipe.addedSugarG > ADDED_SUGAR_LIMIT_DIABETES) return 'diabetes'
   return ''
 }
+
+// ------------------------------------------------------ nutrition facts ----
+// Per serving, estimated (from the AI for new recipes, worked out by hand for the built-in ones).
+export const SAT_FAT_LIMIT = 5
+export const ADDED_SUGAR_LIMIT_DIABETES = 8
+const FACT_MAX = { fatG: 150, satFatG: 60, cholMg: 1500, fiberG: 80, sugarG: 200, addedSugarG: 100, proteinG: 200 }
+export function factsOf(r) {
+  const out = {}
+  for (const [k, max] of Object.entries(FACT_MAX)) {
+    const v = Number(r?.[k])
+    if (r?.[k] === null || r?.[k] === undefined || r?.[k] === '' || !Number.isFinite(v) || v < 0 || v > max) continue
+    out[k] = k === 'cholMg' ? Math.round(v / 5) * 5 : Math.round(v * 2) / 2
+  }
+  return out
+}
+/** The label rows, in the order of a Nutrition Facts label. Missing values show as null. */
+export function factRows(r) {
+  const g = (v) => (v == null ? null : `${v} g`)
+  const mg = (v) => (v == null ? null : `${v} mg`)
+  return [
+    { key: 'fat', label: 'Total Fat', value: g(r.fatG) },
+    { key: 'sat', label: 'Saturated Fat', value: g(r.satFatG), indent: true },
+    { key: 'chol', label: 'Cholesterol', value: mg(r.cholMg) },
+    { key: 'sodium', label: 'Sodium', value: mg(r.sodiumMg) },
+    { key: 'carbs', label: 'Total Carbohydrate', value: g(r.carbsG) },
+    { key: 'fiber', label: 'Dietary Fiber', value: g(r.fiberG), indent: true },
+    { key: 'sugar', label: 'Total Sugars', value: g(r.sugarG), indent: true },
+    { key: 'added', label: `Includes ${r.addedSugarG ?? '?'} g Added Sugars`, value: null, indent: 2, hide: r.addedSugarG == null },
+    { key: 'protein', label: 'Protein', value: g(r.proteinG) },
+  ]
+}
+export const hasFacts = (r) => r && ['fatG', 'satFatG', 'cholMg', 'fiberG', 'sugarG', 'addedSugarG', 'proteinG'].some((k) => r[k] != null)
 
 // ---------------------------------------------------------- meal types ----
 export const MEALS = [
@@ -343,6 +377,7 @@ export function cleanRecipe(r, extra = {}) {
     minutes: Math.min(240, Math.max(5, Math.round(Number(r?.minutes) || 30))),
     sodiumMg: Math.max(0, Math.round(Number(r?.sodiumMg))),
     carbsG: Number.isFinite(Number(r?.carbsG)) && r?.carbsG !== null && r?.carbsG !== '' ? Math.max(0, Math.round(Number(r.carbsG))) : null,
+    ...factsOf(r),
     ingredients: (Array.isArray(r?.ingredients) ? r.ingredients : []).slice(0, 20)
       .map((i) => ({
         item: plain(i?.item, LIMITS.item), amount: plain(i?.amount, LIMITS.amount),
@@ -571,6 +606,7 @@ export const STARTER_RECIPES = [
     title: 'Lemon herb salmon with green beans',
     summary: 'Baked salmon with lemon, garlic and dill, and crisp green beans on the same pan.',
     servings: 2, minutes: 25, sodiumMg: 110, carbsG: 10,
+    fatG: 22, satFatG: 4, cholMg: 65, fiberG: 3, sugarG: 3, addedSugarG: 0, proteinG: 25, // estimated per serving
     ingredients: [
       { item: 'Salmon fillets, fresh or frozen (plain, not seasoned)', amount: '2 (4 oz each)', price: 9.99 },
       { item: 'Fresh green beans, ends trimmed', amount: '½ lb', price: 1.99 },
@@ -594,6 +630,7 @@ export const STARTER_RECIPES = [
     title: 'Sheet pan chicken with sweet potato and broccoli',
     summary: 'One pan, no salt needed: paprika and garlic do the work.',
     servings: 2, minutes: 35, sodiumMg: 140, carbsG: 20,
+    fatG: 13.5, satFatG: 2.5, cholMg: 85, fiberG: 4.5, sugarG: 5, addedSugarG: 0, proteinG: 30, // estimated per serving
     ingredients: [
       { item: 'Boneless chicken breast (plain, not “enhanced” or with “solution added”)', amount: '8 oz', price: 4.49 },
       { item: 'Sweet potato, cut in 1-inch cubes', amount: '1 medium', price: 1.29 },
@@ -616,6 +653,7 @@ export const STARTER_RECIPES = [
     title: 'Black bean and corn bowl',
     summary: 'Brown rice topped with beans, corn, fresh tomato, avocado and lime.',
     servings: 2, minutes: 20, sodiumMg: 60, carbsG: 70,
+    fatG: 9.5, satFatG: 1.5, cholMg: 0, fiberG: 19.5, sugarG: 5, addedSugarG: 0, proteinG: 18.5, // estimated per serving
     ingredients: [
       { item: 'Black beans, “no salt added”, rinsed', amount: '1 can (15 oz)', price: 1.09 },
       { item: 'Frozen corn', amount: '1 cup', price: 1.79 },
@@ -638,6 +676,7 @@ export const STARTER_RECIPES = [
     title: 'Overnight oats with berries and walnuts',
     summary: 'Make it the night before. Breakfast is ready when you wake up.',
     servings: 1, minutes: 5, sodiumMg: 110, carbsG: 47,
+    fatG: 9.5, satFatG: 2, cholMg: 10, fiberG: 6.5, sugarG: 16, addedSugarG: 0, proteinG: 12.5, // estimated per serving
     ingredients: [
       { item: 'Old-fashioned rolled oats', amount: '½ cup', price: 3.49 },
       { item: 'Low-fat milk or unsweetened soy milk', amount: '¾ cup', price: 2.89 },
@@ -657,6 +696,7 @@ export const STARTER_RECIPES = [
     title: 'Lentil vegetable soup',
     summary: 'A big pot of hearty soup that keeps for days. Freezes well too.',
     servings: 4, minutes: 45, sodiumMg: 150, carbsG: 38,
+    fatG: 4, satFatG: 0.5, cholMg: 0, fiberG: 7.5, sugarG: 5, addedSugarG: 0, proteinG: 13.5, // estimated per serving
     ingredients: [
       { item: 'Dry lentils, rinsed', amount: '1 cup', price: 1.79 },
       { item: 'Diced tomatoes, “no salt added”', amount: '1 can (14.5 oz)', price: 1.19 },
@@ -682,6 +722,7 @@ export const STARTER_RECIPES = [
     title: 'Turkey and vegetable stir-fry with ginger',
     summary: 'Fresh ginger, garlic and orange juice instead of salty soy sauce.',
     servings: 2, minutes: 25, sodiumMg: 140, carbsG: 36,
+    fatG: 17, satFatG: 3, cholMg: 85, fiberG: 4.5, sugarG: 8.5, addedSugarG: 0, proteinG: 26.5, // estimated per serving
     ingredients: [
       { item: 'Lean ground turkey (plain)', amount: '8 oz', price: 5.49 },
       { item: 'Bell pepper, sliced', amount: '1', price: 1.29 },
@@ -706,6 +747,7 @@ export const STARTER_RECIPES = [
     title: 'Egg and tomato scramble with whole wheat toast',
     summary: 'A quick, filling breakfast with fresh tomato and herbs.',
     servings: 1, minutes: 10, sodiumMg: 290, carbsG: 15,
+    fatG: 15.5, satFatG: 3.5, cholMg: 370, fiberG: 3, sugarG: 3.5, addedSugarG: 1, proteinG: 17, // estimated per serving
     ingredients: [
       { item: 'Eggs', amount: '2', price: 3.49 },
       { item: 'Cherry tomatoes, halved', amount: '½ cup', price: 2.99 },
@@ -726,6 +768,7 @@ export const STARTER_RECIPES = [
     title: 'Tuna salad lettuce wraps',
     summary: 'No-cook lunch with crunchy celery and a lemon-yogurt dressing.',
     servings: 2, minutes: 10, sodiumMg: 90, carbsG: 5,
+    fatG: 1, satFatG: 0, cholMg: 20, fiberG: 1.5, sugarG: 2.5, addedSugarG: 0, proteinG: 15, // estimated per serving
     ingredients: [
       { item: 'Tuna in water, “no salt added”', amount: '1 can (5 oz)', price: 1.79 },
       { item: 'Plain Greek yogurt', amount: '3 tbsp', price: 1.49 },
@@ -747,6 +790,7 @@ export const STARTER_RECIPES = [
     title: 'Mediterranean baked cod with tomatoes and garlic',
     summary: 'White fish baked in olive oil with tomatoes, garlic, lemon and oregano.',
     servings: 2, minutes: 25, sodiumMg: 120, carbsG: 10,
+    fatG: 11, satFatG: 1.5, cholMg: 60, fiberG: 2.5, sugarG: 5, addedSugarG: 0, proteinG: 27, // estimated per serving
     ingredients: [
       { item: 'Cod fillets, fresh or frozen (plain)', amount: '2 (5 oz each)', price: 8.99 },
       { item: 'Diced tomatoes, “no salt added”', amount: '1 can (14.5 oz)', price: 1.19 },
@@ -770,6 +814,7 @@ export const STARTER_RECIPES = [
     title: 'Chickpea, cucumber and tomato salad',
     summary: 'A no-cook Mediterranean salad with lemon and olive oil. Good for lunch.',
     servings: 2, minutes: 10, sodiumMg: 40, carbsG: 30,
+    fatG: 12, satFatG: 1.5, cholMg: 0, fiberG: 9.5, sugarG: 5, addedSugarG: 0, proteinG: 10.5, // estimated per serving
     ingredients: [
       { item: 'Chickpeas, “no salt added”, rinsed', amount: '1 can (15 oz)', price: 1.09 },
       { item: 'Cucumber, chopped', amount: '1', price: 0.79 },
@@ -793,6 +838,7 @@ export const STARTER_RECIPES = [
     title: 'Banana oat pancakes with berries',
     summary: 'Three-ingredient pancakes, naturally sweet, with no flour and no added salt.',
     servings: 2, minutes: 15, sodiumMg: 75, carbsG: 44,
+    fatG: 8.5, satFatG: 2, cholMg: 185, fiberG: 7, sugarG: 21, addedSugarG: 0, proteinG: 10, // estimated per serving
     ingredients: [
       { item: 'Ripe bananas', amount: '2', price: 0.58 },
       { item: 'Eggs', amount: '2', price: 3.49 },
@@ -814,6 +860,7 @@ export const STARTER_RECIPES = [
     title: 'Peanut butter and banana toast',
     summary: 'Whole-grain toast with unsalted peanut butter and banana. Quick and filling.',
     servings: 2, minutes: 5, sodiumMg: 140, carbsG: 38,
+    fatG: 9, satFatG: 1.5, cholMg: 0, fiberG: 4.5, sugarG: 10, addedSugarG: 1, proteinG: 9, // estimated per serving
     ingredients: [
       { item: 'Low-sodium whole wheat bread', amount: '2 slices', price: 3.99 },
       { item: 'Unsalted natural peanut butter', amount: '2 tbsp', price: 3.49 },
@@ -833,6 +880,7 @@ export const STARTER_RECIPES = [
     title: 'Carrots and celery with white bean dip',
     summary: 'A creamy lemon and garlic dip made at home, so there is almost no salt.',
     servings: 4, minutes: 10, sodiumMg: 70, carbsG: 18,
+    fatG: 7.5, satFatG: 1, cholMg: 0, fiberG: 8, sugarG: 6, addedSugarG: 0, proteinG: 6, // estimated per serving
     ingredients: [
       { item: 'Cannellini beans, “no salt added”, rinsed', amount: '1 can (15 oz)', price: 1.29 },
       { item: 'Lemon', amount: '1', price: 0.79 },
@@ -854,6 +902,7 @@ export const STARTER_RECIPES = [
     title: 'Apple slices with almond butter',
     summary: 'Crisp apple with unsalted almond butter and a little cinnamon.',
     servings: 2, minutes: 5, sodiumMg: 5, carbsG: 22,
+    fatG: 9, satFatG: 0.5, cholMg: 0, fiberG: 6, sugarG: 20, addedSugarG: 0, proteinG: 3.5, // estimated per serving
     ingredients: [
       { item: 'Apples, any crisp kind', amount: '2', price: 1.79 },
       { item: 'Unsalted almond butter', amount: '2 tbsp', price: 6.99 },
@@ -871,6 +920,7 @@ export const STARTER_RECIPES = [
     title: 'Crunchy roasted chickpeas',
     summary: 'A salty-snack swap: crisp, smoky chickpeas with no salt added.',
     servings: 4, minutes: 35, sodiumMg: 15, carbsG: 17,
+    fatG: 4.5, satFatG: 0.5, cholMg: 0, fiberG: 4, sugarG: 2, addedSugarG: 0, proteinG: 4.5, // estimated per serving
     ingredients: [
       { item: 'Chickpeas, “no salt added”, rinsed and patted dry', amount: '1 can (15 oz)', price: 1.09 },
       { item: 'Extra-virgin olive oil', amount: '1 tbsp', price: 7.99 },
@@ -890,6 +940,7 @@ export const STARTER_RECIPES = [
     title: 'Greek yogurt with blueberries',
     summary: 'Plain Greek yogurt for protein, sweetened only by the berries.',
     servings: 2, minutes: 3, sodiumMg: 60, carbsG: 14,
+    fatG: 0.5, satFatG: 0, cholMg: 5, fiberG: 1, sugarG: 8.5, addedSugarG: 0, proteinG: 15, // estimated per serving
     ingredients: [
       { item: 'Plain nonfat Greek yogurt', amount: '2 cups (5.3 oz each)', price: 2.50 },
       { item: 'Blueberries, fresh or frozen', amount: '½ cup', price: 3.99 },
@@ -907,6 +958,7 @@ export const STARTER_RECIPES = [
     title: 'Baked cinnamon apples',
     summary: 'Warm, soft apples with cinnamon and a drizzle of honey. Tastes like pie without the crust.',
     servings: 2, minutes: 30, sodiumMg: 3, carbsG: 30,
+    fatG: 2.5, satFatG: 0, cholMg: 0, fiberG: 5, sugarG: 22, addedSugarG: 3, proteinG: 1, // estimated per serving
     ingredients: [
       { item: 'Apples, cored and sliced', amount: '2', price: 1.79 },
       { item: 'Cinnamon', amount: '1 tsp', price: 2.49 },
@@ -926,6 +978,7 @@ export const STARTER_RECIPES = [
     title: 'Chocolate banana “nice cream”',
     summary: 'Frozen bananas blended until creamy, like soft-serve. No sugar added.',
     servings: 2, minutes: 5, sodiumMg: 35, carbsG: 31,
+    fatG: 1, satFatG: 0, cholMg: 0, fiberG: 4, sugarG: 14.5, addedSugarG: 0, proteinG: 2, // estimated per serving
     ingredients: [
       { item: 'Ripe bananas, sliced and frozen', amount: '2', price: 0.58 },
       { item: 'Unsweetened cocoa powder', amount: '1 tbsp', price: 3.49 },
@@ -944,6 +997,7 @@ export const STARTER_RECIPES = [
     title: 'Dark chocolate dipped strawberries',
     summary: 'A little dark chocolate goes a long way. Rich, sweet and light.',
     servings: 4, minutes: 20, sodiumMg: 5, carbsG: 14,
+    fatG: 6.5, satFatG: 3.5, cholMg: 0, fiberG: 4, sugarG: 9, addedSugarG: 3.5, proteinG: 1.5, // estimated per serving
     ingredients: [
       { item: 'Strawberries, washed and dried', amount: '1 lb', price: 3.99 },
       { item: 'Dark chocolate (70% or more)', amount: '2 oz', price: 2.99 },
@@ -960,6 +1014,7 @@ export const STARTER_RECIPES = [
     title: 'Warm berry oat crisp',
     summary: 'Bubbling berries under a crunchy oat and walnut topping, made with oil instead of butter.',
     servings: 4, minutes: 35, sodiumMg: 3, carbsG: 26,
+    fatG: 9, satFatG: 0.5, cholMg: 0, fiberG: 4.5, sugarG: 11.5, addedSugarG: 4, proteinG: 3, // estimated per serving
     ingredients: [
       { item: 'Frozen mixed berries', amount: '3 cups', price: 3.99 },
       { item: 'Old-fashioned rolled oats', amount: '½ cup', price: 3.49 },

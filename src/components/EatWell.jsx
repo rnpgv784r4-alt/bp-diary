@@ -3,7 +3,7 @@ import { medsOf } from '../lib/meds.js'
 import {
   ALLERGIES, CONDITIONS, PLANS, STARTER_RECIPES, planOf, cleanRecipe, dietOf, dietProblem, fetchWeeklyRecipes, findStores, groupedList, readDiet,
   basisLines, combineRecipes, tidyRecipe, costOf, fetchPrices, weekPlanOf, hasItem, itemKey, medRules, money, otherAllergies, pantryItems, priceOf, recipeNote, recipeProblem, recipesOf, shoppingText, weekOf,
-  MEALS, MEAL_KEYS, PER_MEAL, favRecipesOf, mealOf, mealShelf, rotateRecipes, haveFor, swappedOf, aboutLine, cleanAge, cleanSex,
+  MEALS, MEAL_KEYS, PER_MEAL, favRecipesOf, mealOf, mealShelf, rotateRecipes, haveFor, swappedOf, factRows, hasFacts, aboutLine, cleanAge, cleanSex,
 } from '../lib/recipes.js'
 import Fold from './Fold.jsx'
 import { reviewFlagsOf } from '../lib/medReview.js'
@@ -536,6 +536,14 @@ function MealsHome({ settings, setSettings, readOnly, who, creds, toast, meds, r
         </ul>
         {hidden > 0 && <p className="m-0 mt-3 text-lg font-bold">{hidden === 1 ? '1 recipe was' : `${hidden} recipes were`} left out because of this.</p>}
         {!readOnly && <button type="button" className={`${btnSecondary} mt-4`} onClick={onChange}>Change my health needs, medicines or store</button>}
+        <Fold id="meals-dietitian" headingId="meals-dietitian-h" level={3} className="mt-4 border-2 border-line" bodyClass="px-5 pb-5"
+          title="Need help with nutrition?" summary="A dietitian can help. Tap to see how.">
+          <p className="m-0 text-lg" data-testid="dietitian-note">
+            New to nutrition labels? Ask your doctor to refer you to a registered dietitian. With Medicare, Part B covers these visits for diabetes or kidney disease when your doctor refers you.
+          </p>
+          <a href="https://www.medicare.gov/coverage/medical-nutrition-therapy-services" target="_blank" rel="noopener noreferrer"
+            className="mt-3 inline-flex min-h-12 items-center text-lg font-bold text-brand underline underline-offset-4">Medicare’s page about it ↗</a>
+        </Fold>
       </div>
       </Fold>
       </div>
@@ -729,6 +737,7 @@ function RecipeSheet({ recipe: r, store, note, toast, onClose, fav, onFav, sugge
       {note && (
         <p className="m-0 mt-3 rounded-2xl border-4 border-due bg-due-bg p-4 text-lg font-bold text-due-ink" role="note">{note}</p>
       )}
+      {!isWeek && <NutritionFacts r={r} />}
 
       {!isWeek && (
         <div className="mt-4 grid grid-cols-2 gap-3">
@@ -833,5 +842,29 @@ function RecipeSheet({ recipe: r, store, note, toast, onClose, fav, onFav, sugge
         {onRemove && <button type="button" onClick={onRemove} className={linkBtn}>Remove this recipe</button>}
       </div>
     </Sheet>
+  )
+}
+
+/** A Nutrition Facts label (per serving, estimated), laid out like the one on food packages. */
+function NutritionFacts({ r }) {
+  if (!hasFacts(r)) {
+    return <p className="m-0 mt-3 text-base text-ink-soft" data-testid="nutrition-none">Full Nutrition Facts aren’t available for this older recipe. New recipes include them.</p>
+  }
+  return (
+    <Fold id="nutrition" headingId="nutrition-h" level={3} className="mt-4" bodyClass="px-3 pb-3"
+      title="Nutrition Facts" summary={`Fat, sugar, fiber, protein and more, per serving`}>
+    <section aria-label="Nutrition Facts per serving" className="rounded-xl border-[3px] border-ink bg-card p-3 text-ink" data-testid="nutrition-facts">
+      <p className="m-0 border-0 border-b-[6px] border-solid border-ink pb-1 text-base">Estimated per serving · Serves {r.servings}</p>
+      <dl className="m-0">
+        {factRows(r).filter((x) => !x.hide).map((x) => (
+          <div key={x.key} className={`flex items-baseline justify-between gap-3 border-0 border-b border-solid border-ink/40 py-1 ${x.indent === 2 ? 'pl-8' : x.indent ? 'pl-5' : ''}`}>
+            <dt className={`text-lg ${x.indent ? '' : 'font-extrabold'}`}>{x.label}</dt>
+            {x.value !== null || x.key === 'added' ? <dd className="m-0 text-lg tabular-nums">{x.value ?? ''}</dd> : <dd className="m-0 text-lg text-ink-soft">—</dd>}
+          </div>
+        ))}
+      </dl>
+      <p className="m-0 mt-2 text-base text-ink-soft">Estimates from typical ingredients, not lab-tested. Package labels may differ.</p>
+    </section>
+    </Fold>
   )
 }

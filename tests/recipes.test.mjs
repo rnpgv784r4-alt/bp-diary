@@ -220,3 +220,24 @@ import { cleanReview, cleanReviewRecipes, reviewPrompt } from '../supabase/funct
   assert.deepEqual(cleanReview({ flagged: [{ id: 'b', reason: '' }] }, ['b']), { b: 'May not mix well with a medicine.' })
   console.log('medicine review: passed')
 }
+
+// ---- Nutrition Facts (Dec 9)
+import { nutritionOf } from '../supabase/functions/notify-family/index.ts'
+{
+  assert.deepEqual(nutritionOf({ fatG: 11.3, satFatG: '1.6', cholMg: 62, fiberG: 2.4, sugarG: 5, addedSugarG: 0, proteinG: 27.2, junk: 5 }),
+    { fatG: 11.5, satFatG: 1.5, cholMg: 60, fiberG: 2.5, sugarG: 5, addedSugarG: 0, proteinG: 27 })
+  assert.deepEqual(nutritionOf({ fatG: -1, satFatG: 'x', cholMg: 99999, fiberG: null }), {})
+  const base = { title: 'X', summary: 's', servings: 2, minutes: 10, sodiumMg: 100, carbsG: 30, ingredients: [{ item: 'Oats', amount: '1' }, { item: 'Berries', amount: '1' }], steps: ['Mix.'] }
+  const mk = (t, extra) => ({ ...base, title: t, ...extra })
+  const out = cleanRecipes({ recipes: [
+    mk('Ok one', { fatG: 8, satFatG: 2, cholMg: 10, fiberG: 5, sugarG: 12, addedSugarG: 2, proteinG: 10 }),
+    mk('Too much sat fat', { satFatG: 6 }),
+    mk('Too much added sugar', { addedSugarG: 10 }),
+    mk('Fruity, natural sugar', { sugarG: 25, addedSugarG: 0 }),
+  ] }, [], { conditions: ['diabetes'], max: 5 })
+  assert.deepEqual(out.map((r) => r.title), ['Ok one', 'Fruity, natural sugar'])
+  assert.equal(out[0].proteinG, 10)
+  assert.equal(cleanRecipes({ recipes: [mk('Sweet but no diabetes', { addedSugarG: 10 })] }, [], {}).length, 1)
+  assert.match(recipePrompt([], [], { meal: 'dinner', conditions: ['diabetes'] }), /added sugars under 6 g/)
+  console.log('nutrition facts: passed')
+}

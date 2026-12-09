@@ -616,6 +616,13 @@ const RECIPE_TOOL = {
             minutes: { type: 'integer', description: 'Total time in minutes.' },
             sodiumMg: { type: 'integer', description: 'Careful estimate of sodium per serving in mg, from typical U.S. nutrition data for the ingredients exactly as listed.' },
             carbsG: { type: 'integer', description: 'Careful estimate of total carbohydrate per serving in grams.' },
+            fatG: { type: 'number', description: 'Total fat per serving in grams.' },
+            satFatG: { type: 'number', description: 'Saturated fat per serving in grams.' },
+            cholMg: { type: 'integer', description: 'Cholesterol per serving in mg.' },
+            fiberG: { type: 'number', description: 'Dietary fiber per serving in grams.' },
+            sugarG: { type: 'number', description: 'Total sugars per serving in grams (natural and added).' },
+            addedSugarG: { type: 'number', description: 'Added sugars per serving in grams (honey, syrup, sugar; not the natural sugar in fruit or milk).' },
+            proteinG: { type: 'number', description: 'Protein per serving in grams.' },
             ingredients: {
               type: 'array',
               items: {
@@ -629,7 +636,7 @@ const RECIPE_TOOL = {
             },
             steps: { type: 'array', items: { type: 'string' } },
           },
-          required: ['title', 'summary', 'servings', 'minutes', 'sodiumMg', 'carbsG', 'ingredients', 'steps'],
+          required: ['title', 'summary', 'servings', 'minutes', 'sodiumMg', 'carbsG', 'fatG', 'satFatG', 'cholMg', 'fiberG', 'sugarG', 'addedSugarG', 'proteinG', 'ingredients', 'steps'],
         },
       },
     },
@@ -689,6 +696,7 @@ export function recipePrompt(meds = [], have = [], { plan = 'none', conditions =
     `Each serving must have under ${RECIPE_SODIUM_LIMIT - 100} mg of sodium. Add no salt at all, and use no salt substitutes (no potassium chloride, NoSalt, Nu-Salt or "lite" salt).`,
     'Use only ingredients sold in an ordinary U.S. supermarket. Say "no salt added", "unsalted" or "low sodium" for canned goods, broth and nuts. Avoid soy sauce, bouillon, cured or deli meats, pickles, cheese-heavy dishes and seasoning blends that contain salt. Never use licorice.',
     'Give each ingredient an estimated price (typical U.S. supermarket price of the package she would buy).',
+    `Give careful per-serving Nutrition Facts estimates from typical U.S. nutrition data: total fat, saturated fat (keep it under ${SAT_FAT_LIMIT - 1} g), cholesterol, fiber, total sugars, added sugars and protein, along with sodium and carbohydrate.${conditions.includes('diabetes') ? ' With diabetes, keep added sugars under 6 g per serving.' : ''}`,
     'Keep steps simple, 3 to 6 steps, at most 8 ingredients, 45 minutes or less, and big-print friendly (short sentences).',
     ...conditions.map((c) => DIET_PROMPTS[c]).filter(Boolean),
     allergies.length || other.length ? `She is allergic to: ${[...allergies.map((a) => ALLERGY_NAMES[a]).filter(Boolean), ...other].join(', ')}. Never include these, even as a garnish or option.` : '',
@@ -756,16 +764,35 @@ export function cleanRecipes(input, meds = [], { conditions = [], allergies = []
     if (conditions.includes('diabetes') && (carbsG === null || carbsG > 60)) continue
     if (conditions.includes('heartFailure') && sodiumMg > 450) continue
     const kind = meal || (r?.meal in MEAL_PROMPTS ? r.meal : null)
+    // Nutrition facts per serving (estimates). Saturated fat over 5 g is left out; with diabetes, more
+    // than 8 g of added sugar is left out (natural sugar in fruit and milk is fine).
+    const facts = nutritionOf(r)
+    if (facts.satFatG !== undefined && facts.satFatG > SAT_FAT_LIMIT) continue
+    if (conditions.includes('diabetes') && facts.addedSugarG !== undefined && facts.addedSugarG > ADDED_SUGAR_LIMIT_DIABETES) continue
     out.push({
       ...(kind ? { meal: kind } : {}),
       id: `${title.toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 40)}`,
       title, summary: plain(r?.summary, 200),
       servings: Math.min(12, Math.max(1, Math.round(Number(r?.servings) || 2))),
       minutes: Math.min(240, Math.max(5, Math.round(Number(r?.minutes) || 30))),
-      sodiumMg, carbsG, ingredients, steps,
+      sodiumMg, carbsG, ...facts, ingredients, steps,
     })
   }
   return out.slice(0, max)
+}
+
+export const SAT_FAT_LIMIT = 5
+export const ADDED_SUGAR_LIMIT_DIABETES = 8
+const FACT_MAX = { fatG: 150, satFatG: 60, cholMg: 1500, fiberG: 80, sugarG: 200, addedSugarG: 100, proteinG: 200 }
+/** The six extra Nutrition Facts, rounded (grams to 0.5, mg to 5); missing or odd values are left out. */
+export function nutritionOf(r) {
+  const out = {}
+  for (const [k, max] of Object.entries(FACT_MAX)) {
+    const v = Number(r?.[k])
+    if (r?.[k] === null || r?.[k] === '' || !Number.isFinite(v) || v < 0 || v > max) continue
+    out[k] = k === 'cholMg' ? Math.round(v / 5) * 5 : Math.round(v * 2) / 2
+  }
+  return out
 }
 
 async function handleRecipes(body) {
