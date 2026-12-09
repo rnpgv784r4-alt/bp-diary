@@ -45,6 +45,7 @@ import { medsOf } from './lib/meds.js'
 import MyMeds from './components/MyMeds.jsx'
 import { sendFamilyInvite } from './lib/share.js'
 import { syncAvailable } from './lib/supabase.js'
+import { useMedReview } from './lib/medReview.js'
 import { bestStreak, currentStreak, dayComplete, latestFor } from './lib/streak.js'
 
 const TABS = [
@@ -92,6 +93,16 @@ function Diary({ profile, theme, onProfiles, onStopFollowing }) {
     clearTimeout(toastTimer.current)
     toastTimer.current = setTimeout(() => setToastMsg(''), 2800)
   }, [])
+
+  // Medicine added, changed or removed → her recipes are reviewed again and she's told when it's done.
+  useMedReview({ settings, setSettings, creds: fam.scanCreds, readOnly, notify: (msg) => {
+    toast(msg)
+    try {
+      if ('Notification' in window && Notification.permission === 'granted') {
+        navigator.serviceWorker?.ready.then((r) => r.showNotification('BP Diary: Meals updated', { body: msg, tag: 'meals-review', icon: './icons/icon-192.png' })).catch(() => {})
+      }
+    } catch { /* the toast is enough */ }
+  } })
 
   // Once, after the two-readings update: tell family phones that alerts now come as one update
   // with the average. Tried again on later visits until the server confirms it went out.

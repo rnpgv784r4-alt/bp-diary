@@ -206,3 +206,17 @@ import { personLine, voice } from '../supabase/functions/notify-family/index.ts'
   assert.equal(cleanDiet({ conditions: [], allergies: [], otherAllergies: [], avoid: [], age: 7, sex: 'x' }).age, undefined)
   console.log('person and voice: passed')
 }
+
+// ---- medicine review (Dec 9)
+import { cleanReview, cleanReviewRecipes, reviewPrompt } from '../supabase/functions/notify-family/index.ts'
+{
+  const rs = cleanReviewRecipes([{ id: 'a', title: 'Grapefruit salad', items: ['Grapefruit', 'Spinach'] }, { id: '', title: 'x' }, { id: 'b<script>', title: 'Oats', items: ['Oats'] }])
+  assert.equal(rs.length, 2)
+  assert.equal(rs[1].id, 'b script')
+  const p = reviewPrompt(['Atorvastatin 20 mg'], rs)
+  assert.match(p, /Medicines: Atorvastatin 20 mg\./)
+  assert.match(p, /- a \| Grapefruit salad \| Grapefruit, Spinach/)
+  assert.deepEqual(cleanReview({ flagged: [{ id: 'a', reason: 'Grapefruit raises statin levels.' }, { id: 'zzz', reason: 'not sent' }, { id: 'a', reason: 'dup' }] }, ['a', 'b']), { a: 'Grapefruit raises statin levels.' })
+  assert.deepEqual(cleanReview({ flagged: [{ id: 'b', reason: '' }] }, ['b']), { b: 'May not mix well with a medicine.' })
+  console.log('medicine review: passed')
+}

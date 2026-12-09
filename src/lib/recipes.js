@@ -293,6 +293,8 @@ export function mealsShareOf(settings) {
     recipes: recipesOf(settings).slice(0, 80).map((r) => (r.basis ? { ...r, basis: { ...r.basis, notes: '' } } : r)),
     favRecipes: favRecipesOf(settings).slice(0, 40),
     weekPlan: (Array.isArray(settings.weekPlan) ? settings.weekPlan : []).slice(0, 20),
+    // Recipes her last medicine review left out (reasons only, no medicine details beyond what family already see).
+    flagged: Object.fromEntries(Object.entries(settings.medReview?.flagged || {}).slice(0, 100).map(([k, v]) => [plain(k, 80), plain(v, 160)])),
     store: st?.name ? { name: plain(st.name, 60), address: plain(st.address || '', 100) } : null,
   }
 }
@@ -306,6 +308,7 @@ export function applySharedMeals(cur, m) {
     favRecipes: (Array.isArray(m.favRecipes) ? m.favRecipes : []).filter((x) => typeof x === 'string').map((x) => plain(x, 60)).slice(0, 40),
     recipes: (Array.isArray(m.recipes) ? m.recipes : []).slice(0, 80).map((r) => cleanRecipe(r, { ...(r?.week ? { week: plain(r.week, 10) } : {}), ...(r?.basis ? { basis: r.basis } : {}) })),
     weekPlan: (Array.isArray(m.weekPlan) ? m.weekPlan : []).filter((x) => typeof x === 'string').slice(0, 20),
+    medReview: { flagged: m.flagged && typeof m.flagged === 'object' && !Array.isArray(m.flagged) ? Object.fromEntries(Object.entries(m.flagged).slice(0, 100).map(([k, v]) => [plain(k, 80), plain(v, 160)])) : {} },
     store: m.store?.name ? { id: 'shared', name: plain(m.store.name, 60), address: plain(m.store.address || '', 100) } : null,
   }
 }
@@ -460,7 +463,7 @@ const MESSAGES = {
   failed: 'That didn’t work this time. Please try again later.',
 }
 
-async function callServer(body) {
+export async function callServer(body) {
   if (!supabase) throw new Error(MESSAGES.offline)
   let res
   try {
@@ -482,7 +485,7 @@ async function callServer(body) {
   return data
 }
 
-const whoOf = (creds) => (creds?.code && creds?.ownerKey ? { code: creds.code, ownerKey: creds.ownerKey } : creds?.deviceKey ? { deviceKey: creds.deviceKey } : null)
+export const whoOf = (creds) => (creds?.code && creds?.ownerKey ? { code: creds.code, ownerKey: creds.ownerKey } : creds?.deviceKey ? { deviceKey: creds.deviceKey } : null)
 
 /**
  * Asks the server for new recipes: this week's 4 for one meal (breakfast, lunch…), or (with pantry) meals from what's in her kitchen.

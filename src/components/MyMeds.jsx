@@ -3,7 +3,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { doctorsOf, telHref } from '../lib/doctors.js'
 import { MED_FIELDS, blankMed, cleanMed, medsOf } from '../lib/meds.js'
 import { coverPhoto, photoToJpeg, readLabel } from '../lib/scan.js'
-import { CameraIcon, PencilIcon, PhoneIcon, PlusIcon } from './Icons.jsx'
+import { CameraIcon, ChevronIcon, PencilIcon, PhoneIcon, PlusIcon } from './Icons.jsx'
 import LiveCam from './LiveCam.jsx'
 import Sheet from './Sheet.jsx'
 import { btnPrimary, btnSecondary, field } from './ui.js'
@@ -14,6 +14,9 @@ const NOT_SHARING = 'The label reader isn’t available here. You can type the m
 export default function MyMeds({ settings, setSettings, toast, readOnly, who, scanCreds }) {
   const list = medsOf(settings)
   const [editing, setEditing] = useState(null) // { med, scanned, unreadable, photo }
+  // Each medicine shows its name and strength; the rest opens with a tap (closed by default).
+  const [openMeds, setOpenMeds] = useState(() => new Set())
+  const toggleMed = (id) => setOpenMeds((cur) => { const n = new Set(cur); if (n.has(id)) n.delete(id); else n.add(id); return n })
   const [scan, setScan] = useState(null) // { stage: 'cover' | 'reading' | 'fail', message?, photo? }
   const fileRef = useRef(null)
 
@@ -124,38 +127,56 @@ export default function MyMeds({ settings, setSettings, toast, readOnly, who, sc
       <ul className="m-0 mt-3 list-none space-y-3 p-0">
         {list.map((m) => {
           const tel = telHref(m.pharmacyPhone)
+          const hasMore = !!(m.directions || m.prescriber || m.pharmacy || m.rx || m.refills || m.pharmacyPhone)
+          const open = openMeds.has(m.id)
+          const title = (
+            <span className="block text-xl font-extrabold [overflow-wrap:break-word] [hyphens:auto]">
+              {m.name || 'Name not added'}{m.strength && <> <span className="whitespace-nowrap font-bold text-ink-soft">{m.strength}</span></>}
+            </span>
+          )
           return (
-            <li key={m.id} className="rounded-2xl border-2 border-line bg-paper p-4">
-              <div className="flex items-start gap-2">
-                <div className="min-w-0 flex-1">
-                  <p className="m-0 text-xl font-extrabold [overflow-wrap:anywhere]">
-                    {m.name || 'Name not added'}{m.strength && <> <span className="whitespace-nowrap font-bold text-ink-soft">{m.strength}</span></>}
-                  </p>
+            <li key={m.id} className="rounded-2xl border-2 border-line bg-paper p-3" data-testid="med-item">
+              <div className="flex items-start gap-1">
+                {hasMore ? (
+                  <button type="button" onClick={() => toggleMed(m.id)} aria-expanded={open} aria-controls={`med-more-${m.id}`}
+                    className="-my-2 flex min-h-12 min-w-0 flex-1 items-center gap-2 bg-transparent py-2 text-left">
+                    <span className="min-w-0 flex-1">
+                      {title}
+                      <span className="mt-1 flex items-center gap-1 text-base font-bold text-brand">
+                        <span className={`inline-flex transition-transform ${open ? 'rotate-90' : ''}`} aria-hidden="true"><ChevronIcon size={18} /></span>
+                        {open ? 'Less' : 'More details'}
+                      </span>
+                    </span>
+                  </button>
+                ) : <div className="min-w-0 flex-1">{title}</div>}
+                {!readOnly && (
+                  <button type="button" onClick={() => setEditing({ med: m, scanned: false, unreadable: [], photo: null })}
+                    aria-label={`Edit ${m.name || 'medicine'}`}
+                    className="-mr-2 flex size-12 shrink-0 items-center justify-center text-brand">
+                    <PencilIcon size={24} />
+                  </button>
+                )}
+              </div>
+              {hasMore && open && (
+                <div id={`med-more-${m.id}`} data-testid="med-more">
                   {m.directions && <p className="m-0 mt-1 text-lg">{m.directions}</p>}
                   {m.prescriber && <p className="m-0 mt-1 text-base text-ink-soft">Prescribed by {m.prescriber}</p>}
                   {(m.pharmacy || m.rx) && (
                     <p className="m-0 text-base text-ink-soft">{[m.pharmacy, m.rx && `Rx ${m.rx}`].filter(Boolean).join(' · ')}</p>
                   )}
                   {m.refills && <p className="m-0 text-base text-ink-soft">Refills: {m.refills}</p>}
+                  {m.pharmacyPhone && (
+                    tel
+                      ? (
+                        <a href={tel} aria-label={`Call ${m.pharmacy || 'the pharmacy'} at ${m.pharmacyPhone}`}
+                          className="mt-3 flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl border-2 border-brand px-3 text-[min(1.15rem,5.2vw)] font-extrabold text-brand transition active:scale-[.98]">
+                          <PhoneIcon size={22} />
+                          <span className="min-w-0 text-center [overflow-wrap:anywhere]">Call pharmacy <span className="tabular-nums">{m.pharmacyPhone}</span></span>
+                        </a>
+                      )
+                      : <p className="m-0 mt-1 text-lg">{m.pharmacyPhone}</p>
+                  )}
                 </div>
-                {!readOnly && (
-                  <button type="button" onClick={() => setEditing({ med: m, scanned: false, unreadable: [], photo: null })}
-                    aria-label={`Edit ${m.name || 'medicine'}`}
-                    className="-mr-2 -mt-2 flex size-12 shrink-0 items-center justify-center text-brand">
-                    <PencilIcon size={24} />
-                  </button>
-                )}
-              </div>
-              {m.pharmacyPhone && (
-                tel
-                  ? (
-                    <a href={tel} aria-label={`Call ${m.pharmacy || 'the pharmacy'} at ${m.pharmacyPhone}`}
-                      className="mt-3 flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl border-2 border-brand px-3 text-[min(1.15rem,5.2vw)] font-extrabold text-brand transition active:scale-[.98]">
-                      <PhoneIcon size={22} />
-                      <span className="min-w-0 text-center [overflow-wrap:anywhere]">Call pharmacy <span className="tabular-nums">{m.pharmacyPhone}</span></span>
-                    </a>
-                  )
-                  : <p className="m-0 mt-1 text-lg">{m.pharmacyPhone}</p>
               )}
             </li>
           )

@@ -886,7 +886,7 @@ async function handleDiet(body) {
         model: Deno.env.get('RECIPE_MODEL') || Deno.env.get('SCAN_MODEL') || 'claude-sonnet-5-5',
         max_tokens: 800,
         tools: [DIET_TOOL],
-        messages: [{ role: 'user', content: `A person using a blood pressure app described their health and diet in their own words:\n"""${text}"""\nRecord it with record_diet. Only include what they actually said. Condition keys: diabetes (diabetes or prediabetes), kidney (kidney disease), heartFailure, cholesterol (high cholesterol), gout, gluten (celiac or gluten-free), chewing (trouble chewing or swallowing), vegetarian.` }],
+        messages: [{ role: 'user', content: `A person using a blood pressure app described their health and diet in their own words:\n"""${text}"""\nRecord it with record_diet. Only include what they actually said. Condition keys: diabetes (diabetes or prediabetes), kidney (kidney disease), heartFailure, cholesterol (high cholesterol), gout, gluten (celiac or gluten-free), chewing (trouble chewing or swallowing), vegetarian, stroke (had a stroke or mini-stroke/TIA).` }],
       }),
       signal: AbortSignal.timeout(45_000),
     })
@@ -902,6 +902,107 @@ async function handleDiet(body) {
   const use = Array.isArray(data?.content) ? data.content.find((c) => c.type === 'tool_use' && c.name === 'record_diet') : null
   if (!use) return reply(502, { error: 'failed' })
   return reply(200, { ok: true, diet: cleanDiet(use.input) })
+}
+
+// ------------------------------------------------------ medicine review ----
+// When her medicine list changes, her phone sends her recipes (names and ingredients only) and her
+// medicine names/strengths; the helper flags recipes with a well-known food–medicine interaction.
+export const REVIEW_TOOL = {
+  name: 'record_review',
+  description: 'Record which recipes should be left out because of a food–medicine interaction.',
+  input_schema: {
+    type: 'object',
+    properties: {
+      flagged: {
+        type: 'array',
+        items: {
+          type: 'object',
+          properties: {
+            id: { type: 'string', description: 'The recipe id exactly as given.' },
+            reason: { type: 'string', description: 'Short plain reason, e.g. "Grapefruit can raise the level of atorvastatin."' },
+          },
+          required: ['id', 'reason'],
+        },
+      },
+    },
+    required: ['flagged'],
+  },
+}
+
+/** Recipes sent for review: id, title, ingredient names. At most 100, short fields. */
+export function cleanReviewRecipes(list) {
+  const plainText = (v, n) => String(v ?? '').replace(/[\u0000-\u001f<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n)
+  return (Array.isArray(list) ? list : []).slice(0, 100).map((r) => ({
+    id: plainText(r?.id, 80),
+    title: plainText(r?.title, 80),
+    items: (Array.isArray(r?.items) ? r.items : []).slice(0, 15).map((x) => plainText(x, 60)).filter(Boolean),
+  })).filter((r) => r.id && r.title)
+}
+
+export function reviewPrompt(meds, recipes) {
+  return [
+    `Medicines: ${meds.join('; ')}.`,
+    'Below are recipes (id, name, ingredients). Flag only recipes with a well-known, clinically meaningful food–medicine interaction with these medicines, for example: grapefruit or Seville orange with certain statins or calcium channel blockers; salt substitutes, potassium chloride or very high-potassium ingredients with ACE inhibitors, ARBs or potassium-sparing diuretics; large amounts of vitamin K–rich greens with warfarin; aged cheese or cured meats with MAOIs; black licorice with blood pressure medicines; alcohol in the recipe with medicines that warn against it.',
+    'Do not flag a recipe for ordinary, moderate amounts that are generally fine. Give a short, plain reason a 70-year-old would understand.',
+    'Recipes:',
+    ...recipes.map((r) => `- ${r.id} | ${r.title} | ${r.items.join(', ')}`),
+    'Record your answer with record_review (an empty list if nothing needs to be left out).',
+  ].join('\n')
+}
+
+export function cleanReview(input, ids) {
+  const ok = new Set(ids)
+  const out = {}
+  for (const f of Array.isArray(input?.flagged) ? input.flagged : []) {
+    const id = typeof f?.id === 'string' ? f.id.trim() : ''
+    if (!ok.has(id) || out[id]) continue
+    out[id] = String(f?.reason ?? '').replace(/[\u0000-\u001f<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 160) || 'May not mix well with a medicine.'
+  }
+  return out
+}
+
+async function handleReview(body) {
+  const { code, ownerKey, deviceKey } = body
+  const family = typeof code === 'string' && typeof ownerKey === 'string'
+  const device = !family && typeof deviceKey === 'string' && deviceKey.length >= 20 && deviceKey.length <= 80
+  const meds = Array.isArray(body.meds) ? body.meds.filter((x) => typeof x === 'string').slice(0, 30).map((x) => x.replace(/[\u0000-\u001f<>]/g, ' ').trim().slice(0, 80)).filter(Boolean) : []
+  const recipes = cleanReviewRecipes(body.recipes)
+  if ((!family && !device) || !recipes.length) return reply(400, { error: 'bad request' })
+  if (!meds.length) return reply(200, { ok: true, flagged: {} })
+  const apiKey = (Deno.env.get('ANTHROPIC_API_KEY') || '').trim()
+  if (!apiKey) return reply(503, { error: 'not_configured' })
+  const gate = family
+    ? await rpc('bp_scan_job', { p_code: code, p_owner_key: ownerKey })
+    : await rpc('bp_scan_device', { p_device_key: deviceKey })
+  if (gate === 'not_allowed') return reply(403, { error: 'not_allowed' })
+  if (gate === 'limit') return reply(429, { error: 'limit' })
+  if (gate === 'busy') return reply(429, { error: 'busy' })
+  if (gate !== 'ok') return reply(500, { error: 'failed' })
+  let res
+  try {
+    res = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: { 'x-api-key': apiKey, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
+      body: JSON.stringify({
+        model: Deno.env.get('RECIPE_MODEL') || Deno.env.get('SCAN_MODEL') || 'claude-sonnet-5-5',
+        max_tokens: 3000,
+        tools: [REVIEW_TOOL],
+        messages: [{ role: 'user', content: reviewPrompt(meds, recipes) }],
+      }),
+      signal: AbortSignal.timeout(60_000),
+    })
+  } catch (e) {
+    console.error('review helper unreachable', String(e?.message || e).slice(0, 200))
+    return reply(502, { error: 'failed' })
+  }
+  const data = await res.json().catch(() => null)
+  if (!res.ok) {
+    console.error('review helper error', res.status, data?.error?.type, data?.error?.message)
+    return reply(502, { error: 'failed' })
+  }
+  const use = Array.isArray(data?.content) ? data.content.find((c) => c.type === 'tool_use' && c.name === 'record_review') : null
+  if (!use) return reply(502, { error: 'failed' })
+  return reply(200, { ok: true, flagged: cleanReview(use.input, recipes.map((r) => r.id)) })
 }
 
 // --------------------------------------------------------- store finder ----
@@ -1259,6 +1360,7 @@ export async function handle(req) {
       return await handleRecipes(body)
     }
 
+    if (body?.action === 'review') return await handleReview(body)
     if (body?.action === 'diet') {
       return await handleDiet(body)
     }

@@ -6,6 +6,7 @@ import {
   MEALS, MEAL_KEYS, PER_MEAL, favRecipesOf, mealOf, mealShelf, rotateRecipes, aboutLine, cleanAge, cleanSex,
 } from '../lib/recipes.js'
 import Fold from './Fold.jsx'
+import { reviewFlagsOf } from '../lib/medReview.js'
 import { CheckIcon, ChevronIcon, ShareIcon } from './Icons.jsx'
 import Sheet from './Sheet.jsx'
 import { btnPrimary, btnSecondary, field } from './ui.js'
@@ -413,7 +414,8 @@ function MealsHome({ settings, setSettings, readOnly, who, creds, toast, meds, r
   }
 
   // Checked on this phone too: recipes that clash with her medicines or health needs are left out.
-  const fits = (r) => !recipeProblem(r, rules) && !dietProblem(r, diet)
+  const flags = reviewFlagsOf(settings)
+  const fits = (r) => !flags[r.id] && !recipeProblem(r, rules) && !dietProblem(r, diet)
   const all = [...saved, ...STARTER_RECIPES]
   const hidden = all.filter((r) => !fits(r)).length
   const shared = readOnly && !!settings.mealsShared
@@ -520,6 +522,12 @@ function MealsHome({ settings, setSettings, readOnly, who, creds, toast, meds, r
             : rules.length === 0
               ? <li>{meds.length === 1 ? '1 medicine' : `${meds.length} medicines`} checked. Nothing here is known to be a problem with {readOnly ? 'them' : 'yours'}.</li>
               : rules.map((r) => <li key={r.key}><span className="font-extrabold">{r.med}:</span> {r.text}</li>)}
+          {Object.keys(flags).length > 0 && (
+            <li data-testid="med-review"><span className="font-extrabold">After {readOnly ? 'the' : 'your'} last medicine change:</span>{' '}
+              {Object.keys(flags).length === 1 ? '1 recipe was' : `${Object.keys(flags).length} recipes were`} taken out.{' '}
+              {[...new Set(Object.values(flags))].slice(0, 2).join(' ')}
+            </li>
+          )}
           {(!readOnly || (shared && store)) && <li><span className="font-extrabold">Store:</span> {store ? `${store.name}${store.address ? `, ${store.address}` : ''}` : 'None picked yet.'}</li>}
         </ul>
         {hidden > 0 && <p className="m-0 mt-3 text-lg font-bold">{hidden === 1 ? '1 recipe was' : `${hidden} recipes were`} left out because of this.</p>}
