@@ -523,8 +523,8 @@ export async function callServer(body) {
   let res
   try {
     res = await supabase.functions.invoke('notify-family', { body })
-  } catch {
-    throw new Error(MESSAGES.offline)
+  } catch (e) {
+    throw Object.assign(new Error(MESSAGES.offline), { detail: `no connection (${String(e?.name || e?.message || '').slice(0, 40)})` })
   }
   const { data, error } = res
   if (error) {
@@ -534,9 +534,11 @@ export async function callServer(body) {
       if (b?.error && MESSAGES[b.error]) kind = b.error
     } catch { /* keep the general message */ }
     if (!error.context && /fetch|network/i.test(String(error.message))) kind = 'offline'
-    throw new Error(MESSAGES[kind])
+    // A short code shown in small print, so a failure can be traced without the server logs.
+    const status = error.context?.status
+    throw Object.assign(new Error(MESSAGES[kind]), { detail: status ? `HTTP ${status}${kind !== 'failed' ? ` ${kind}` : ''}` : `no answer (${String(error.name || error.message || '').slice(0, 40)})` })
   }
-  if (!data?.ok) throw new Error(MESSAGES[data?.error] || MESSAGES.failed)
+  if (!data?.ok) throw Object.assign(new Error(MESSAGES[data?.error] || MESSAGES.failed), { detail: `server said ${String(data?.error || 'no').slice(0, 30)}` })
   return data
 }
 
@@ -552,7 +554,7 @@ export async function fetchWeeklyRecipes({ creds, meds = [], have = [], diet = b
   const data = await callServer({
     action: 'recipes', ...who,
     meds: meds.map((m) => plain(m?.name, 80)).filter(Boolean).slice(0, 30),
-    have: have.map((t) => plain(t, 80)).slice(-40),
+    have: have.map((t) => plain(t, 80)).slice(0, 80),
     plan: diet.plan || 'none', conditions: diet.conditions, allergies: diet.allergies, other: diet.other || [], avoid: diet.avoid || [], notes: diet.notes || '',
     ...(cleanAge(diet.age) ? { age: cleanAge(diet.age) } : {}), ...(cleanSex(diet.sex) ? { sex: cleanSex(diet.sex) } : {}),
     ...(pantry ? { pantry: pantry.map((t) => plain(t, 40)).filter(Boolean).slice(0, 30) } : {}),

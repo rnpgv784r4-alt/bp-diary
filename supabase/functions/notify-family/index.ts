@@ -686,10 +686,11 @@ export function voice(text, sex) {
 
 export function recipePrompt(meds = [], have = [], { plan = 'none', conditions = [], allergies = [], other = [], avoid = [], notes = '', pantry = null, meal = null, age = null, sex = '', craving = '' } = {}) {
   // One spare for each meal batch: if one doesn't pass her health rules, 4 are still left.
-  const n = pantry ? 2 : meal ? 5 : 3
+  // A craving asks for 4 so 2 still show if one or two miss a limit.
+  const n = pantry ? 2 : meal ? 5 : craving ? 4 : 3
   return voice([
     craving
-      ? `She is in the mood for: "${craving}". Write ${n} different recipes that satisfy that craving, made to fit every rule below. If that food can't fit as it is (for example fried, cured or very salty foods), make the closest heart-healthy version and say so in the summary. ${personLine(age, sex, conditions)}`
+      ? `She is in the mood for: "${craving}". Write ${n} different recipes that satisfy that craving, made to fit every rule below. If that food can't fit as it is (for example fried, cured or very salty foods), make the closest heart-healthy version and say so in the summary. Make the first recipe the real dish itself: the version most people picture when they hear that name, with the same form and main ingredients, made to fit every rule below by smart swaps (leaner cuts or lean poultry, no added salt, no-salt-added or low-sodium products, whole grains, smaller amounts of cheese or fatty toppings) rather than turning it into a different food. Only change the form if no version of the real dish can fit the rules. The others can be different takes on the same craving. ${personLine(age, sex, conditions)}`
       : pantry
       ? `Suggest ${n} heart-healthy meals she can make mostly from what is already in her kitchen: ${pantry.join(', ')}. Use mainly those items. You may add up to 3 common items she may need to buy; put "(buy)" after their names. If an item she has is salty (for example regular canned soup, deli meat or soy sauce), leave it out.`
       : `Write ${n} new heart-healthy ${meal ? MEAL_PROMPTS[meal] : 'dinner, lunch or breakfast recipes.'} ${personLine(age, sex, conditions)}${meal ? ` Set meal to "${meal}" on each one. Make the ${n} recipes different from each other.` : ''}`,

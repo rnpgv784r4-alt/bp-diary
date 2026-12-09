@@ -22,6 +22,9 @@ const linkBtn = 'min-h-12 w-full text-lg font-bold text-brand underline underlin
  * Lunch, Dinner, Snacks, Desserts; 4 new for each meal every week) → cook with what you have.
  * Every recipe is checked against her medicines and health needs; risky ones are left out.
  */
+/** Typed in the search box, this gives back today's searches (asked for by Lee, Dec 9). */
+const SEARCH_RESET_WORD = 'soccer'
+
 export default function EatWell({ settings, setSettings, readOnly, who, creds, toast, onDoctor, picks, myFollowerId, onPick, onDropPick }) {
   const meds = medsOf(settings)
   const { rules } = medRules(meds)
@@ -419,13 +422,21 @@ function MealsHome({ settings, setSettings, readOnly, who, creds, toast, meds, r
       setMore(null)
       toast(`${list.length} new ${MEALS.find((m) => m.key === meal)?.label.toLowerCase() || 'recipes'} added`)
     } catch (e) {
-      setMore({ meal, error: e?.message || 'That didn’t work. Please try again later.' })
+      setMore({ meal, error: e?.message || 'That didn’t work. Please try again later.', detail: e?.detail || '' })
     }
   }
 
   const runSearch = async (e) => {
     e.preventDefault()
     const q = query.trim().slice(0, 80)
+    // Lee's reset word: gives back today's searches. Not a search, so nothing is sent.
+    if (!readOnly && q.toLowerCase() === SEARCH_RESET_WORD) {
+      setSettings((s) => ({ ...s, recipeSearch: { ...(s.recipeSearch || {}), day: today, used: 0 } }))
+      setQuery('')
+      setSearching(null)
+      toast?.(`Searches reset: ${SEARCHES_PER_DAY} left today.`)
+      return
+    }
     if (!q || readOnly || !creds || searchLeft <= 0 || searching === 'busy') return
     setSearching('busy')
     try {
@@ -446,7 +457,7 @@ function MealsHome({ settings, setSettings, readOnly, who, creds, toast, meds, r
       setQuery('')
       setSearching(null)
     } catch (err) {
-      setSearching({ error: err?.message || 'That didn’t work. Please try again.' })
+      setSearching({ error: err?.message || 'That didn’t work. Please try again.', detail: err?.detail || '' })
     }
   }
 
@@ -624,11 +635,11 @@ function MealsHome({ settings, setSettings, readOnly, who, creds, toast, meds, r
             </svg>
             <input id="meal-search-q" type="search" enterKeyHint="search" autoComplete="off" maxLength={80}
               className={`${field} !pl-12`} placeholder="What are you in the mood for?"
-              value={query} onChange={(e) => setQuery(e.target.value)} disabled={searching === 'busy' || searchLeft <= 0} />
+              value={query} onChange={(e) => setQuery(e.target.value)} disabled={searching === 'busy'} />
           </div>
-          {searchLeft > 0 && (
+          {(searchLeft > 0 || query.trim().toLowerCase() === SEARCH_RESET_WORD) && (
             <button type="submit" className={`${btnPrimary} mt-2`} disabled={!query.trim() || searching === 'busy'}>
-              {searching === 'busy' ? 'Finding recipes…' : 'Find recipes'}
+              {searching === 'busy' ? 'Finding recipes…' : searchLeft <= 0 ? 'Reset searches' : 'Find recipes'}
             </button>
           )}
           <p className="m-0 mt-2 text-base text-ink-soft">
@@ -638,6 +649,7 @@ function MealsHome({ settings, setSettings, readOnly, who, creds, toast, meds, r
           </p>
           {searching === 'busy' && <p className="m-0 mt-2 text-lg font-bold" role="status">Finding recipes… this can take up to a minute.</p>}
           {searching?.error && <p className="m-0 mt-2 text-lg font-bold text-due-ink" role="alert">{searching.error}</p>}
+          {searching?.detail && <p className="m-0 mt-1 text-sm text-ink-soft" data-testid="error-detail">Details: {searching.detail}</p>}
         </form>
       )}
       <div data-testid="meal-folds">
@@ -646,7 +658,7 @@ function MealsHome({ settings, setSettings, readOnly, who, creds, toast, meds, r
           const list = (rs.ids || []).map((id) => all.find((r) => r.id === id)).filter((r) => r && fits(r))
           return (
             <Fold key={rs.at || rs.query} id="meals-search" headingId="meals-search-h" level={3} className="mb-3" bodyClass="px-3 pb-4"
-              title={`🔍 “${rs.query}”`} summary={list.length ? `${list.length === 1 ? '1 recipe' : `${list.length} recipes`} that fit your needs` : 'Nothing fit your needs'}>
+              title={`🔍 “${rs.query}”`} summary={list.length ? (list.length === 1 ? '1 recipe that fits your needs' : `${list.length} recipes that fit your needs`) : 'Nothing fit your needs'}>
               {list.length
                 ? <RecipeList list={list} onOpen={setOpen} isFav={isFav} onStar={toggleFav} suggestedBy={suggestedBy} starWord={starWord} />
                 : <p className="m-0 text-lg" data-testid="search-none">Nothing for “{rs.query}” fits your health needs. Try a different food.</p>}
@@ -685,6 +697,7 @@ function MealsHome({ settings, setSettings, readOnly, who, creds, toast, meds, r
                       <p className="m-0 text-lg">You’ve asked for new {m.label.toLowerCase()} twice this week. More come next week.</p>
                     )}
                     {more?.meal === m.key && more.error && <p className="m-0 mt-2 text-lg font-bold text-due-ink" role="alert">{more.error}</p>}
+                    {more?.meal === m.key && more.detail && <p className="m-0 mt-1 text-sm text-ink-soft">Details: {more.detail}</p>}
                   </div>
                 )
               })()}

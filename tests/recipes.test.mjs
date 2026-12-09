@@ -256,11 +256,13 @@ import { cleanFacts, cleanFactsRecipes, factsPrompt } from '../supabase/function
 // ---- "What are you in the mood for?" (Dec 9)
 {
   const p = recipePrompt(['Lisinopril'], [], { craving: 'pizza', conditions: ['diabetes'], sex: 'woman' })
-  assert.match(p, /^She is in the mood for: "pizza"\. Write 3 different recipes/)
+  assert.match(p, /^She is in the mood for: "pizza"\. Write 4 different recipes/)
   assert.match(p, /closest heart-healthy version/)
   assert.match(p, /Set meal to breakfast, lunch, dinner, snack or dessert/)
   assert.match(p, /Each serving must have under 500 mg of sodium/)
   assert.match(p, /Lisinopril/)
-  assert.match(recipePrompt([], [], { craving: 'tacos' }), /^This person is in the mood for: "tacos"\. Write 3 different recipes that satisfy that craving/)
+  assert.match(recipePrompt([], [], { craving: 'tacos' }), /^This person is in the mood for: "tacos"\. Write 4 different recipes that satisfy that craving/)
+  assert.match(recipePrompt([], [], { craving: "chili" }), /first recipe the real dish itself/)
+  assert.doesNotMatch(recipePrompt([], [], { craving: "chili" }), /for chili|for pizza/)
   console.log('craving search prompt: passed')
 }
