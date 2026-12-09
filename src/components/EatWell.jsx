@@ -510,8 +510,9 @@ function MealsHome({ settings, setSettings, readOnly, who, creds, toast, meds, r
       </p>
 
       {/* 1. What every recipe here fits */}
+      <p className="m-0 mt-4 text-base text-ink-soft" data-testid="doctor-note">Always follow your doctor’s or dietitian’s advice about food.</p>
       {/* Her needs, folded by default: the title and a one-line summary */}
-      <div className="mt-4">
+      <div className="mt-2">
       <Fold id="meals-needs" headingId="meals-needs-h" title={!readOnly ? 'Recipes here fit your needs' : shared ? `Recipes here fit ${who ? `${who}’s` : 'their'} needs` : `Checked against ${who ? `${who}’s` : 'their'} medicines`}
         summary={needsSummary}>
       <div data-testid="med-check">
@@ -532,7 +533,6 @@ function MealsHome({ settings, setSettings, readOnly, who, creds, toast, meds, r
         </ul>
         {hidden > 0 && <p className="m-0 mt-3 text-lg font-bold">{hidden === 1 ? '1 recipe was' : `${hidden} recipes were`} left out because of this.</p>}
         {!readOnly && <button type="button" className={`${btnSecondary} mt-4`} onClick={onChange}>Change my health needs, medicines or store</button>}
-        <p className="m-0 mt-3 text-base text-ink-soft">Always follow your doctor’s or dietitian’s advice about food.</p>
       </div>
       </Fold>
       </div>
