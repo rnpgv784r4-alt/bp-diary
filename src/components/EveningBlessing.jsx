@@ -52,7 +52,7 @@ function Stars() {
   )
 }
 
-export default function EveningBlessing({ verse, isFavorite, onToggleFavorite, streak, dayDone, name, onClose }) {
+export default function EveningBlessing({ verse, isFavorite, onToggleFavorite, streak, dayDone, name, onClose, onShare, onSendFamily, sentToFamily }) {
   const [revealed, setRevealed] = useState(false)
 
   // Keep the page behind from scrolling while the night screen is open.
@@ -110,6 +110,18 @@ export default function EveningBlessing({ verse, isFavorite, onToggleFavorite, s
                 className="flex min-h-12 items-center justify-center rounded-2xl border-[3px] border-[#582248]/50 px-3 text-center font-bold text-[#582248] no-underline">
                 Read in NKJV ↗
               </a>
+              {onShare && (
+                <button type="button" onClick={onShare}
+                  className={`flex min-h-12 items-center justify-center rounded-2xl border-[3px] border-[#582248] bg-[#582248] px-3 font-extrabold text-white ${onSendFamily ? '' : 'col-span-2'}`}>
+                  Share or copy
+                </button>
+              )}
+              {onSendFamily && (
+                <button type="button" onClick={onSendFamily} aria-pressed={!!sentToFamily}
+                  className={`flex min-h-12 items-center justify-center rounded-2xl border-[3px] border-[#582248] px-3 text-center font-extrabold ${sentToFamily ? 'bg-[#f4ecfb] text-[#582248]' : 'bg-[#582248] text-white'}`}>
+                  {sentToFamily ? '✓ Sent to family' : 'Send to family'}
+                </button>
+              )}
             </div>
           </figure>
         )}

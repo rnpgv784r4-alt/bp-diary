@@ -3,14 +3,21 @@ import { VERSES, TRANSLATION, nkjvLink } from '../data/verses.js'
 import { downloadBackup, mergeReadings, readBackupFile } from '../lib/backup.js'
 import { fmtClock } from '../lib/dates.js'
 import { mergeSettings } from '../lib/storage.js'
-import { btnPrimary, btnSecondary, card } from './ui.js'
+import { btnPrimary, btnSecondary, card, field } from './ui.js'
+import { isShared, passage, sharePassage, toggleShared } from '../lib/verseShare.js'
 import Appearance from './Appearance.jsx'
 
 const textCls =
   'min-h-14 w-full rounded-2xl border-2 border-field-line bg-field px-4 text-xl font-semibold text-ink focus:border-accent focus:outline-none focus:ring-4 focus:ring-accent/20'
 const numCls = `${textCls} text-center font-extrabold`
 
-export default function Settings({ settings, setSettings, readings, setReadings, favorites, setFavorites, toast, onReminders, theme, familySlot, topSlot, onDoctors }) {
+export default function Settings({ settings, setSettings, readings, setReadings, favorites, setFavorites, toast, onReminders, theme, familySlot, topSlot, onDoctors, familyOn }) {
+  const [typedRef, setTypedRef] = useState('')
+  const sendFamily = (v) => {
+    const on = !isShared(settings, v.ref)
+    setSettings((s) => ({ ...s, sharedVerses: toggleShared(s, v) }))
+    toast(on ? 'Sent to your family' : 'Taken back from your family')
+  }
   const [form, setForm] = useState({
     name: settings.name,
     targetSys: String(settings.target?.sys ?? 120),
@@ -122,9 +129,32 @@ export default function Settings({ settings, setSettings, readings, setReadings,
                   onClick={() => setFavorites((f) => f.filter((x) => x !== v.ref))}
                   className="flex size-12 items-center justify-center rounded-xl border-2 border-heart/50 bg-card text-xl text-heart">♥</button>
               </span>
+              <span className="mt-2 flex gap-2">
+                <button type="button" onClick={() => sharePassage(v, toast, settings.name)}
+                  className="flex min-h-12 flex-1 items-center justify-center rounded-xl border-2 border-brand bg-brand px-3 text-base font-bold text-on-brand">Share or copy</button>
+                {familyOn && (
+                  <button type="button" onClick={() => sendFamily(v)} aria-pressed={isShared(settings, v.ref)}
+                    className="flex min-h-12 flex-1 items-center justify-center rounded-xl border-2 border-brand bg-card px-3 text-base font-bold text-brand">
+                    {isShared(settings, v.ref) ? '✓ Sent to family' : 'Send to family'}
+                  </button>
+                )}
+              </span>
             </figcaption>
           </figure>
         ))}
+        <form className="mt-4 border-0 border-t-2 border-solid border-line pt-4" onSubmit={(e) => e.preventDefault()}>
+          <label htmlFor="any-passage" className="mb-1 block text-lg font-extrabold">Share another passage you love</label>
+          <input id="any-passage" className={field} value={typedRef} maxLength={40} autoComplete="off"
+            placeholder="Like Psalm 91" onChange={(e) => setTypedRef(e.target.value)} />
+          <span className="mt-2 flex gap-2">
+            <button type="button" disabled={!typedRef.trim()} onClick={() => sharePassage(passage(typedRef), toast, settings.name)}
+              className="flex min-h-12 flex-1 items-center justify-center rounded-xl border-2 border-brand bg-brand px-3 text-base font-bold text-on-brand disabled:opacity-50">Share or copy</button>
+            {familyOn && (
+              <button type="button" disabled={!typedRef.trim()} onClick={() => { sendFamily(passage(typedRef)); setTypedRef('') }}
+                className="flex min-h-12 flex-1 items-center justify-center rounded-xl border-2 border-brand bg-card px-3 text-base font-bold text-brand disabled:opacity-50">Send to family</button>
+            )}
+          </span>
+        </form>
       </div>
 
       <div className={`${card} mb-5`}>

@@ -27,6 +27,8 @@ create table if not exists public.families (
 -- Her care team (type, name, phone), shown on family phones' Doctor tab.
 alter table public.families add column if not exists doctors jsonb not null default '[]'::jsonb;
 alter table public.families add column if not exists meds jsonb not null default '[]'::jsonb;
+alter table public.families add column if not exists meals jsonb not null default '{}'::jsonb;
+alter table public.families add column if not exists verses jsonb not null default '[]'::jsonb;
 
 create table if not exists public.readings (
   family_id   uuid not null references public.families(id) on delete cascade,
@@ -164,6 +166,8 @@ as $$
     'updated_at', f.updated_at,
     'doctors', coalesce(f.doctors, '[]'::jsonb),
     'meds', coalesce(f.meds, '[]'::jsonb),
+    'meals', coalesce(f.meals, '{}'::jsonb),
+    'verses', coalesce(f.verses, '[]'::jsonb),
     'readings', coalesce((
       select jsonb_agg(jsonb_build_object(
                'id', r.id, 'taken_at', r.taken_at, 'day', r.day, 'session', r.session,
@@ -761,6 +765,63 @@ begin
 end;
 $$;
 grant execute on function public.set_family_meds(text, text, jsonb) to anon, authenticated;
+
+-- ============================================================= meals ====
+-- Mom's phone shares her Meals choices (eating plan, health needs, allergies,
+-- recipes, this week's list, store name) so family see the same recipes.
+-- Display data only; the app cleans it again when it reads it. At most ~200 KB.
+create or replace function public.set_family_meals(p_code text, p_owner_key text, p_meals jsonb)
+returns boolean
+language plpgsql security definer
+set search_path = ''
+as $$
+declare
+  fid uuid := public.bp_owner_family(p_code, p_owner_key);
+begin
+  if fid is null then
+    raise exception 'not allowed' using errcode = '42501';
+  end if;
+  if jsonb_typeof(p_meals) <> 'object' or octet_length(p_meals::text) > 200000 then
+    raise exception 'bad meals' using errcode = '22023';
+  end if;
+  update public.families set meals = p_meals, updated_at = now() where id = fid;
+  return true;
+end;
+$$;
+revoke all on function public.set_family_meals(text, text, jsonb) from public;
+grant execute on function public.set_family_meals(text, text, jsonb) to anon, authenticated;
+
+-- ============================================================ verses ====
+-- Bible passages she shares with family (reference, verse text, when). At most 30.
+create or replace function public.set_family_verses(p_code text, p_owner_key text, p_verses jsonb)
+returns boolean
+language plpgsql security definer
+set search_path = ''
+as $$
+declare
+  fid uuid := public.bp_owner_family(p_code, p_owner_key);
+  clean jsonb;
+begin
+  if fid is null then
+    raise exception 'not allowed' using errcode = '42501';
+  end if;
+  if jsonb_typeof(p_verses) <> 'array' then
+    raise exception 'bad verses' using errcode = '22023';
+  end if;
+  select coalesce(jsonb_agg(jsonb_build_object(
+           'ref',  left(btrim(regexp_replace(coalesce(v->>'ref', ''), '[[:cntrl:]<>]+', ' ', 'g')), 40),
+           'text', left(btrim(regexp_replace(coalesce(v->>'text', ''), '[[:cntrl:]<>]+', ' ', 'g')), 400),
+           'at',   left(regexp_replace(coalesce(v->>'at', ''), '[^0-9TZ:.+-]', '', 'g'), 30)
+         ) order by n), '[]'::jsonb)
+    into clean
+  from jsonb_array_elements(p_verses) with ordinality as t(v, n)
+  where n <= 30 and jsonb_typeof(v) = 'object' and coalesce(v->>'ref', '') <> '';
+  update public.families set verses = clean, updated_at = now() where id = fid;
+  return true;
+end;
+$$;
+revoke all on function public.set_family_verses(text, text, jsonb) from public;
+grant execute on function public.set_family_verses(text, text, jsonb) to anon, authenticated;
 
 -- Pill bottle scanner: the notify-family function checks the owner key here and
 -- keeps a count, so one family can't run up the label-reading bill (40 a day).

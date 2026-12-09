@@ -1,9 +1,11 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { medsOf } from '../lib/meds.js'
 import {
   ALLERGIES, CONDITIONS, PLANS, STARTER_RECIPES, planOf, cleanRecipe, dietOf, dietProblem, fetchWeeklyRecipes, findStores, groupedList, readDiet,
-  combineRecipes, costOf, fetchPrices, weekPlanOf, hasItem, itemKey, medRules, money, otherAllergies, pantryItems, priceOf, recipeNote, recipeProblem, recipesOf, shoppingText, weekOf,
+  basisLines, combineRecipes, tidyRecipe, costOf, fetchPrices, weekPlanOf, hasItem, itemKey, medRules, money, otherAllergies, pantryItems, priceOf, recipeNote, recipeProblem, recipesOf, shoppingText, weekOf,
+  MEALS, MEAL_KEYS, PER_MEAL, favRecipesOf, mealOf, mealShelf, rotateRecipes,
 } from '../lib/recipes.js'
+import Fold from './Fold.jsx'
 import { CheckIcon, ChevronIcon, ShareIcon } from './Icons.jsx'
 import Sheet from './Sheet.jsx'
 import { btnPrimary, btnSecondary, field } from './ui.js'
@@ -14,7 +16,8 @@ const linkBtn = 'min-h-12 w-full text-lg font-bold text-brand underline underlin
 
 /**
  * Meals tab (Eat Well). First time: a 3-step setup (health needs and allergies → medicines → store).
- * Then, top to bottom: what the recipes fit → new this week → cook with what you have → my recipes.
+ * Then, top to bottom: what the recipes fit → this week's shopping list → recipes by meal (Favorites, Breakfast,
+ * Lunch, Dinner, Snacks, Desserts; 4 new for each meal every week) → cook with what you have.
  * Every recipe is checked against her medicines and health needs; risky ones are left out.
  */
 export default function EatWell({ settings, setSettings, readOnly, who, creds, toast, onDoctor }) {
@@ -33,7 +36,7 @@ export default function EatWell({ settings, setSettings, readOnly, who, creds, t
   }
   return (
     <MealsHome settings={settings} setSettings={setSettings} readOnly={readOnly} who={who} creds={creds} toast={toast}
-      meds={meds} rules={rules} diet={readOnly ? { ...diet, conditions: [], allergies: [], other: [] } : diet} store={store}
+      meds={meds} rules={rules} diet={readOnly && !settings.mealsShared ? { ...diet, plan: 'none', conditions: [], allergies: [], other: [], avoid: [] } : diet} store={store}
       onChange={() => { setEditing(true); window.scrollTo(0, 0) }} />
   )
 }
@@ -313,7 +316,7 @@ function StoreStep({ h, store, onSave, onSkip, onBack }) {
 
 // ------------------------------------------------------------------- home ----
 function MealsHome({ settings, setSettings, readOnly, who, creds, toast, meds, rules, diet, store, onChange }) {
-  const saved = recipesOf(settings)
+  const saved = recipesOf(settings).map(tidyRecipe)
   const week = weekOf()
   const [status, setStatus] = useState(null) // null | 'loading' | { error }
   const [open, setOpen] = useState(null)
@@ -321,28 +324,39 @@ function MealsHome({ settings, setSettings, readOnly, who, creds, toast, meds, r
   const [cook, setCook] = useState(null) // null | 'loading' | { error } | { recipes }
   const asked = useRef(false)
 
-  // Once a week: ask for 3 new recipes and add them to her list.
+  // Once a week: ask for 4 new recipes for each meal. They replace last week's; favorites and
+  // recipes on her shopping list stay. A meal that didn't come through is asked again later.
   useEffect(() => {
     if (readOnly || !creds || asked.current) return
     if (settings.recipeWeek === week) return
     if (settings.recipeTry && Date.now() - settings.recipeTry < RETRY_MS) return
     if (typeof navigator !== 'undefined' && navigator.onLine === false) return
     asked.current = true
+    const got = settings.recipeGot?.week === week ? settings.recipeGot.meals || [] : []
+    const missing = MEAL_KEYS.filter((m) => !got.includes(m))
+    const have = [...saved, ...STARTER_RECIPES].map((r) => r.title)
     setStatus('loading')
-    fetchWeeklyRecipes({ creds, meds, diet, have: [...saved, ...STARTER_RECIPES].map((r) => r.title) })
-      .then((fresh) => {
-        const added = fresh.map((r) => cleanRecipe(r, { week, id: `w-${week}-${r.id}` }))
+    Promise.allSettled(missing.map((meal) => fetchWeeklyRecipes({ creds, meds, diet, have, meal }).then((list) => ({ meal, list }))))
+      .then((results) => {
+        const ok = results.filter((x) => x.status === 'fulfilled' && x.value.list.length).map((x) => x.value)
+        const added = ok.flatMap(({ meal, list }) => list.map((r) => cleanRecipe({ ...r, meal }, { week, id: `w-${week}-${meal}-${r.id}`, basis: r.basis })))
+        const done = [...new Set([...got, ...ok.map((x) => x.meal)])]
+        const all = done.length === MEAL_KEYS.length
         setSettings((s) => {
-          const old = recipesOf(s)
-          const titles = new Set(old.map((r) => r.title.toLowerCase()))
-          const next = [...added.filter((r) => !titles.has(r.title.toLowerCase())), ...old].slice(0, 60)
-          return { ...s, recipes: next, recipeWeek: week, recipeTry: 0 }
+          const keep = [...favRecipesOf(s), ...weekPlanOf(s)]
+          return {
+            ...s,
+            favRecipes: favRecipesOf(s),
+            recipes: added.length ? rotateRecipes(recipesOf(s), added, { week, keep }) : recipesOf(s),
+            recipeGot: { week, meals: done },
+            ...(all ? { recipeWeek: week, recipeTry: 0 } : { recipeTry: Date.now() }),
+          }
         })
-        setStatus(null)
-      })
-      .catch((err) => {
-        setSettings((s) => ({ ...s, recipeTry: Date.now() }))
-        setStatus({ error: err?.message || 'That didn’t work this time. Please try again later.' })
+        if (ok.length) setStatus(null)
+        else {
+          const err = results.find((x) => x.status === 'rejected')?.reason
+          setStatus({ error: err?.message || 'That didn’t work this time. Please try again later.' })
+        }
       })
   }, [readOnly, creds, week]) // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -350,10 +364,25 @@ function MealsHome({ settings, setSettings, readOnly, who, creds, toast, meds, r
   const fits = (r) => !recipeProblem(r, rules) && !dietProblem(r, diet)
   const all = [...saved, ...STARTER_RECIPES]
   const hidden = all.filter((r) => !fits(r)).length
+  const shared = readOnly && !!settings.mealsShared
   const weekIds = weekPlanOf(settings)
   const weekRecipes = weekIds.map((id) => all.find((r) => r.id === id)).filter((r) => r && fits(r))
-  const thisWeek = saved.filter((r) => r.week === week && fits(r))
-  const rest = [...saved.filter((r) => r.week !== week), ...STARTER_RECIPES].filter(fits)
+  const favIds = favRecipesOf(settings)
+  const favList = favIds.map((id) => all.find((r) => r.id === id)).filter((r) => r && fits(r))
+  const shelves = MEALS.map((m) => ({ ...m, list: mealShelf({ recipes: saved, starters: STARTER_RECIPES, meal: m.key, fits, week }) }))
+  const isFav = (r) => favIds.includes(r.id)
+  // A star keeps a recipe in Favorites (and keeps it when the week's recipes change).
+  const toggleFav = readOnly ? null : (r) => {
+    const on = !isFav(r)
+    setSettings((s) => {
+      const favs = favRecipesOf(s).filter((x) => x !== r.id)
+      const list = recipesOf(s)
+      const kept = on && !r.starter && !list.some((x) => x.id === r.id)
+        ? [cleanRecipe(r, { basis: r.basis, ...(r.week ? { week: r.week } : {}) }), ...list].slice(0, 80) : list
+      return { ...s, recipes: kept, favRecipes: on ? [r.id, ...favs].slice(0, 40) : favs }
+    })
+    toast(on ? 'Added to Favorites' : 'Taken out of Favorites')
+  }
   const plan = planOf(diet)
   const needs = [
     ...(plan.key !== 'none' ? [{ key: 'plan', label: `${plan.label.replace(/ \(.*\)/, '')} eating plan`, note: plan.note }] : []),
@@ -370,21 +399,15 @@ function MealsHome({ settings, setSettings, readOnly, who, creds, toast, meds, r
     setCook('loading')
     try {
       const found = await fetchWeeklyRecipes({ creds, meds, diet, pantry: items })
-      const ok = found.map((r) => cleanRecipe(r, { id: `k-${Date.now()}-${r.id}`, fromKitchen: true })).filter(fits)
+      const ok = found.map((r) => tidyRecipe(cleanRecipe(r, { id: `k-${Date.now()}-${r.id}`, fromKitchen: true, basis: r.basis }))).filter(fits)
       setCook(ok.length ? { recipes: ok } : { error: 'No safe meals came back for those foods. Try adding a few more items.' })
     } catch (e) {
       setCook({ error: e?.message || 'That didn’t work this time. Please try again later.' })
     }
   }
-  const saveRecipe = (r) => {
-    setSettings((s) => ({ ...s, recipes: [cleanRecipe(r, { id: `s-${Date.now()}` }), ...recipesOf(s)].slice(0, 60) }))
-    setCook((c) => (c?.recipes ? { recipes: c.recipes.filter((x) => x.id !== r.id) } : c))
-    setOpen(null)
-    toast('Saved to My recipes')
-  }
   const remove = (r) => {
     if (!window.confirm(`Remove “${r.title}” from your recipes?`)) return
-    setSettings((s) => ({ ...s, recipes: recipesOf(s).filter((x) => x.id !== r.id) }))
+    setSettings((s) => ({ ...s, recipes: recipesOf(s).filter((x) => x.id !== r.id), favRecipes: favRecipesOf(s).filter((x) => x !== r.id) }))
     setOpen(null)
     toast('Recipe removed')
   }
@@ -398,7 +421,7 @@ function MealsHome({ settings, setSettings, readOnly, who, creds, toast, meds, r
 
       {/* 1. What every recipe here fits */}
       <div data-testid="med-check" className="mt-4 rounded-3xl border-2 border-line bg-card p-5">
-        <h2 className="m-0 text-xl font-extrabold">{readOnly ? `Checked against ${who ? `${who}’s` : 'their'} medicines` : 'Recipes here fit your needs'}</h2>
+        <h2 className="m-0 text-xl font-extrabold">{!readOnly ? 'Recipes here fit your needs' : shared ? `Recipes here fit ${who ? `${who}’s` : 'their'} needs` : `Checked against ${who ? `${who}’s` : 'their'} medicines`}</h2>
         <ul className="m-0 mt-2 list-none space-y-2 p-0 text-lg">
           {needs.map((n) => <li key={n.key}><span className="font-extrabold">{n.label}:</span> {n.note}</li>)}
           {meds.length === 0
@@ -406,7 +429,7 @@ function MealsHome({ settings, setSettings, readOnly, who, creds, toast, meds, r
             : rules.length === 0
               ? <li>{meds.length === 1 ? '1 medicine' : `${meds.length} medicines`} checked. Nothing here is known to be a problem with {readOnly ? 'them' : 'yours'}.</li>
               : rules.map((r) => <li key={r.key}><span className="font-extrabold">{r.med}:</span> {r.text}</li>)}
-          {!readOnly && <li><span className="font-extrabold">Store:</span> {store ? `${store.name}${store.address ? `, ${store.address}` : ''}` : 'None picked yet.'}</li>}
+          {(!readOnly || (shared && store)) && <li><span className="font-extrabold">Store:</span> {store ? `${store.name}${store.address ? `, ${store.address}` : ''}` : 'None picked yet.'}</li>}
         </ul>
         {hidden > 0 && <p className="m-0 mt-3 text-lg font-bold">{hidden === 1 ? '1 recipe was' : `${hidden} recipes were`} left out because of this.</p>}
         {!readOnly && <button type="button" className={`${btnSecondary} mt-4`} onClick={onChange}>Change my health needs, medicines or store</button>}
@@ -414,9 +437,9 @@ function MealsHome({ settings, setSettings, readOnly, who, creds, toast, meds, r
       </div>
 
       {/* Shop: this week's meals in one list */}
-      {!readOnly && (
+      {(!readOnly || (shared && weekRecipes.length > 0)) && (
         <div className="mt-6 rounded-3xl border-2 border-brand bg-brand/10 p-5" data-testid="week-list">
-          <h2 className="m-0 text-xl font-extrabold">This week’s shopping list</h2>
+          <h2 className="m-0 text-xl font-extrabold">{readOnly ? `${who ? `${who}’s` : 'Their'} shopping list this week` : 'This week’s shopping list'}</h2>
           {weekRecipes.length === 0 ? (
             <p className="m-0 mt-1 text-lg">Pick meals for the week: open a recipe and tap <b>Add to this week’s list</b>. Everything goes on one shopping list.</p>
           ) : (
@@ -427,26 +450,44 @@ function MealsHome({ settings, setSettings, readOnly, who, creds, toast, meds, r
               <button type="button" className={`${btnPrimary} mt-3`} onClick={() => setOpen(combineRecipes(weekRecipes))}>
                 Open the shopping list
               </button>
-              <button type="button" className={`${linkBtn} mt-1`} onClick={() => {
+              {!readOnly && <button type="button" className={`${linkBtn} mt-1`} onClick={() => {
                 if (!window.confirm('Start a new list? This takes all meals off this week’s list.')) return
                 setSettings((s) => ({ ...s, weekPlan: [] }))
               }}>
                 Start a new list
-              </button>
+              </button>}
             </>
           )}
         </div>
       )}
 
-      {/* 2. Plan: this week's new recipes */}
-      {(status || thisWeek.length > 0) && (
-        <>
-          <h2 className="m-0 mb-2 mt-7 text-xl font-extrabold">New this week</h2>
-          {status === 'loading' && <p className="m-0 text-lg" role="status">Getting this week’s new recipes…</p>}
-          {status?.error && <p className="m-0 text-lg text-ink-soft" role="status">{status.error}</p>}
-          <RecipeList list={thisWeek} onOpen={setOpen} badge="New" />
-        </>
-      )}
+      {/* 2. Recipes by meal, 4 new for each every week */}
+      <h2 className="m-0 mb-2 mt-7 text-xl font-extrabold">{readOnly ? (shared && who ? `${who}’s recipes` : 'Recipes') : 'My recipes'}</h2>
+      <p className="m-0 mb-3 text-base text-ink-soft" data-testid="estimates-note">
+        Sodium and carbs are estimates. At the store, look for “no salt added,” “unsalted” or “low sodium” on the label.
+      </p>
+      {!readOnly && <p className="m-0 mb-3 text-base text-ink-soft">{PER_MEAL} new recipes for each meal every week, made for your health needs. Tap ☆ to keep one in Favorites.</p>}
+      {status === 'loading' && <p className="m-0 mb-3 text-lg" role="status">Getting this week’s new recipes…</p>}
+      {status?.error && <p className="m-0 mb-3 text-lg text-ink-soft" role="status">{status.error}</p>}
+      <div data-testid="meal-folds">
+        <Fold id="meals-fav" headingId="meals-fav-h" level={3} className="mb-3" bodyClass="px-3 pb-4" title="⭐ Favorites"
+          summary={favList.length ? `${favList.length} saved` : 'None yet'}>
+          {favList.length
+            ? <RecipeList list={favList} onOpen={setOpen} isFav={isFav} onStar={toggleFav} />
+            : <p className="m-0 text-lg">{readOnly ? 'No favorites yet.' : 'Tap ☆ next to any recipe to keep it here. Favorites stay when the week’s recipes change.'}</p>}
+        </Fold>
+        {shelves.map((m) => {
+          const fresh = m.list.filter((r) => r.week === week).length
+          return (
+            <Fold key={m.key} id={`meals-${m.key}`} headingId={`meals-${m.key}-h`} level={3} className="mb-3" bodyClass="px-3 pb-4" title={`${m.icon} ${m.label}`}
+              summary={`${m.list.length === 1 ? '1 recipe' : `${m.list.length} recipes`}${fresh ? ` · ${fresh} new this week` : ''}`}>
+              {m.list.length
+                ? <RecipeList list={m.list} onOpen={setOpen} isFav={isFav} onStar={toggleFav} newWeek={week} />
+                : <p className="m-0 text-lg">None fit your needs right now. New ones come next week.</p>}
+            </Fold>
+          )
+        })}
+      </div>
 
       {/* 3. Cook: from what's in the kitchen */}
       {!readOnly && (
@@ -463,62 +504,70 @@ function MealsHome({ settings, setSettings, readOnly, who, creds, toast, meds, r
           {cook?.error && <p className="m-0 mt-3 text-lg font-bold text-due-ink" role="alert">{cook.error}</p>}
           {cook?.recipes && (
             <div className="mt-4">
-              <RecipeList list={cook.recipes} onOpen={setOpen} badge="From your kitchen" />
+              <RecipeList list={cook.recipes} onOpen={setOpen} badge="From your kitchen" isFav={isFav} onStar={toggleFav} />
             </div>
           )}
         </div>
       )}
 
-      {/* 4. Everything saved */}
-      <h2 className="m-0 mb-2 mt-7 text-xl font-extrabold">{readOnly ? 'Recipes' : 'My recipes'}</h2>
-      {!readOnly && <p className="m-0 mb-3 text-base text-ink-soft">New recipes are added here every week.</p>}
-      <RecipeList list={rest} onOpen={setOpen} />
-
-      <p className="m-0 mt-5 text-base text-ink-soft">
-        Sodium and carbs are estimates. At the store, look for “no salt added,” “unsalted” or “low sodium” on the label.
-      </p>
-
       {open && (
-        <RecipeSheet recipe={open} store={readOnly ? null : store} note={recipeNote(open, rules)} toast={toast} onClose={() => setOpen(null)}
+        <RecipeSheet recipe={open} store={readOnly && !shared ? null : store} note={recipeNote(open, rules)} toast={toast} onClose={() => setOpen(null)}
           creds={readOnly ? null : creds} itemState={settings.itemState || {}}
           onHave={(ing, have) => setSettings((s) => ({ ...s, itemState: { ...(s.itemState || {}), [itemKey(ing.item)]: have } }))}
           inWeek={weekIds.includes(open.id)}
+          basis={open.id === 'week' ? null : basisLines(open, { diet, meds, rules, readOnly: readOnly && !shared, who })}
           onWeek={readOnly || open.fromKitchen || open.id === 'week' ? null : (on) => {
             setSettings((s) => ({ ...s, weekPlan: on ? [...weekPlanOf(s).filter((x) => x !== open.id), open.id] : weekPlanOf(s).filter((x) => x !== open.id) }))
             toast(on ? 'Added to this week’s list' : 'Taken off this week’s list')
           }}
-          onSave={open.fromKitchen && !readOnly ? () => saveRecipe(open) : null}
-          onRemove={!readOnly && !open.starter && !open.fromKitchen && open.id !== 'week' ? () => remove(open) : null} />
+          fav={isFav(open)} onFav={toggleFav && open.id !== 'week' ? () => toggleFav(open) : null}
+          onRemove={!readOnly && !open.starter && !open.fromKitchen && open.id !== 'week' && !weekIds.includes(open.id) ? () => remove(open) : null} />
       )}
     </section>
   )
 }
 
-function RecipeList({ list, onOpen, badge }) {
+function RecipeList({ list, onOpen, badge, isFav, onStar, newWeek }) {
   if (!list.length) return null
   return (
     <ul className="m-0 list-none space-y-3 p-0">
-      {list.map((r) => (
-        <li key={r.id}>
-          <button type="button" onClick={() => onOpen(r)}
-            className="flex w-full items-center gap-3 rounded-3xl border border-line bg-card p-4 text-left elev transition active:scale-[.98]">
-            <span className="min-w-0 flex-1">
-              {badge && <span className="mb-1 block text-base font-extrabold text-brand">{badge}</span>}
-              <span className="block text-xl font-extrabold [overflow-wrap:anywhere]">{r.title}</span>
-              <span className="mt-1 block text-lg text-ink-soft">
-                About {r.sodiumMg} mg sodium{r.carbsG != null && ` · ${r.carbsG} g carbs`} · {r.minutes} min
+      {list.map((r) => {
+        const fav = !!isFav?.(r)
+        const tag = badge || (newWeek && r.week === newWeek ? 'New this week' : '')
+        return (
+          <li key={r.id} className="overflow-hidden rounded-3xl border border-line bg-card elev">
+            <button type="button" onClick={() => onOpen(r)}
+              className="flex w-full items-center gap-3 p-4 text-left transition active:scale-[.98]">
+              <span className="min-w-0 flex-1">
+                {tag && <span className="mb-1 block text-base font-extrabold text-brand">{tag}</span>}
+                <span className="block text-xl font-extrabold [overflow-wrap:anywhere]">{r.title}</span>
+                <span className="mt-1 block text-lg text-ink-soft">
+                  About {r.sodiumMg} mg sodium{r.carbsG != null && ` · ${r.carbsG} g carbs`} · {r.minutes} min
+                </span>
+                {!onStar && fav && <span className="mt-1 block text-lg font-bold text-[#b45309]">★ Favorite</span>}
               </span>
-            </span>
-            <ChevronIcon size={24} />
-          </button>
-        </li>
-      ))}
+              <ChevronIcon size={24} />
+            </button>
+            {onStar && (
+              <button type="button" onClick={() => onStar(r)} aria-pressed={fav}
+                aria-label={fav ? `Take ${r.title} out of Favorites` : `Add ${r.title} to Favorites`}
+                className={`flex min-h-12 w-full items-center gap-2 border-0 border-t-2 border-solid px-4 text-left text-lg font-bold ${fav ? 'border-[#f3d08a] bg-[#fff4d6] text-[#8a3d05]' : 'border-line text-ink-soft'}`}>
+                <span aria-hidden="true" className={`text-2xl ${fav ? 'text-[#b45309]' : ''}`}>{fav ? '★' : '☆'}</span>
+                {fav ? 'Favorite' : 'Add to Favorites'}
+              </button>
+            )}
+          </li>
+        )
+      })}
     </ul>
   )
 }
 
-function RecipeSheet({ recipe: r, store, note, toast, onClose, onSave, onRemove, creds, itemState, onHave, inWeek, onWeek }) {
+function RecipeSheet({ recipe: r, store, note, toast, onClose, fav, onFav, onRemove, creds, itemState, onHave, inWeek, onWeek, basis }) {
   const isWeek = r.id === 'week'
+  const shopId = useId()
+  const cookId = useId()
+  const jump = (id) => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   const [live, setLive] = useState(null) // { source: 'kroger', prices } when the store shares prices
   useEffect(() => {
     let on = true
@@ -556,7 +605,14 @@ function RecipeSheet({ recipe: r, store, note, toast, onClose, onSave, onRemove,
         <p className="m-0 mt-3 rounded-2xl border-4 border-due bg-due-bg p-4 text-lg font-bold text-due-ink" role="note">{note}</p>
       )}
 
-      <h3 className="m-0 mt-5 text-xl font-extrabold">Shopping list</h3>
+      {!isWeek && (
+        <div className="mt-4 grid grid-cols-2 gap-3">
+          <button type="button" className={btnSecondary} onClick={() => jump(shopId)}>Shopping list</button>
+          <button type="button" className={btnPrimary} onClick={() => jump(cookId)}>How to cook it</button>
+        </div>
+      )}
+
+      <h3 id={shopId} className="m-0 mt-5 scroll-mt-4 text-xl font-extrabold">Shopping list</h3>
       <p className="m-0 mb-1 text-lg text-ink-soft">
         {store ? `For ${store.name}. ` : ''}Tap anything you already have and it comes off the list.
       </p>
@@ -601,7 +657,7 @@ function RecipeSheet({ recipe: r, store, note, toast, onClose, onSave, onRemove,
       ))}
       <div className="mt-4 rounded-2xl border-2 border-brand bg-brand/10 p-4" data-testid="shop-total" role="status">
         <p className="m-0 text-xl font-extrabold">
-          {buy.length === 0 ? 'You already have everything.' : `${realPrices ? 'Total' : 'About'} ${money(total)} for ${buy.length === 1 ? '1 item' : `${buy.length} items`}`}
+          {buy.length === 0 ? 'You already have everything.' : total === 0 ? `${buy.length === 1 ? '1 item' : `${buy.length} items`} to buy` : `${realPrices ? 'Total' : 'About'} ${money(total)} for ${buy.length === 1 ? '1 item' : `${buy.length} items`}`}
         </p>
         <p className="m-0 mt-1 text-base text-ink-soft">
           {realPrices
@@ -617,11 +673,20 @@ function RecipeSheet({ recipe: r, store, note, toast, onClose, onSave, onRemove,
 
       {!isWeek && (
         <>
-      <h3 className="m-0 mb-2 mt-6 text-xl font-extrabold">Steps</h3>
+      <h3 id={cookId} className="m-0 mb-2 mt-6 scroll-mt-4 text-xl font-extrabold">How to cook it</h3>
       <ol className="m-0 space-y-2 pl-6 text-lg">
         {r.steps.map((s, n) => <li key={n}>{s}</li>)}
       </ol>
         </>
+      )}
+
+      {basis && (
+        <div className="mt-6 rounded-2xl border-2 border-line bg-card p-4" data-testid="recipe-basis">
+          <h3 className="m-0 text-xl font-extrabold">How this recipe was picked</h3>
+          <ul className="m-0 mt-2 list-none space-y-1 p-0 text-lg">
+            {basis.map(([k, v]) => <li key={k}><span className="font-extrabold">{k}:</span> {v}</li>)}
+          </ul>
+        </div>
       )}
 
       <div className="mt-6 space-y-3">
@@ -630,8 +695,12 @@ function RecipeSheet({ recipe: r, store, note, toast, onClose, onSave, onRemove,
             {inWeek ? '✓ On this week’s list. Tap to take it off' : 'Add to this week’s list'}
           </button>
         )}
-        {onSave && <button type="button" className={btnPrimary} onClick={onSave}>Save to My recipes</button>}
-        <button type="button" className={onSave || (onWeek && !inWeek) ? btnSecondary : btnPrimary} onClick={shareList}>
+        {onFav && (
+          <button type="button" className={btnSecondary} aria-pressed={!!fav} onClick={onFav}>
+            {fav ? '★ In Favorites. Tap to take it out' : '☆ Add to Favorites'}
+          </button>
+        )}
+        <button type="button" className={onWeek && !inWeek ? btnSecondary : btnPrimary} onClick={shareList}>
           <ShareIcon size={22} /> Share shopping list
         </button>
         <button type="button" className={btnSecondary} onClick={onClose}>Done</button>

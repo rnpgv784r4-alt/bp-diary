@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { applySharedMeals } from './recipes.js'
+import { cleanShared } from './verseShare.js'
 import { supabase, supabaseUrl, syncAvailable } from './supabase.js'
 import { useStoredState } from './storage.js'
 import { myName, newFollowerId } from './profiles.js'
@@ -90,7 +92,7 @@ async function rpc(fn, args) {
 export async function fetchFamily(code) {
   const data = await rpc('get_family', { p_code: normCode(code) })
   if (!data) throw Object.assign(new Error('That code didn’t match anyone. Check it and try again.'), { kind: 'invalid' })
-  return { name: data.name || '', readings: (data.readings || []).map(fromRow), doctors: Array.isArray(data.doctors) ? data.doctors : [], meds: Array.isArray(data.meds) ? data.meds : [] }
+  return { name: data.name || '', readings: (data.readings || []).map(fromRow), doctors: Array.isArray(data.doctors) ? data.doctors : [], meds: Array.isArray(data.meds) ? data.meds : [], meals: data.meals && typeof data.meals === 'object' && !Array.isArray(data.meals) ? data.meals : null, verses: Array.isArray(data.verses) ? data.verses : null }
 }
 
 /** Live "something changed" pings between Mom's phone and family phones. */
@@ -141,7 +143,7 @@ function notifyFamily(code, ownerKey, events) {
  * @param kind 'own' | 'follow'
  * Returns { available, sync, status, pending, enable, rotate, disable, refresh, noteDelete }
  */
-export function useFamilySync({ kind, keys, readings, setReadings, name, setSettings, doctors, meds, onImported }) {
+export function useFamilySync({ kind, keys, readings, setReadings, name, setSettings, doctors, meds, meals, verses, onImported }) {
   const [sync, setSync] = useStoredState(keys.sync, null)
   const [status, setStatus] = useState(() => ({ state: sync?.code ? 'idle' : 'off', at: sync?.lastSync || null }))
   const busy = useRef(false)
@@ -225,6 +227,10 @@ export function useFamilySync({ kind, keys, readings, setReadings, name, setSett
       setSettings((cur) => withDoctors(cur, fam.doctors))
       // Her medications, read-only on family phones.
       setSettings((cur) => ({ ...cur, meds: fam.meds }))
+      // Her Meals choices (eating plan, health needs, recipes, this week's list), read-only.
+      if (fam.meals?.v === 1) setSettings((cur) => applySharedMeals(cur, fam.meals))
+      // Bible passages she shared with family.
+      if (fam.verses) setSettings((cur) => ({ ...cur, familyVerses: cleanShared(fam.verses) }))
       const at = Date.now()
       setSync((cur) => (cur ? { ...cur, lastSync: at } : cur))
       setStatus({ state: 'synced', at })
@@ -306,6 +312,35 @@ export function useFamilySync({ kind, keys, readings, setReadings, name, setSett
     }, 800)
     return () => clearTimeout(t)
   }, [sharing, sync?.code, sync?.ownerKey, sync?.medsSent, medsJson, setSync, !!meds])
+
+  /* ---------- Mom's phone: share her Meals choices with family ---------- */
+  const mealsJson = meals ? JSON.stringify(meals) : ''
+  useEffect(() => {
+    if (!syncAvailable || !sharing || !sync?.ownerKey || !mealsJson) return undefined
+    if (sync.mealsSent === mealsJson) return undefined
+    const t = setTimeout(async () => {
+      try {
+        await rpc('set_family_meals', { p_code: normCode(sync.code), p_owner_key: sync.ownerKey, p_meals: JSON.parse(mealsJson) })
+        setSync((cur) => (cur ? { ...cur, mealsSent: mealsJson } : cur))
+      } catch { /* tried again on the next change or app open (also until the database step is done) */ }
+    }, 1500)
+    return () => clearTimeout(t)
+  }, [sharing, sync?.code, sync?.ownerKey, sync?.mealsSent, mealsJson, setSync])
+
+  /* ---------- Mom's phone: Bible passages she shares with family ---------- */
+  const versesJson = verses ? JSON.stringify(verses) : ''
+  useEffect(() => {
+    if (!syncAvailable || !sharing || !sync?.ownerKey || !verses) return undefined
+    if (sync.versesSent === versesJson) return undefined
+    const t = setTimeout(async () => {
+      try {
+        await rpc('set_family_verses', { p_code: normCode(sync.code), p_owner_key: sync.ownerKey, p_verses: JSON.parse(versesJson) })
+        setSync((cur) => (cur ? { ...cur, versesSent: versesJson } : cur))
+        pingRef.current?.()
+      } catch { /* tried again on the next change or app open (also until the database step is done) */ }
+    }, 800)
+    return () => clearTimeout(t)
+  }, [sharing, sync?.code, sync?.ownerKey, sync?.versesSent, versesJson, setSync, !!verses])
 
   /* ---------- Mom's phone: who follows, and their reactions ---------- */
   const [feed, setFeed] = useStoredState(`${keys.sync}.feed`, { followers: [], reactions: [] })

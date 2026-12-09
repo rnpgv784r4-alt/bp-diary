@@ -1,4 +1,7 @@
+import { useState } from 'react'
 import { CATEGORIES, categorize } from '../lib/bpCategories.js'
+import { TRANSLATION, nkjvLink } from '../data/verses.js'
+import { sharePassage } from '../lib/verseShare.js'
 import { addDays, dayKey, fmtClock, fmtDayShort, fmtFullDate, fmtTime, timeToday } from '../lib/dates.js'
 import { tagLabel } from '../lib/summaryText.js'
 import { checkOf } from '../lib/checks.js'
@@ -108,6 +111,7 @@ export default function TodayView({
           onSkip={(id) => fam.releaseAlerts?.([id])} familyNote={fam.sharing} />
       )}
       {readOnly && <TwoReadingsInfo who={name} />}
+      {readOnly && settings.familyVerses?.length > 0 && <FamilyVerses who={name} list={settings.familyVerses} toast={toast} />}
 
       {/* A very high reading in the last hour: 911 if symptoms, otherwise re-test (her phone only). */}
       {last && !readOnly && categorize(last.sys, last.dia) === 'crisis' && (
@@ -214,6 +218,34 @@ export default function TodayView({
         className="flex min-h-12 items-center gap-1 px-1 text-lg font-semibold text-ink underline-offset-4 hover:underline">
         About this tracker <ChevronIcon size={18} />
       </button>
+    </section>
+  )
+}
+
+/** Family phones: Bible passages she shared, newest first. */
+function FamilyVerses({ who, list, toast }) {
+  const [all, setAll] = useState(false)
+  const shown = all ? list.slice(0, 10) : list.slice(0, 1)
+  return (
+    <section aria-labelledby="fam-verses-h" className="rounded-3xl border-2 border-[#c9b3e3] bg-[#f4ecfb] p-5 text-[#361631]" data-testid="family-verses">
+      <h2 id="fam-verses-h" className="m-0 text-xl font-extrabold text-[#582248]">💜 {who ? `${who} shared` : 'Shared'} {list.length === 1 ? 'a verse' : 'verses'} with you</h2>
+      {shown.map((v) => (
+        <figure key={v.ref} className="mx-0 mb-0 mt-3">
+          {v.text && <blockquote className="m-0 font-serif text-xl leading-relaxed">&ldquo;{v.text}&rdquo;</blockquote>}
+          <figcaption className="mt-2 text-lg font-bold text-[#582248]">{v.ref}{v.text ? ` (${TRANSLATION})` : ''}</figcaption>
+          <span className="mt-2 flex gap-2">
+            <a href={nkjvLink(v.ref)} target="_blank" rel="noopener noreferrer"
+              className="flex min-h-12 flex-1 items-center justify-center rounded-xl border-2 border-[#582248]/50 bg-white/60 px-3 text-base font-bold text-[#582248] no-underline">Read it ↗</a>
+            <button type="button" onClick={() => sharePassage(v, toast)}
+              className="flex min-h-12 flex-1 items-center justify-center rounded-xl border-2 border-[#582248] bg-[#582248] px-3 text-base font-bold text-white">Share or copy</button>
+          </span>
+        </figure>
+      ))}
+      {list.length > 1 && (
+        <button type="button" onClick={() => setAll((a) => !a)} className="mt-3 min-h-12 w-full text-lg font-bold text-[#582248] underline underline-offset-4">
+          {all ? 'Show just the newest' : `See all ${Math.min(list.length, 10)}`}
+        </button>
+      )}
     </section>
   )
 }

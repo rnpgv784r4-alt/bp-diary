@@ -413,14 +413,32 @@ export function pairReadings(sysIn, diaIn, pulseIn, now = Date.now(), tz) {
   return { rows: rows.slice(-60), found: { sys: sys.length, dia: dia.length, pulse: pulse.length, unreadable: sys.unreadable + dia.unreadable } }
 }
 
-export function cuffOwnerMessage(added) {
+/** Her own phone, after cuff readings arrive: a thank-you, and in the evening, her verse is ready. */
+export function cuffOwnerMessage(added, name = '') {
   const last = added[added.length - 1]
   const cat = category(last.systolic, last.diastolic)
-  const more = added.length > 1 ? ` (and ${added.length - 1} more)` : ''
+  const first = String(name || '').trim().split(/\s+/)[0].slice(0, 30)
+  const to = first ? `, ${first}` : ''
+  const nums = `${last.systolic}/${last.diastolic}${last.pulse ? `, pulse ${last.pulse}` : ''}`
+  if (cat === 'Severe') {
+    // A very high reading: no thank-you or verse, just the reading and what to do.
+    return {
+      type: 'family', tag: 'bp-cuff',
+      title: `🩺 Very high reading saved: ${last.systolic}/${last.diastolic}`,
+      body: 'Open BP Diary now for what to do next.',
+    }
+  }
+  if (last.session === 'evening') {
+    return {
+      type: 'family', tag: 'bp-cuff', url: './?verse=1',
+      title: `🌙 Thank you for your readings today${to}!`,
+      body: `Your evening Bible verse is ready. Tap to read it. (${nums} · ${cat})`,
+    }
+  }
   return {
     type: 'family', tag: 'bp-cuff',
-    title: `🩺 Cuff reading saved: ${last.systolic}/${last.diastolic}${more}`,
-    body: `${cat}. It’s in your BP Diary${last.pulse ? ` with pulse ${last.pulse}` : ''}.`,
+    title: `☀️ Thank you for your morning reading${to}`,
+    body: `${nums} · ${cat}. It’s saved in your BP Diary.`,
   }
 }
 
@@ -460,7 +478,7 @@ async function handleImport(req, body, cuffKey) {
   const plan = planAlerts(job.name, recent, rows)
   await Promise.all([
     carryOut(plan, { ownerKey: key, name: job.name, subs: job.followers || [], byId: (id) => all.find((r) => r.id === id) }, req),
-    sendToAll(job.owners || [], cuffOwnerMessage(added), req).catch(() => null),
+    sendToAll(job.owners || [], cuffOwnerMessage(added, job.name), req).catch(() => null),
   ])
   await flushDue(req).catch(() => null)
   const last = added[added.length - 1]
@@ -574,7 +592,8 @@ async function handleScan(body) {
 }
 
 // ------------------------------------------------------ weekly recipes ----
-// Once a week each phone asks for 3 new heart-healthy, low-sodium recipes. Only medicine NAMES are
+// Once a week each phone asks for 4 new heart-healthy, low-sodium recipes for each meal (breakfast,
+// lunch, dinner, snacks, desserts: one request per meal). Only medicine NAMES are
 // sent (to avoid foods that clash with them). Every recipe is checked here before it goes back;
 // the phone checks again against her medicine list.
 export const RECIPE_SODIUM_LIMIT = 600
@@ -591,6 +610,7 @@ const RECIPE_TOOL = {
           type: 'object',
           properties: {
             title: { type: 'string', description: 'Short plain name, e.g. "Baked cod with roasted carrots".' },
+            meal: { type: 'string', enum: ['breakfast', 'lunch', 'dinner', 'snack', 'dessert'] },
             summary: { type: 'string', description: 'One friendly sentence about the dish.' },
             servings: { type: 'integer' },
             minutes: { type: 'integer', description: 'Total time in minutes.' },
@@ -632,14 +652,21 @@ export const PLAN_PROMPTS = {
   dash: 'Her doctor recommended the DASH diet: vegetables, fruit, whole grains, beans, fish, skinless poultry, unsalted nuts and low-fat dairy.',
   none: 'Follow the DASH eating style: vegetables, fruit, whole grains, beans, fish, skinless poultry, unsalted nuts, low-fat dairy.',
 }
+export const MEAL_PROMPTS = {
+  breakfast: 'breakfast recipes (for example oatmeal, eggs with vegetables, yogurt with fruit, whole-grain toast with unsalted nut butter). No bacon, sausage, ham, biscuits or regular cheese.',
+  lunch: 'lunch recipes (for example salads, soups made with no-salt-added broth, wraps, grain bowls, or sandwiches on low-sodium whole-grain bread).',
+  dinner: 'dinner recipes: a main dish with vegetables (for example baked fish, chicken or a bean dish with roasted vegetables and a whole grain).',
+  snack: 'small snack recipes: 10 minutes or less, about 200 calories or less and under 150 mg of sodium per serving (for example unsalted nuts, vegetables with a homemade dip, fruit with plain yogurt). With diabetes, 20 g of carbohydrate or less.',
+  dessert: 'light dessert recipes that are mostly fruit, with little or no added sugar (at most 1 teaspoon of honey or maple syrup per serving) and under 150 mg of sodium per serving (for example baked apples, berry crisps with an oat topping, poached pears). No cake mix, pie crust, ice cream or whipped topping. With diabetes, 25 g of carbohydrate or less.',
+}
 export const ALLERGY_NAMES = { peanuts: 'peanuts', treeNuts: 'tree nuts', fish: 'fish', shellfish: 'shellfish', eggs: 'eggs', milk: 'milk or dairy', soy: 'soy', wheat: 'wheat' }
 
-export function recipePrompt(meds = [], have = [], { plan = 'none', conditions = [], allergies = [], other = [], avoid = [], notes = '', pantry = null } = {}) {
-  const n = pantry ? 2 : 3
+export function recipePrompt(meds = [], have = [], { plan = 'none', conditions = [], allergies = [], other = [], avoid = [], notes = '', pantry = null, meal = null } = {}) {
+  const n = pantry ? 2 : meal ? 4 : 3
   return [
     pantry
       ? `Suggest ${n} heart-healthy meals she can make mostly from what is already in her kitchen: ${pantry.join(', ')}. Use mainly those items. You may add up to 3 common items she may need to buy; put "(buy)" after their names. If an item she has is salty (for example regular canned soup, deli meat or soy sauce), leave it out.`
-      : `Write ${n} new heart-healthy dinner, lunch or breakfast recipes for an older woman in Tennessee with high blood pressure who had a mini-stroke (TIA).`,
+      : `Write ${n} new heart-healthy ${meal ? MEAL_PROMPTS[meal] : 'dinner, lunch or breakfast recipes'} They are for an older woman in Tennessee with high blood pressure who had a mini-stroke (TIA).${meal ? ` Set meal to "${meal}" on each one. Make the ${n} recipes different from each other.` : ''}`,
     PLAN_PROMPTS[plan] || PLAN_PROMPTS.none,
     `Each serving must have under ${RECIPE_SODIUM_LIMIT - 100} mg of sodium. Add no salt at all, and use no salt substitutes (no potassium chloride, NoSalt, Nu-Salt or "lite" salt).`,
     'Use only ingredients sold in an ordinary U.S. supermarket. Say "no salt added", "unsalted" or "low sodium" for canned goods, broth and nuts. Avoid soy sauce, bouillon, cured or deli meats, pickles, cheese-heavy dishes and seasoning blends that contain salt. Never use licorice.',
@@ -653,6 +680,7 @@ export function recipePrompt(meds = [], have = [], { plan = 'none', conditions =
       ? `Her medicines are: ${meds.join(', ')}. Leave out any food that is known to interact with these medicines (for example grapefruit with some statins and calcium channel blockers, or potassium salt substitutes with ACE inhibitors, ARBs or potassium-sparing diuretics). If you are unsure about a food, leave it out.`
       : 'She has not listed her medicines, so avoid grapefruit and salt substitutes.',
     !pantry && have.length ? `She already has these recipes, so make different ones: ${have.join('; ')}.` : '',
+    pantry ? 'Set meal to breakfast, lunch, dinner, snack or dessert for each one.' : '',
     'Record them with record_recipes.',
   ].filter(Boolean).join('\n')
 }
@@ -677,7 +705,7 @@ const BANNED = [
 const GRAPEFRUIT_MEDS = /felodipine|nifedipine|nisoldipine|simvastatin|lovastatin|atorvastatin|amiodarone|cyclosporine|tacrolimus|zocor|lipitor|procardia|adalat/i
 
 /** Cleans what Claude sent and throws out any recipe that breaks a rule. */
-export function cleanRecipes(input, meds = [], { conditions = [], allergies = [], other = [], avoid = [], pantryMode = false } = {}) {
+export function cleanRecipes(input, meds = [], { conditions = [], allergies = [], other = [], avoid = [], pantryMode = false, meal = null, max = 3 } = {}) {
   const plain = (v, max) => String(v ?? '').replace(/[\u0000-\u001f<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max)
   const noGrapefruit = meds.some((m) => GRAPEFRUIT_MEDS.test(m))
   const out = []
@@ -701,11 +729,17 @@ export function cleanRecipes(input, meds = [], { conditions = [], allergies = []
     if (ingredients.some((i) => /\bsalt\b/i.test(i.item) && !/no[- ]salt[- ]added|unsalted|salt[- ]free|no salt/i.test(i.item))) continue
     if (noGrapefruit && /grapefruit|pomelo|seville orange/i.test(text)) continue
     if (allergies.some((a) => ALLERGY_RE[a]?.test(text))) continue
-    if ([...other, ...avoid].some((w) => text.toLowerCase().includes(w.replace(/(ies)$/, 'y').replace(/(es|s)$/, '')))) continue
+    if ([...other, ...avoid].some((w) => {
+      const low = text.toLowerCase()
+      const root = w.replace(/(ies|y)$/, '').replace(/(es|s)$/, '')
+      return low.includes(w.replace(/(ies)$/, 'y').replace(/(es|s)$/, '')) || (root.length >= 4 && low.includes(root))
+    })) continue
     const carbsG = Number.isFinite(Number(r?.carbsG)) ? Math.max(0, Math.round(Number(r.carbsG))) : null
     if (conditions.includes('diabetes') && (carbsG === null || carbsG > 60)) continue
     if (conditions.includes('heartFailure') && sodiumMg > 450) continue
+    const kind = meal || (r?.meal in MEAL_PROMPTS ? r.meal : null)
     out.push({
+      ...(kind ? { meal: kind } : {}),
       id: `${title.toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 40)}`,
       title, summary: plain(r?.summary, 200),
       servings: Math.min(12, Math.max(1, Math.round(Number(r?.servings) || 2))),
@@ -713,7 +747,7 @@ export function cleanRecipes(input, meds = [], { conditions = [], allergies = []
       sodiumMg, carbsG, ingredients, steps,
     })
   }
-  return out.slice(0, 3)
+  return out.slice(0, max)
 }
 
 async function handleRecipes(body) {
@@ -731,6 +765,7 @@ async function handleRecipes(body) {
   const notes = typeof body.notes === 'string' ? body.notes.replace(/[\u0000-\u001f<>"]/g, ' ').trim().slice(0, 500) : ''
   const other = clip(body.other, 10).map((x) => x.replace(/[^\p{L}\p{N} '-]/gu, '').trim().toLowerCase().slice(0, 30)).filter((x) => x.length >= 3)
   const pantry = Array.isArray(body.pantry) ? clip(body.pantry, 30).map((x) => x.slice(0, 40)) : null
+  const meal = !pantry && typeof body.meal === 'string' && body.meal in MEAL_PROMPTS ? body.meal : null
   if (pantry && !pantry.length) return reply(400, { error: 'bad request' })
   const apiKey = (Deno.env.get('ANTHROPIC_API_KEY') || '').trim()
   if (!apiKey) return reply(503, { error: 'not_configured' })
@@ -750,9 +785,9 @@ async function handleRecipes(body) {
       headers: { 'x-api-key': apiKey, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
       body: JSON.stringify({
         model: Deno.env.get('RECIPE_MODEL') || Deno.env.get('SCAN_MODEL') || 'claude-sonnet-5-5',
-        max_tokens: 4000,
+        max_tokens: 6000,
         tools: [RECIPE_TOOL],
-        messages: [{ role: 'user', content: recipePrompt(meds, have, { plan, conditions, allergies, other, avoid, notes, pantry }) }],
+        messages: [{ role: 'user', content: recipePrompt(meds, have, { plan, conditions, allergies, other, avoid, notes, pantry, meal }) }],
       }),
       signal: AbortSignal.timeout(90_000),
     })
@@ -766,7 +801,7 @@ async function handleRecipes(body) {
     return reply(502, { error: 'failed' })
   }
   const use = Array.isArray(data?.content) ? data.content.find((c) => c.type === 'tool_use' && c.name === 'record_recipes') : null
-  const recipes = use ? cleanRecipes(use.input, meds, { conditions, allergies, other, avoid, pantryMode: !!pantry }) : []
+  const recipes = use ? cleanRecipes(use.input, meds, { conditions, allergies, other, avoid, pantryMode: !!pantry, meal, max: meal ? 4 : 3 }) : []
   if (!recipes.length) {
     console.error('recipe helper gave no usable recipes', data?.stop_reason)
     return reply(502, { error: 'failed' })

@@ -1,3 +1,4 @@
+import Fold from './Fold.jsx'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { doctorsOf, telHref } from '../lib/doctors.js'
 import { MED_FIELDS, blankMed, cleanMed, medsOf } from '../lib/meds.js'
@@ -93,8 +94,8 @@ export default function MyMeds({ settings, setSettings, toast, readOnly, who, sc
   }
 
   return (
-    <section aria-labelledby="meds-h" className="mb-6 rounded-3xl bg-card p-5 elev">
-      <h2 id="meds-h" className="m-0 text-xl font-extrabold">{readOnly ? `${who || 'Their'}${who ? '’s' : ''} medications` : 'My medications'}</h2>
+    <Fold id="meds" headingId="meds-h" title={readOnly ? `${who || 'Their'}${who ? '’s' : ''} medications` : 'My medications'}
+      summary={list.length === 0 ? (readOnly ? 'None added yet' : 'None added yet. Open to scan a pill bottle') : `${list.length === 1 ? '1 medication' : `${list.length} medications`}: ${list.map((m) => m.name).filter(Boolean).join(', ')}`}>
       {list.length === 0 && (
         <p className="m-0 mt-1 text-lg text-ink-soft">
           {readOnly
@@ -192,7 +193,7 @@ export default function MyMeds({ settings, setSettings, toast, readOnly, who, sc
         <MedSheet {...editing} isNew={!list.some((m) => m.id === editing.med.id)} doctors={doctorsOf(settings)}
           onSave={save} onRemove={remove} onClose={() => setEditing(null)} />
       )}
-    </section>
+    </Fold>
   )
 }
 

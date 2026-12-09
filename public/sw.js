@@ -1,6 +1,6 @@
 /* BP Diary service worker: works offline and shows reminder notifications.
  * Bump VERSION whenever you publish changes so phones pick up the new version. */
-const VERSION = 'bpdiary-v34'
+const VERSION = 'bpdiary-v36'
 const SHELL = ['./', './index.html', './theme-init.js', './manifest.json', './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png']
 
 self.addEventListener('install', (event) => {
@@ -114,7 +114,8 @@ self.addEventListener('push', (event) => {
       badge: './icons/icon-192.png',
       tag: msg.tag ? String(msg.tag).slice(0, 64) : undefined,
       vibrate: [200, 100, 200],
-      data: { url: './' },
+      // Only a link inside the app (e.g. ./?verse=1 opens her evening verse).
+      data: { url: /^\.\/(\?[a-z]+=[a-z0-9]+)?$/i.test(String(msg.url || '')) ? msg.url : './' },
     }),
   )
 })

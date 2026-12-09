@@ -156,3 +156,21 @@ assert.equal(krogerTerm('Black beans, “no salt added”, rinsed'), 'black bean
 assert.equal(krogerTerm('Fresh green beans, ends trimmed'), 'green beans')
 assert.match(rp([], [], {}), /estimated price/)
 console.log('prices: passed')
+
+// ---- recipes for each meal (Dec 8)
+{
+  const p = recipePrompt([], [], { meal: 'dessert' })
+  assert.match(p, /^Write 4 new heart-healthy light dessert recipes/)
+  assert.match(p, /Set meal to "dessert"/)
+  assert.match(recipePrompt([], [], { meal: 'breakfast' }), /No bacon, sausage/)
+  assert.match(recipePrompt([], [], {}), /^Write 3 new heart-healthy dinner, lunch or breakfast recipes/)
+  const r = (t) => ({ title: t, summary: 's', servings: 2, minutes: 10, sodiumMg: 50, carbsG: 20, ingredients: [{ item: 'Apples', amount: '2' }, { item: 'Cinnamon', amount: '1 tsp' }], steps: ['Bake.'], meal: 'lunch' })
+  const out = cleanRecipes({ recipes: [r('A'), r('B'), r('C'), r('D'), r('E')] }, [], { meal: 'dessert', max: 4 })
+  assert.equal(out.length, 4)
+  assert.ok(out.every((x) => x.meal === 'dessert'), 'weekly meal wins over what the helper said')
+  assert.equal(cleanRecipes({ recipes: [r('A')] }, [])[0].meal, 'lunch', 'kitchen meals keep the helper’s meal')
+  assert.equal(cleanRecipes({ recipes: [{ ...r('A'), meal: 'brunch' }] }, [])[0].meal, undefined)
+  // "strawberries" allergy also catches "strawberry"
+  assert.equal(cleanRecipes({ recipes: [{ ...r('Strawberry cup'), ingredients: [{ item: 'Strawberry', amount: '1' }, { item: 'Yogurt', amount: '1' }] }] }, [], { other: ['strawberries'] }).length, 0)
+  console.log('meal recipes ok')
+}

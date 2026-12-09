@@ -1,3 +1,4 @@
+import Fold from './Fold.jsx'
 import { useState } from 'react'
 import { DOCTOR_TYPES, blankDoctor, doctorsOf, telHref, typeLabel, withDoctors } from '../lib/doctors.js'
 import { PencilIcon, PhoneIcon, PlusIcon } from './Icons.jsx'
@@ -26,8 +27,8 @@ export default function MyDoctors({ settings, setSettings, toast, readOnly, who 
   }
 
   return (
-    <section aria-labelledby="docs-h" className="mb-6 rounded-3xl bg-card p-5 elev">
-      <h2 id="docs-h" className="m-0 text-xl font-extrabold">{readOnly ? `${who || 'Their'}${who ? '’s' : ''} doctors` : 'My doctors'}</h2>
+    <Fold id="doctors" headingId="docs-h" title={readOnly ? `${who || 'Their'}${who ? '’s' : ''} doctors` : 'My doctors'}
+      summary={list.length === 0 ? 'None added yet' : `${list.length === 1 ? '1 doctor' : `${list.length} doctors`}: ${list.map((d) => d.name || typeLabel(d)).join(', ')}`}>
       {list.length === 0 && (
         <p className="m-0 mt-1 text-lg text-ink-soft">
           {readOnly
@@ -82,7 +83,7 @@ export default function MyDoctors({ settings, setSettings, toast, readOnly, who 
         <DoctorSheet doctor={editing} isNew={!list.some((d) => d.id === editing.id)}
           onSave={save} onRemove={remove} onClose={() => setEditing(null)} />
       )}
-    </section>
+    </Fold>
   )
 }
 

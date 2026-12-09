@@ -128,6 +128,8 @@ export const blankDiet = () => ({ answered: false, plan: 'none', conditions: [],
 /** "strawberries, sesame" → ['strawberries', 'sesame'] */
 export const otherAllergies = (text) => [...new Set(String(text || '').split(/[,;\n]+/).map((x) => x.replace(/[^\p{L}\p{N} '-]/gu, '').trim().toLowerCase().slice(0, 30)).filter((x) => x.length >= 3))].slice(0, 10)
 const stem = (w) => w.replace(/(ies)$/, 'y').replace(/(es|s)$/, '')
+/** "strawberries" also matches "strawberry", and "strawberry" matches "strawberries". */
+const mentions = (low, w) => { const root = w.replace(/(ies|y)$/, '').replace(/(es|s)$/, ''); return low.includes(stem(w)) || (root.length >= 4 && low.includes(root)) }
 export function dietOf(settings) {
   const d = settings?.diet
   if (!d || typeof d !== 'object') return blankDiet()
@@ -145,11 +147,74 @@ export function dietProblem(recipe, diet = blankDiet()) {
     if (AVOID[k]?.test(t)) return k
   }
   const low = t.toLowerCase()
-  if ((diet.other || []).some((w) => low.includes(stem(w)))) return 'other'
-  if ((diet.avoid || []).some((w) => low.includes(stem(w)))) return 'avoid'
+  if ((diet.other || []).some((w) => mentions(low, w))) return 'other'
+  if ((diet.avoid || []).some((w) => mentions(low, w))) return 'avoid'
   if (diet.conditions.includes('diabetes') && (recipe.carbsG == null || recipe.carbsG > 60)) return 'diabetes'
   if (diet.conditions.includes('heartFailure') && recipe.sodiumMg > 450) return 'heartFailure'
   return ''
+}
+
+// ---------------------------------------------------------- meal types ----
+export const MEALS = [
+  { key: 'breakfast', label: 'Breakfast', icon: '🍳' },
+  { key: 'lunch', label: 'Lunch', icon: '🥗' },
+  { key: 'dinner', label: 'Dinner', icon: '🍽️' },
+  { key: 'snack', label: 'Snacks', icon: '🥕' },
+  { key: 'dessert', label: 'Desserts', icon: '🍓' },
+]
+export const MEAL_KEYS = ['breakfast', 'lunch', 'dinner', 'snack', 'dessert']
+/** New recipes each week, for each meal. */
+export const PER_MEAL = 4
+
+/** Which meal a recipe is for. Older recipes (before meal types) are sorted by their name. */
+export function mealOf(r) {
+  if (MEAL_KEYS.includes(r?.meal)) return r.meal
+  const t = String(r?.title || '').toLowerCase()
+  if (/oat|pancake|egg|omelet|frittata|toast|granola|smoothie|breakfast|muffin|waffle/.test(t)) return 'breakfast'
+  if (/baked apple|crisp|cobbler|pudding|sorbet|nice cream|parfait|dessert|cookie|poached pear|chocolate/.test(t)) return 'dessert'
+  if (/snack|dip|trail mix|roasted chickpeas|hummus|bites/.test(t)) return 'snack'
+  if (/salad|soup|wrap|sandwich|bowl|pita|stew|chili/.test(t)) return 'lunch'
+  return 'dinner'
+}
+
+/** Recipe ids she starred. Recipes she saved before stars existed count as favorites. */
+export function favRecipesOf(settings) {
+  if (Array.isArray(settings?.favRecipes)) return settings.favRecipes.filter((x) => typeof x === 'string')
+  return recipesOf(settings).filter((r) => /^s-/.test(r.id)).map((r) => r.id)
+}
+
+/**
+ * One meal's shelf: the newest week's recipes for that meal, topped up to 4 with older weekly
+ * recipes, then built-in ones (a different order each week).
+ */
+export function mealShelf({ recipes, starters, meal, fits, week }) {
+  const weekly = recipes.filter((r) => r.week && mealOf(r) === meal && fits(r)).sort((a, b) => (a.week < b.week ? 1 : a.week > b.week ? -1 : 0))
+  const newest = weekly[0]?.week
+  const shelf = weekly.filter((r) => r.week === newest)
+  const titles = new Set(shelf.map((r) => r.title.toLowerCase()))
+  const extra = weekly.filter((r) => r.week !== newest)
+  const base = starters.filter((r) => mealOf(r) === meal && fits(r))
+  const turn = base.length ? Math.floor(Date.parse(`${week || weekOf()}T00:00:00Z`) / 604800000) % base.length : 0
+  for (const r of [...extra, ...base.slice(turn), ...base.slice(0, turn)]) {
+    if (shelf.length >= PER_MEAL) break
+    if (titles.has(r.title.toLowerCase())) continue
+    titles.add(r.title.toLowerCase()); shelf.push(r)
+  }
+  return shelf
+}
+
+/**
+ * A new week's recipes arrive: they replace last week's. Favorites, recipes on her shopping list,
+ * and anything already from this week stay.
+ */
+export function rotateRecipes(old, fresh, { week, keep = [] } = {}) {
+  const keepIds = new Set(keep)
+  const seen = new Set()
+  fresh = fresh.filter((r) => { const t = r.title.toLowerCase(); if (seen.has(t)) return false; seen.add(t); return true })
+  const titles = new Set(fresh.map((r) => r.title.toLowerCase()))
+  const stay = old.filter((r) => (r.week === week || keepIds.has(r.id)) && !(titles.has(r.title.toLowerCase()) && !keepIds.has(r.id)))
+  const stayTitles = new Set(stay.map((r) => r.title.toLowerCase()))
+  return [...fresh.filter((r) => !stayTitles.has(r.title.toLowerCase())), ...stay].slice(0, 80)
 }
 
 // ---------------------------------------------------------------- weeks ----
@@ -159,6 +224,76 @@ export function weekOf(date = new Date()) {
   d.setDate(d.getDate() - ((d.getDay() + 6) % 7))
   const pad = (n) => String(n).padStart(2, '0')
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
+}
+
+// ------------------------------------------------- how it was picked ----
+const CARB_NOTE = { diabetes: '60 g carbs or less per serving', heartFailure: '450 mg sodium or less per serving' }
+const fmtWeek = (w) => {
+  const d = new Date(`${w}T12:00:00`)
+  return Number.isNaN(d.getTime()) ? w : d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
+}
+/** What the recipe is and what it was checked against, in plain lines for the recipe screen. */
+export function basisLines(recipe, { diet = blankDiet(), meds = [], rules = [], readOnly = false, who = '' } = {}) {
+  const b = recipe.basis // what was sent when an AI recipe was made
+  const out = []
+  if (recipe.starter) out.push(['Source', 'A built-in BP Diary recipe.'])
+  else if (recipe.fromKitchen || b?.pantry?.length) out.push(['Source', `Made by AI from the foods you typed${b?.pantry?.length ? `: ${b.pantry.join(', ')}` : ''}.`])
+  else if (recipe.week) out.push(['Source', `Made by AI for the week of ${fmtWeek(recipe.week)}.`])
+  else out.push(['Source', 'Saved to your recipes.'])
+  if (readOnly) {
+    out.push(['Health needs', `${who || 'Their'}${who ? '’s' : ''} health needs, eating plan and allergies stay on ${who ? 'her' : 'their'} phone, so they weren’t used here.`])
+  } else {
+    const d = b || diet
+    const plan = PLANS.find((p) => p.key === d.plan)
+    if (plan && plan.key !== 'none') out.push(['Eating plan', `${plan.label.replace(/ \(.*\)/, '')}.`])
+    const conds = CONDITIONS.filter((c) => (d.conditions || []).includes(c.key)).map((c) => (CARB_NOTE[c.key] ? `${c.label} (${CARB_NOTE[c.key]})` : c.label))
+    if (conds.length) out.push(['Health needs', `${conds.join('; ')}.`])
+    const left = [...ALLERGIES.filter((a) => (d.allergies || []).includes(a.key)).map((a) => a.label.replace(/ \(.*\)/, '')), ...(d.other || [])]
+    if (left.length) out.push(['Allergies left out', `${left.join(', ')}.`])
+    if (d.avoid?.length) out.push(['Foods left out', `${d.avoid.join(', ')}.`])
+    if (b?.notes) out.push(['In your own words', `“${b.notes}”`])
+  }
+  const medNames = b?.meds || meds.map((m) => m.name).filter(Boolean)
+  if (!medNames.length) out.push(['Medicines checked', 'None saved yet.'])
+  else {
+    const why = { potassiumSalt: 'no salt substitutes', grapefruit: 'no grapefruit', vitaminK: 'steady leafy greens' }
+    out.push(['Medicines checked', `${medNames.map((n) => {
+      const r = rules.filter((x) => x.med === n).map((x) => why[x.key])
+      return r.length ? `${n} (${r.join(', ')})` : n
+    }).join(', ')}.`])
+  }
+  out.push(['Sodium', `About ${recipe.sodiumMg} mg per serving (the limit is ${(b || diet).conditions?.includes('heartFailure') && !readOnly ? 450 : SODIUM_LIMIT} mg). No added salt.`])
+  return out
+}
+
+// -------------------------------------------------- shared with family ----
+/** What Mom's phone shares with family (her own words stay on her phone). */
+export function mealsShareOf(settings) {
+  if (settings?.mealsSetup !== 'done') return null
+  const d = dietOf(settings)
+  const st = settings.store
+  return {
+    v: 1,
+    diet: { plan: d.plan, conditions: d.conditions, allergies: d.allergies, other: d.other, avoid: d.avoid },
+    // Her own words stay on her phone, so they're taken out of each recipe's record too.
+    recipes: recipesOf(settings).slice(0, 80).map((r) => (r.basis ? { ...r, basis: { ...r.basis, notes: '' } } : r)),
+    favRecipes: favRecipesOf(settings).slice(0, 40),
+    weekPlan: (Array.isArray(settings.weekPlan) ? settings.weekPlan : []).slice(0, 20),
+    store: st?.name ? { name: plain(st.name, 60), address: plain(st.address || '', 100) } : null,
+  }
+}
+/** Family phones: put her shared Meals choices into the followed profile (cleaned again here). */
+export function applySharedMeals(cur, m) {
+  return {
+    ...cur,
+    mealsShared: true,
+    mealsSetup: 'done',
+    diet: { ...dietOf({ diet: { ...(m.diet || {}), answered: true } }), notes: '' },
+    favRecipes: (Array.isArray(m.favRecipes) ? m.favRecipes : []).filter((x) => typeof x === 'string').map((x) => plain(x, 60)).slice(0, 40),
+    recipes: (Array.isArray(m.recipes) ? m.recipes : []).slice(0, 80).map((r) => cleanRecipe(r, { ...(r?.week ? { week: plain(r.week, 10) } : {}), ...(r?.basis ? { basis: r.basis } : {}) })),
+    weekPlan: (Array.isArray(m.weekPlan) ? m.weekPlan : []).filter((x) => typeof x === 'string').slice(0, 20),
+    store: m.store?.name ? { id: 'shared', name: plain(m.store.name, 60), address: plain(m.store.address || '', 100) } : null,
+  }
 }
 
 // ------------------------------------------------------------- storage ----
@@ -182,6 +317,7 @@ export function cleanRecipe(r, extra = {}) {
         ...(i?.have === true ? { have: true } : {}),
       })).filter((i) => i.item),
     steps: (Array.isArray(r?.steps) ? r.steps : []).slice(0, 12).map((s) => plain(s, LIMITS.step)).filter(Boolean),
+    ...(MEAL_KEYS.includes(r?.meal) ? { meal: r.meal } : {}),
     ...extra,
   }
 }
@@ -204,6 +340,26 @@ export function sectionOf(item) {
   if (/\bcan\b|canned|no salt added|broth|dry |dried|rice|oats|lentil|beans?\b|pasta|quinoa|nuts?\b|walnut|almond|peanut|juice/i.test(t) && !/fresh|green bean/i.test(t)) return 'pantry'
   return SECTIONS.find((x) => x.re.test(t)).key
 }
+/**
+ * Tidies a recipe for showing: the AI marks what she must buy with "(buy)" in kitchen meals.
+ * That note never shows; everything else in a kitchen meal is already in her kitchen.
+ */
+export function tidyRecipe(r) {
+  if (!r?.ingredients) return r
+  const kitchen = !!(r.fromKitchen || r.basis?.pantry?.length)
+  let changed = false
+  const ingredients = r.ingredients.map((i) => {
+    const buy = /\(buy\)/i.test(i.item)
+    const item = buy ? i.item.replace(/\s*\(buy\)\s*/gi, ' ').replace(/\s+/g, ' ').trim() : i.item
+    const have = i.have || (kitchen && !buy) ? true : undefined
+    if (item === i.item && !!have === !!i.have) return i
+    changed = true
+    const { have: _h, ...rest } = i
+    return { ...rest, item, ...(have ? { have: true } : {}) }
+  })
+  return changed ? { ...r, ingredients } : r
+}
+
 export function groupedList(recipe) {
   return SECTIONS.map((sec) => ({ ...sec, items: recipe.ingredients.filter((i) => sectionOf(i.item) === sec.key) })).filter((g) => g.items.length)
 }
@@ -315,10 +471,10 @@ async function callServer(body) {
 const whoOf = (creds) => (creds?.code && creds?.ownerKey ? { code: creds.code, ownerKey: creds.ownerKey } : creds?.deviceKey ? { deviceKey: creds.deviceKey } : null)
 
 /**
- * Asks the server for new recipes: this week's 3, or (with pantry) meals from what's in her kitchen.
+ * Asks the server for new recipes: this week's 4 for one meal (breakfast, lunch…), or (with pantry) meals from what's in her kitchen.
  * Sends only medicine names, her checked health needs, and recipe titles she already has.
  */
-export async function fetchWeeklyRecipes({ creds, meds = [], have = [], diet = blankDiet(), pantry = null }) {
+export async function fetchWeeklyRecipes({ creds, meds = [], have = [], diet = blankDiet(), pantry = null, meal = null }) {
   const who = whoOf(creds)
   if (!who) throw new Error(MESSAGES.not_allowed)
   const data = await callServer({
@@ -327,9 +483,16 @@ export async function fetchWeeklyRecipes({ creds, meds = [], have = [], diet = b
     have: have.map((t) => plain(t, 80)).slice(-40),
     plan: diet.plan || 'none', conditions: diet.conditions, allergies: diet.allergies, other: diet.other || [], avoid: diet.avoid || [], notes: diet.notes || '',
     ...(pantry ? { pantry: pantry.map((t) => plain(t, 40)).filter(Boolean).slice(0, 30) } : {}),
+    ...(MEAL_KEYS.includes(meal) ? { meal } : {}),
   })
   if (!Array.isArray(data.recipes)) throw new Error(MESSAGES.failed)
-  return data.recipes.map((r) => cleanRecipe(r))
+  // Remember exactly what was sent, to show on the recipe ("How this recipe was picked").
+  const basis = {
+    plan: diet.plan || 'none', conditions: diet.conditions, allergies: diet.allergies, other: diet.other || [], avoid: diet.avoid || [],
+    notes: plain(diet.notes || '', 200), meds: meds.map((m) => plain(m?.name, 80)).filter(Boolean).slice(0, 30),
+    ...(pantry ? { pantry: pantry.map((t) => plain(t, 40)).filter(Boolean).slice(0, 30) } : {}),
+  }
+  return data.recipes.map((r) => cleanRecipe(MEAL_KEYS.includes(meal) ? { ...r, meal } : r, { basis }))
 }
 
 /** Splits what she typed ("chicken, rice\nfrozen peas") into items. */
@@ -369,6 +532,7 @@ export async function findStores({ lat, lon, zip }) {
 export const STARTER_RECIPES = [
   {
     id: 'starter-salmon',
+    meal: 'dinner',
     title: 'Lemon herb salmon with green beans',
     summary: 'Baked salmon with lemon, garlic and dill, and crisp green beans on the same pan.',
     servings: 2, minutes: 25, sodiumMg: 110, carbsG: 10,
@@ -391,6 +555,7 @@ export const STARTER_RECIPES = [
   },
   {
     id: 'starter-chicken',
+    meal: 'dinner',
     title: 'Sheet pan chicken with sweet potato and broccoli',
     summary: 'One pan, no salt needed: paprika and garlic do the work.',
     servings: 2, minutes: 35, sodiumMg: 140, carbsG: 20,
@@ -412,6 +577,7 @@ export const STARTER_RECIPES = [
   },
   {
     id: 'starter-beans',
+    meal: 'lunch',
     title: 'Black bean and corn bowl',
     summary: 'Brown rice topped with beans, corn, fresh tomato, avocado and lime.',
     servings: 2, minutes: 20, sodiumMg: 60, carbsG: 70,
@@ -433,6 +599,7 @@ export const STARTER_RECIPES = [
   },
   {
     id: 'starter-oats',
+    meal: 'breakfast',
     title: 'Overnight oats with berries and walnuts',
     summary: 'Make it the night before. Breakfast is ready when you wake up.',
     servings: 1, minutes: 5, sodiumMg: 110, carbsG: 47,
@@ -451,6 +618,7 @@ export const STARTER_RECIPES = [
   },
   {
     id: 'starter-lentil',
+    meal: 'lunch',
     title: 'Lentil vegetable soup',
     summary: 'A big pot of hearty soup that keeps for days. Freezes well too.',
     servings: 4, minutes: 45, sodiumMg: 150, carbsG: 38,
@@ -475,6 +643,7 @@ export const STARTER_RECIPES = [
   },
   {
     id: 'starter-stirfry',
+    meal: 'dinner',
     title: 'Turkey and vegetable stir-fry with ginger',
     summary: 'Fresh ginger, garlic and orange juice instead of salty soy sauce.',
     servings: 2, minutes: 25, sodiumMg: 140, carbsG: 36,
@@ -498,6 +667,7 @@ export const STARTER_RECIPES = [
   },
   {
     id: 'starter-eggs',
+    meal: 'breakfast',
     title: 'Egg and tomato scramble with whole wheat toast',
     summary: 'A quick, filling breakfast with fresh tomato and herbs.',
     servings: 1, minutes: 10, sodiumMg: 290, carbsG: 15,
@@ -517,6 +687,7 @@ export const STARTER_RECIPES = [
   },
   {
     id: 'starter-tuna',
+    meal: 'lunch',
     title: 'Tuna salad lettuce wraps',
     summary: 'No-cook lunch with crunchy celery and a lemon-yogurt dressing.',
     servings: 2, minutes: 10, sodiumMg: 90, carbsG: 5,
@@ -537,6 +708,7 @@ export const STARTER_RECIPES = [
   },
   {
     id: 'starter-cod',
+    meal: 'dinner',
     title: 'Mediterranean baked cod with tomatoes and garlic',
     summary: 'White fish baked in olive oil with tomatoes, garlic, lemon and oregano.',
     servings: 2, minutes: 25, sodiumMg: 120, carbsG: 10,
@@ -559,6 +731,7 @@ export const STARTER_RECIPES = [
   },
   {
     id: 'starter-chickpea',
+    meal: 'lunch',
     title: 'Chickpea, cucumber and tomato salad',
     summary: 'A no-cook Mediterranean salad with lemon and olive oil. Good for lunch.',
     servings: 2, minutes: 10, sodiumMg: 40, carbsG: 30,
@@ -576,6 +749,194 @@ export const STARTER_RECIPES = [
       'Put the chickpeas, cucumber, tomatoes and onion in a bowl.',
       'Whisk the olive oil, the juice of the lemon, oregano and pepper.',
       'Pour over the salad and toss. It keeps 2 days in the fridge.',
+    ],
+  },
+  // ---- more breakfasts
+  {
+    id: 'starter-pancakes',
+    meal: 'breakfast',
+    title: 'Banana oat pancakes with berries',
+    summary: 'Three-ingredient pancakes, naturally sweet, with no flour and no added salt.',
+    servings: 2, minutes: 15, sodiumMg: 75, carbsG: 44,
+    ingredients: [
+      { item: 'Ripe bananas', amount: '2', price: 0.58 },
+      { item: 'Eggs', amount: '2', price: 3.49 },
+      { item: 'Old-fashioned rolled oats', amount: '½ cup', price: 3.49 },
+      { item: 'Cinnamon', amount: '½ tsp', price: 2.49 },
+      { item: 'Canola oil', amount: '1 tsp', price: 3.99 },
+      { item: 'Berries, fresh or frozen', amount: '1 cup', price: 3.99 },
+    ],
+    steps: [
+      'Mash the bananas in a bowl. Stir in the eggs, oats and cinnamon.',
+      'Heat a nonstick pan on medium-low with the oil.',
+      'Pour in small pancakes, about 2 tablespoons each. Cook 2 minutes a side.',
+      'Top with the berries.',
+    ],
+  },
+  {
+    id: 'starter-pbtoast',
+    meal: 'breakfast',
+    title: 'Peanut butter and banana toast',
+    summary: 'Whole-grain toast with unsalted peanut butter and banana. Quick and filling.',
+    servings: 2, minutes: 5, sodiumMg: 140, carbsG: 38,
+    ingredients: [
+      { item: 'Low-sodium whole wheat bread', amount: '2 slices', price: 3.99 },
+      { item: 'Unsalted natural peanut butter', amount: '2 tbsp', price: 3.49 },
+      { item: 'Banana, sliced', amount: '1', price: 0.29 },
+      { item: 'Cinnamon', amount: 'a pinch', price: 2.49 },
+    ],
+    steps: [
+      'Toast the bread.',
+      'Spread each slice with 1 tablespoon of peanut butter.',
+      'Top with banana slices and a pinch of cinnamon.',
+    ],
+  },
+  // ---- snacks
+  {
+    id: 'starter-beandip',
+    meal: 'snack',
+    title: 'Carrots and celery with white bean dip',
+    summary: 'A creamy lemon and garlic dip made at home, so there is almost no salt.',
+    servings: 4, minutes: 10, sodiumMg: 70, carbsG: 18,
+    ingredients: [
+      { item: 'Cannellini beans, “no salt added”, rinsed', amount: '1 can (15 oz)', price: 1.29 },
+      { item: 'Lemon', amount: '1', price: 0.79 },
+      { item: 'Garlic clove', amount: '1', price: 0.69 },
+      { item: 'Extra-virgin olive oil', amount: '2 tbsp', price: 7.99 },
+      { item: 'Dried dill', amount: '½ tsp', price: 2.49 },
+      { item: 'Baby carrots', amount: '1 bag (1 lb)', price: 1.49 },
+      { item: 'Celery', amount: '1 bunch', price: 1.99 },
+    ],
+    steps: [
+      'Blend the beans, lemon juice, garlic, olive oil and dill until smooth. Add a spoon of water if it’s thick.',
+      'Cut the celery into sticks.',
+      'Serve the dip with the carrots and celery. It keeps 4 days in the fridge.',
+    ],
+  },
+  {
+    id: 'starter-apple',
+    meal: 'snack',
+    title: 'Apple slices with almond butter',
+    summary: 'Crisp apple with unsalted almond butter and a little cinnamon.',
+    servings: 2, minutes: 5, sodiumMg: 5, carbsG: 22,
+    ingredients: [
+      { item: 'Apples, any crisp kind', amount: '2', price: 1.79 },
+      { item: 'Unsalted almond butter', amount: '2 tbsp', price: 6.99 },
+      { item: 'Cinnamon', amount: 'a pinch', price: 2.49 },
+    ],
+    steps: [
+      'Core and slice the apples.',
+      'Put 1 tablespoon of almond butter on each plate and sprinkle with cinnamon.',
+      'Dip and enjoy.',
+    ],
+  },
+  {
+    id: 'starter-chickpeasnack',
+    meal: 'snack',
+    title: 'Crunchy roasted chickpeas',
+    summary: 'A salty-snack swap: crisp, smoky chickpeas with no salt added.',
+    servings: 4, minutes: 35, sodiumMg: 15, carbsG: 17,
+    ingredients: [
+      { item: 'Chickpeas, “no salt added”, rinsed and patted dry', amount: '1 can (15 oz)', price: 1.09 },
+      { item: 'Extra-virgin olive oil', amount: '1 tbsp', price: 7.99 },
+      { item: 'Smoked paprika', amount: '1 tsp', price: 2.99 },
+      { item: 'Garlic powder (not garlic salt)', amount: '½ tsp', price: 1.99 },
+    ],
+    steps: [
+      'Heat the oven to 400°F.',
+      'Toss the chickpeas with the oil, paprika and garlic powder.',
+      'Spread on a baking sheet. Bake 25 to 30 minutes, shaking the pan halfway, until crunchy.',
+      'Let them cool. They stay crisp for a day in an open bowl.',
+    ],
+  },
+  {
+    id: 'starter-yogurt',
+    meal: 'snack',
+    title: 'Greek yogurt with blueberries',
+    summary: 'Plain Greek yogurt for protein, sweetened only by the berries.',
+    servings: 2, minutes: 3, sodiumMg: 60, carbsG: 14,
+    ingredients: [
+      { item: 'Plain nonfat Greek yogurt', amount: '2 cups (5.3 oz each)', price: 2.50 },
+      { item: 'Blueberries, fresh or frozen', amount: '½ cup', price: 3.99 },
+      { item: 'Cinnamon', amount: 'a pinch', price: 2.49 },
+    ],
+    steps: [
+      'Spoon the yogurt into two bowls.',
+      'Top with the blueberries and a pinch of cinnamon.',
+    ],
+  },
+  // ---- desserts
+  {
+    id: 'starter-bakedapple',
+    meal: 'dessert',
+    title: 'Baked cinnamon apples',
+    summary: 'Warm, soft apples with cinnamon and a drizzle of honey. Tastes like pie without the crust.',
+    servings: 2, minutes: 30, sodiumMg: 3, carbsG: 30,
+    ingredients: [
+      { item: 'Apples, cored and sliced', amount: '2', price: 1.79 },
+      { item: 'Cinnamon', amount: '1 tsp', price: 2.49 },
+      { item: 'Honey', amount: '1 tsp', price: 4.49 },
+      { item: 'Unsalted walnuts, chopped', amount: '1 tbsp', price: 4.99 },
+    ],
+    steps: [
+      'Heat the oven to 375°F.',
+      'Put the apple slices in a small baking dish with 2 tablespoons of water. Sprinkle with cinnamon.',
+      'Cover and bake 20 to 25 minutes, until soft.',
+      'Drizzle with honey and top with walnuts.',
+    ],
+  },
+  {
+    id: 'starter-nicecream',
+    meal: 'dessert',
+    title: 'Chocolate banana “nice cream”',
+    summary: 'Frozen bananas blended until creamy, like soft-serve. No sugar added.',
+    servings: 2, minutes: 5, sodiumMg: 35, carbsG: 31,
+    ingredients: [
+      { item: 'Ripe bananas, sliced and frozen', amount: '2', price: 0.58 },
+      { item: 'Unsweetened cocoa powder', amount: '1 tbsp', price: 3.49 },
+      { item: 'Unsweetened almond milk', amount: '2 tbsp', price: 2.99 },
+      { item: 'Vanilla extract', amount: '½ tsp', price: 4.49 },
+    ],
+    steps: [
+      'Put everything in a blender or food processor.',
+      'Blend, stopping to scrape the sides, until smooth like soft-serve.',
+      'Eat right away, or freeze 30 minutes for a firmer scoop.',
+    ],
+  },
+  {
+    id: 'starter-strawberries',
+    meal: 'dessert',
+    title: 'Dark chocolate dipped strawberries',
+    summary: 'A little dark chocolate goes a long way. Rich, sweet and light.',
+    servings: 4, minutes: 20, sodiumMg: 5, carbsG: 14,
+    ingredients: [
+      { item: 'Strawberries, washed and dried', amount: '1 lb', price: 3.99 },
+      { item: 'Dark chocolate (70% or more)', amount: '2 oz', price: 2.99 },
+    ],
+    steps: [
+      'Melt the chocolate in the microwave, 20 seconds at a time, stirring each time.',
+      'Dip each strawberry halfway and set it on wax paper.',
+      'Chill 15 minutes until the chocolate is firm.',
+    ],
+  },
+  {
+    id: 'starter-crisp',
+    meal: 'dessert',
+    title: 'Warm berry oat crisp',
+    summary: 'Bubbling berries under a crunchy oat and walnut topping, made with oil instead of butter.',
+    servings: 4, minutes: 35, sodiumMg: 3, carbsG: 26,
+    ingredients: [
+      { item: 'Frozen mixed berries', amount: '3 cups', price: 3.99 },
+      { item: 'Old-fashioned rolled oats', amount: '½ cup', price: 3.49 },
+      { item: 'Unsalted walnuts, chopped', amount: '¼ cup', price: 4.99 },
+      { item: 'Canola oil', amount: '1 tbsp', price: 3.99 },
+      { item: 'Honey', amount: '1 tbsp', price: 4.49 },
+      { item: 'Cinnamon', amount: '1 tsp', price: 2.49 },
+    ],
+    steps: [
+      'Heat the oven to 375°F. Put the berries in a small baking dish.',
+      'Mix the oats, walnuts, oil, honey and cinnamon. Sprinkle over the berries.',
+      'Bake 25 to 30 minutes, until the berries bubble and the top is golden.',
     ],
   },
 ].map((r) => cleanRecipe(r, { starter: true }))

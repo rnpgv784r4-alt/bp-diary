@@ -19,6 +19,8 @@ import Reminders from './components/Reminders.jsx'
 import Settings from './components/Settings.jsx'
 import { BowlIcon, ChartIcon, ChevronIcon, DoctorIcon, HomeIcon, MeIcon } from './components/Icons.jsx'
 import EatWell from './components/EatWell.jsx'
+import { mealsShareOf } from './lib/recipes.js'
+import { isShared, sharePassage, sharedOf, toggleShared } from './lib/verseShare.js'
 import Toast from './components/Toast.jsx'
 import { btnCall, btnPrimary, btnSecondary } from './components/ui.js'
 import { verseForDay } from './data/verses.js'
@@ -69,6 +71,8 @@ function Diary({ profile, theme, onProfiles, onStopFollowing }) {
   const fam = useFamilySync({ kind: readOnly ? 'follow' : 'own', keys: KEYS, readings, setReadings, name: settings.name, setSettings,
     doctors: readOnly ? null : doctorsOf(settings),
     meds: readOnly ? null : medsOf(settings),
+    meals: readOnly ? null : mealsShareOf(settings),
+    verses: readOnly ? null : sharedOf(settings),
     onImported: (added) => {
       const r = added[added.length - 1]
       toast(added.length === 1 ? `Cuff reading added: ${r.sys}/${r.dia}` : `${added.length} cuff readings added`)
@@ -165,6 +169,24 @@ function Diary({ profile, theme, onProfiles, onStopFollowing }) {
     }
     if (changed) writeJSON(KEYS.notified, notified)
   }, [now, readings, settings.reminders, today, due.join()]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Opened from the evening "thank you" notification? Show her verse. Cuff readings may still be
+  // coming in, so wait a few seconds for tonight's reading before opening it.
+  const [verseAsked, setVerseAsked] = useState(() => new URLSearchParams(location.search).get('verse') === '1')
+  useEffect(() => {
+    if (!verseAsked) return undefined
+    history.replaceState(null, '', location.pathname)
+    if (readOnly) { setVerseAsked(false); return undefined }
+    const open = () => {
+      setVerseAsked(false)
+      // Never over a very high reading: Today shows what to do instead.
+      if (latest.evening && categorize(latest.evening.sys, latest.evening.dia) === 'crisis') return
+      setScreen({ type: 'blessing', dayDone: !!(latest.morning && latest.evening) })
+    }
+    if (latest.evening) { open(); return undefined }
+    const t = setTimeout(open, 4000)
+    return () => clearTimeout(t)
+  }, [verseAsked, latest.evening]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Opened from a reminder notification? Go straight to logging that reading.
   useEffect(() => {
@@ -330,6 +352,7 @@ function Diary({ profile, theme, onProfiles, onStopFollowing }) {
     content = (
       <Settings settings={settings} setSettings={setSettings} readings={readings} setReadings={setReadings}
         favorites={favorites} setFavorites={setFavorites} toast={toast} theme={theme} onReminders={() => setScreen({ type: 'reminders' })}
+        familyOn={!readOnly && !!fam.sharing}
         onDoctors={() => { setTab('doctor'); window.scrollTo(0, 0) }}
         topSlot={fam.sharing ? <FollowersCard followers={fam.followers} onInvite={inviteFamily} /> : null}
         familySlot={<div id="family-sharing"><FamilySharing fam={fam} name={settings.name} toast={toast} alertsKey={`${KEYS.sync}.ownerAlerts`}
@@ -407,6 +430,13 @@ function Diary({ profile, theme, onProfiles, onStopFollowing }) {
           onToggleFavorite={() =>
             setFavorites((f) => (f.includes(verse.ref) ? f.filter((x) => x !== verse.ref) : [...f, verse.ref]))
           }
+          onShare={() => sharePassage(verse, toast, settings.name)}
+          sentToFamily={isShared(settings, verse.ref)}
+          onSendFamily={!readOnly && fam.sharing ? () => {
+            const on = !isShared(settings, verse.ref)
+            setSettings((s) => ({ ...s, sharedVerses: toggleShared(s, verse) }))
+            toast(on ? 'Sent to your family' : 'Taken back from your family')
+          } : null}
           onClose={goHome}
         />
       )}
