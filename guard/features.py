@@ -192,6 +192,7 @@ CHECKS = [
     ('Meals: stroke / TIA health need', 'lib/recipes.js', "key: 'stroke'"),
     ('Server: recipes describe the person from their answers', '../supabase/functions/notify-family/index.ts', 'export function personLine'),
     ('Meals: get 4 new per meal, twice a week', C + 'EatWell.jsx', 'MORE_PER_WEEK = 2'),
+    ('Meals: needs card folds (closed by default)', C + 'EatWell.jsx', 'id="meals-needs"'),
     ('Meals: family can suggest favorites', C + 'EatWell.jsx', 'Suggested by'),
     ('Family recipe suggestions synced', 'lib/sync.js', "rpc('pick_recipe'"),
     ('Server SQL: pick_recipe and owner_drop_pick', '../supabase/schema.sql', 'create or replace function public.owner_drop_pick'),
