@@ -6,6 +6,7 @@ import { checkAvg, groupChecks } from './checks.js'
 export const TAGS = [
   { id: 'meds', label: 'Took meds', emoji: '💊' },
   { id: 'rested', label: 'Rested 5 min', emoji: '🪑' },
+  { id: 'rested2', label: 'Rested 2 min', emoji: '🪑' },
   { id: 'dizzy', label: 'Felt dizzy', emoji: '😵‍💫' },
   { id: 'headache', label: 'Headache', emoji: '🤕' },
 ]

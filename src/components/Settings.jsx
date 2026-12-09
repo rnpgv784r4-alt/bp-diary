@@ -91,17 +91,22 @@ export default function Settings({ settings, setSettings, readings, setReadings,
       </form>
 
       <div className={`${card} mb-5`}>
-        <label className="flex min-h-14 cursor-pointer items-center justify-between gap-4">
-          <span>
-            <span className="block text-lg font-extrabold">Offer a second reading</span>
-            <span className="block text-base text-ink-soft">
-              After each reading, wait 1 minute and take another. The two are averaged. Recommended by the American Heart Association. You can always skip it.
-            </span>
-          </span>
-          <input type="checkbox" role="switch" className="size-8 shrink-0 accent-brand"
-            checked={settings.secondReading !== false}
-            onChange={(e) => { const on = e.target.checked; setSettings((s) => ({ ...s, secondReading: on })); toast(on ? 'Second reading turned on' : 'Second reading turned off') }} />
-        </label>
+        <fieldset className="m-0 border-0 p-0" data-testid="rest-plan">
+          <legend className="mb-2 block p-0 text-lg font-extrabold">Before each reading</legend>
+          {[
+            { id: 'doctor', title: 'Rest 2 minutes, one reading', note: 'The simple way. One reading each time.' },
+            { id: 'aha', title: 'AHA way: rest 5 minutes, two readings', note: 'Wait 1 minute and take another. The two are averaged. Recommended by the American Heart Association. You can always skip the second.' },
+          ].map((p) => (
+            <label key={p.id} className="mb-2 flex min-h-14 cursor-pointer items-center gap-4 rounded-2xl border-2 border-line p-3 has-[:checked]:border-brand">
+              <input type="radio" name="rest-plan" className="size-7 shrink-0 accent-brand" checked={settings.restPlan === p.id}
+                onChange={() => { setSettings((s) => ({ ...s, restPlan: p.id })); toast(p.id === 'aha' ? 'AHA way: 5 minutes, two readings' : '2 minutes, one reading') }} />
+              <span>
+                <span className="block text-lg font-extrabold">{p.title}</span>
+                <span className="block text-base text-ink-soft">{p.note}</span>
+              </span>
+            </label>
+          ))}
+        </fieldset>
       </div>
 
       {familySlot}

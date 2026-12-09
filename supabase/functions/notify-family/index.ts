@@ -1030,44 +1030,67 @@ async function googleZip(zip, key) {
   }
 }
 
-/** Places API (New) results → our store list. */
-export function storesFromGoogle(places, here, max = 12) {
+// Well-known grocery chains come first in the list (nearest first), then other stores by distance.
+export const BIG_GROCERS = /\b(walmart|wal-mart|aldi|kroger|publix|schnucks|dierbergs|target|costco|sam'?s club|meijer|hy-?vee|jewel|food lion|harris teeter|safeway|albertsons|vons|ralphs|h-?e-?b|whole foods|trader joe'?s|sprouts|lidl|piggly wiggly|food city|winn-?dixie|save a lot|save-a-lot|ingles|giant|stop & shop|shoprite|wegmans|market basket|hannaford|fresh thyme|county market|fred meyer|king soopers|smith'?s|fry'?s|dillons|mariano'?s|pick ?'?n ?save|woodman'?s|festival foods|cub foods|raley'?s|winco|grocery outlet|food 4 less|bi-?lo|weis|acme|tops|price chopper|brookshire|tom thumb|randalls|lowes foods|earth fare|natural grocers|fresh market|food giant|cash saver|harps|reasor'?s|homeland|united supermarkets|stater bros|smart & final|save mart|lucky|foodland|big y|price rite|giant eagle|martin'?s|food 4 less|super 1|rouses|brookshire brothers|market street)\b/i
+// Google files some supercenters (Walmart, Target, Meijer) under department or discount stores; keep only those.
+const GROCERY_TYPES = ['grocery_store', 'supermarket', 'hypermarket', 'discount_supermarket', 'warehouse_store', 'food_store', 'asian_grocery_store']
+const SUPERCENTERS = /\b(walmart|wal-mart|target|meijer|fred meyer|costco|sam'?s club)\b/i
+
+/** Places API (New) results → our store list: well-known grocers first, then the rest, nearest first. */
+export function storesFromGoogle(places, here, max = 16) {
   const seen = new Set()
   const out = []
   for (const p of Array.isArray(places) ? places : []) {
+    const name = p?.displayName?.text || ''
+    const types = Array.isArray(p?.types) ? p.types : null
+    if (types && !types.some((t) => GROCERY_TYPES.includes(t)) && !SUPERCENTERS.test(name)) continue
+    if (seen.has(`g-${p?.id}`)) continue
     addStore(out, seen, here, {
-      id: `g-${p?.id}`, name: p?.displayName?.text,
+      id: `g-${p?.id}`, name,
       lat: p?.location?.latitude, lon: p?.location?.longitude,
       street: p?.shortFormattedAddress || '', city: '',
     })
   }
-  return out.sort((a, b) => a.miles - b.miles).slice(0, max)
+  const big = (x) => (BIG_GROCERS.test(x.name) ? 0 : 1)
+  return out.sort((a, b) => big(a) - big(b) || a.miles - b.miles).slice(0, max)
 }
 
+async function googleNearby(here, key, types, rank) {
+  const r = await fetch('https://places.googleapis.com/v1/places:searchNearby', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'X-Goog-Api-Key': key,
+      'X-Goog-FieldMask': 'places.id,places.displayName,places.shortFormattedAddress,places.location,places.types',
+    },
+    body: JSON.stringify({
+      includedTypes: types,
+      maxResultCount: 20,
+      rankPreference: rank,
+      locationRestriction: { circle: { center: { latitude: here.lat, longitude: here.lon }, radius: STORE_RADIUS_M } },
+    }),
+    signal: AbortSignal.timeout(10_000),
+  })
+  const d = await r.json().catch(() => null)
+  if (!r.ok) throw new Error(`${r.status} ${String(d?.error?.message || '').slice(0, 200)}`)
+  return Array.isArray(d?.places) ? d.places : []
+}
+
+/**
+ * Two searches at once: the best-known stores in the area (so Walmart, Aldi, Kroger… show up even
+ * when they're a few miles away), and the nearest ones.
+ */
 async function googleStores(here, key) {
-  try {
-    const r = await fetch('https://places.googleapis.com/v1/places:searchNearby', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'X-Goog-Api-Key': key,
-        'X-Goog-FieldMask': 'places.id,places.displayName,places.shortFormattedAddress,places.location',
-      },
-      body: JSON.stringify({
-        includedTypes: ['grocery_store', 'supermarket'],
-        maxResultCount: 20,
-        rankPreference: 'DISTANCE',
-        locationRestriction: { circle: { center: { latitude: here.lat, longitude: here.lon }, radius: STORE_RADIUS_M } },
-      }),
-      signal: AbortSignal.timeout(10_000),
-    })
-    const d = await r.json().catch(() => null)
-    if (!r.ok) { console.error('google store search', r.status, String(d?.error?.message || '').slice(0, 200)); return null }
-    return storesFromGoogle(d?.places, here)
-  } catch (e) {
-    console.error('google store search failed', String(e?.message || e).slice(0, 200))
+  const [known, near] = await Promise.allSettled([
+    googleNearby(here, key, ['supermarket', 'hypermarket', 'discount_supermarket', 'warehouse_store', 'grocery_store', 'department_store', 'discount_store'], 'POPULARITY'),
+    googleNearby(here, key, ['grocery_store', 'supermarket'], 'DISTANCE'),
+  ])
+  if (known.status === 'rejected' && near.status === 'rejected') {
+    console.error('google store search failed', String(known.reason?.message || known.reason).slice(0, 200))
     return null
   }
+  const list = [...(known.status === 'fulfilled' ? known.value : []), ...(near.status === 'fulfilled' ? near.value : [])]
+  return storesFromGoogle(list, here)
 }
 
 async function handleStores(body) {

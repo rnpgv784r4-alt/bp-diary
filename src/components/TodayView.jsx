@@ -5,7 +5,7 @@ import { sharePassage } from '../lib/verseShare.js'
 import { addDays, dayKey, fmtClock, fmtDayShort, fmtFullDate, fmtTime, timeToday } from '../lib/dates.js'
 import { tagLabel } from '../lib/summaryText.js'
 import { checkOf } from '../lib/checks.js'
-import { SecondReadingNudge, SevereNow, TwoReadingsInfo } from './SecondReading.jsx'
+import { SecondReadingNudge, SevereNow } from './SecondReading.jsx'
 import { AlarmIcon, CheckIcon, ChevronIcon, FlameIcon, MoonSolidIcon, PencilIcon, PlusIcon, ShareIcon, SunSolidIcon } from './Icons.jsx'
 import BreathingCard from './BreathingCard.jsx'
 import FamilyAlerts from './FamilyAlerts.jsx'
@@ -86,7 +86,7 @@ function NextReading({ latest, readings, reminders, now, readOnly, who, onLog, o
 
 export default function TodayView({
   name, now, readings, latestToday, settings, dark, readOnly, fam, streak, verseUnlocked,
-  alertsKey, toast, onLog, onEdit, onReminders, onShare, onAbout, onOpenVerse, onOpenReading,
+  alertsKey, toast, onLog, onEdit, onReminders, onShare, onAbout, onOpenVerse, onOpenReading, onRestPlan,
 }) {
   const last = readings.reduce((a, r) => (!a || r.ts > a.ts ? r : a), null)
   const cat = last && CATEGORIES[categorize(last.sys, last.dia)]
@@ -110,7 +110,6 @@ export default function TodayView({
         <SecondReadingNudge last={last} check={checkOf(readings, last)} crisis={categorize(last.sys, last.dia) === 'crisis'} onLog={onLog}
           onSkip={(id) => fam.releaseAlerts?.([id])} familyNote={fam.sharing} />
       )}
-      {readOnly && <TwoReadingsInfo who={name} />}
       {readOnly && settings.familyVerses?.length > 0 && <FamilyVerses who={name} list={settings.familyVerses} toast={toast} />}
 
       {/* A very high reading in the last hour: 911 if symptoms, otherwise re-test (her phone only). */}
@@ -175,7 +174,7 @@ export default function TodayView({
         </button>
       )}
 
-      {!readOnly && <BreathingCard onLogRested={(rested) => onLog(undefined, rested)} />}
+      {!readOnly && <BreathingCard plan={settings.restPlan} onPlan={onRestPlan} onLogRested={(rested) => onLog(undefined, rested)} />}
 
       {/* Reward + streak (kept short) */}
       {!readOnly && (verseUnlocked ? (

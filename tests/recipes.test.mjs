@@ -144,6 +144,17 @@ assert.deepEqual(gs.map((x) => x.name), ['ALDI', 'Walmart Supercenter'])
 assert.equal(gs[0].id, 'g-A1')
 assert.equal(gs[0].address, '7092 Hwy 70 S')
 console.log('google stores: passed')
+// well-known grocers first; department stores only when they're supercenters; no duplicates
+const gs2 = storesFromGoogle([
+  { id: 'C', displayName: { text: 'Neighborhood Co-op Grocery' }, types: ['grocery_store'], location: { latitude: 37.7265, longitude: -89.24 } },
+  { id: 'W', displayName: { text: 'Walmart Supercenter' }, types: ['department_store', 'discount_store'], location: { latitude: 37.73, longitude: -89.19 } },
+  { id: 'M', displayName: { text: 'Macy’s' }, types: ['department_store'], location: { latitude: 37.73, longitude: -89.2 } },
+  { id: 'A', displayName: { text: 'ALDI' }, types: ['discount_supermarket'], location: { latitude: 37.725, longitude: -89.2 } },
+  { id: 'C', displayName: { text: 'Neighborhood Co-op Grocery' }, types: ['grocery_store'], location: { latitude: 37.7265, longitude: -89.24 } },
+  { id: 'D', displayName: { text: 'Dollar General' }, types: ['discount_store', 'grocery_store'], location: { latitude: 37.727, longitude: -89.238 } },
+], { lat: 37.7265, lon: -89.24 })
+assert.deepEqual(gs2.map((x) => x.name), ['ALDI', 'Walmart Supercenter', 'Neighborhood Co-op Grocery', 'Dollar General'])
+console.log('google stores, big grocers first: passed')
 // prices: recipe prices kept; kitchen items marked have; Kroger search terms
 import { krogerTerm } from '../supabase/functions/notify-family/index.ts'
 const pr = cleanRecipes({ recipes: [ok('Priced', { ingredients: [{ item: 'Cod', amount: '1', price: 8.994 }, { item: 'Rice', amount: '1', price: 500 }] })] })

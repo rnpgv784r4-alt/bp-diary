@@ -45,7 +45,10 @@ export const DEFAULT_SETTINGS = {
   doctorName: '',
   doctorPhone: '',
   target: { sys: 120, dia: 80 },
-  secondReading: true, // offer a second reading 1 minute later (AHA); she can always skip it
+  // How she rests before a reading: 'doctor' = 2 minutes, one reading (default, Dec 9 per her doctor);
+  // 'aha' = 5 minutes, then a second reading 1 minute later (American Heart Association).
+  restPlan: 'doctor',
+  secondReading: false, // follows restPlan: on only with 'aha'
   reminders: {
     morning: '08:00',
     evening: '20:00',
@@ -57,9 +60,13 @@ export const DEFAULT_SETTINGS = {
 
 export function mergeSettings(stored) {
   const s = stored && typeof stored === 'object' ? stored : {}
+  // Before Dec 9 there was no restPlan: everyone starts on the 2-minute way. secondReading follows the plan.
+  const restPlan = s.restPlan === 'aha' ? 'aha' : 'doctor'
   return {
     ...DEFAULT_SETTINGS,
     ...s,
+    restPlan,
+    secondReading: restPlan === 'aha',
     target: { ...DEFAULT_SETTINGS.target, ...(s.target || {}) },
     reminders: { ...DEFAULT_SETTINGS.reminders, ...(s.reminders || {}) },
   }

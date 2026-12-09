@@ -276,7 +276,7 @@ function Diary({ profile, theme, onProfiles, onStopFollowing }) {
   if (screen?.type === 'log') {
     content = <ReadingForm key={screen.session + (screen.n || '') + (screen.edit?.id || '')} initialSession={screen.session || defaultSession()}
       lastReading={screen.edit ? null : readings[readings.length - 1]} editing={screen.edit}
-      initialTags={screen.rested ? ['rested'] : undefined}
+      initialTags={screen.rested ? [screen.rested === 2 ? 'rested2' : 'rested'] : undefined}
       onSave={saveReading} onCancel={() => setScreen(null)} />
   } else if (screen?.type === 'result') {
     const r = screen.reading
@@ -367,6 +367,7 @@ function Diary({ profile, theme, onProfiles, onStopFollowing }) {
         dark={theme.dark} readOnly={readOnly} fam={fam} streak={streak}
         verseUnlocked={!!latest.evening && categorize(latest.evening.sys, latest.evening.dia) !== 'crisis'}
         onLog={(s, rested) => setScreen({ type: 'log', session: s, rested })}
+        onRestPlan={(restPlan) => { setSettings((s) => ({ ...s, restPlan })); toast(restPlan === 'aha' ? 'AHA way: 5 minutes, two readings' : '2 minutes, one reading') }}
         onEdit={(r) => setScreen({ type: 'log', session: r.session, edit: r })}
         alertsKey={`${KEYS.sync}.alerts`} toast={toast}
         onReminders={() => setScreen({ type: 'reminders' })}
