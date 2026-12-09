@@ -204,6 +204,7 @@ CHECKS = [
     ('Meals: dietitian referral note (Medicare)', C + 'EatWell.jsx', 'data-testid="dietitian-note"'),
     ('Server: recipes include Nutrition Facts', '../supabase/functions/notify-family/index.ts', 'export function nutritionOf'),
     ('Older recipes get Nutrition Facts filled in', 'lib/factsBackfill.js', 'export function useFactsBackfill'),
+    ('Sheets keep their scroll place when something inside changes', C + 'Sheet.jsx', 'close.current = onClose'),
     ('Server: Nutrition Facts for older recipes', '../supabase/functions/notify-family/index.ts', 'async function handleFacts'),
     ('Meals: family can suggest favorites', C + 'EatWell.jsx', 'Suggested by'),
     ('Family recipe suggestions synced', 'lib/sync.js', "rpc('pick_recipe'"),

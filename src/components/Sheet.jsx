@@ -6,16 +6,20 @@ import { iconBtn } from './ui.js'
 export default function Sheet({ title, onClose, children, labelId = 'sheet-h' }) {
   const ref = useRef(null)
   const back = useRef(null)
+  // The latest onClose, so the effect below runs only when the sheet opens. (It used to re-run on
+  // every change, e.g. ticking "I have it", which moved focus to the title and jumped to the top.)
+  const close = useRef(onClose)
+  close.current = onClose
   useEffect(() => {
     back.current = document.activeElement
-    ref.current?.focus()
-    const esc = (e) => e.key === 'Escape' && onClose()
+    ref.current?.focus({ preventScroll: true })
+    const esc = (e) => e.key === 'Escape' && close.current()
     window.addEventListener('keydown', esc)
     return () => {
       window.removeEventListener('keydown', esc)
-      back.current?.focus?.() // return focus to whatever opened the sheet
+      back.current?.focus?.({ preventScroll: true }) // return focus to whatever opened the sheet
     }
-  }, [onClose])
+  }, [])
 
   return (
     <div className="fixed inset-0 z-[60] flex items-end justify-center" role="dialog" aria-modal="true" aria-labelledby={labelId}>
