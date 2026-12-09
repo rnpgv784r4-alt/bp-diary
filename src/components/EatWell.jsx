@@ -20,7 +20,7 @@ const linkBtn = 'min-h-12 w-full text-lg font-bold text-brand underline underlin
  * Lunch, Dinner, Snacks, Desserts; 4 new for each meal every week) → cook with what you have.
  * Every recipe is checked against her medicines and health needs; risky ones are left out.
  */
-export default function EatWell({ settings, setSettings, readOnly, who, creds, toast, onDoctor }) {
+export default function EatWell({ settings, setSettings, readOnly, who, creds, toast, onDoctor, picks, myFollowerId, onPick, onDropPick }) {
   const meds = medsOf(settings)
   const { rules } = medRules(meds)
   const diet = dietOf(settings)
@@ -36,6 +36,7 @@ export default function EatWell({ settings, setSettings, readOnly, who, creds, t
   }
   return (
     <MealsHome settings={settings} setSettings={setSettings} readOnly={readOnly} who={who} creds={creds} toast={toast}
+      picks={picks} myFollowerId={myFollowerId} onPick={onPick} onDropPick={onDropPick}
       meds={meds} rules={rules} diet={readOnly && !settings.mealsShared ? { ...diet, plan: 'none', conditions: [], allergies: [], other: [], avoid: [] } : diet} store={store}
       onChange={() => { setEditing(true); window.scrollTo(0, 0) }} />
   )
@@ -315,7 +316,7 @@ function StoreStep({ h, store, onSave, onSkip, onBack }) {
 }
 
 // ------------------------------------------------------------------- home ----
-function MealsHome({ settings, setSettings, readOnly, who, creds, toast, meds, rules, diet, store, onChange }) {
+function MealsHome({ settings, setSettings, readOnly, who, creds, toast, meds, rules, diet, store, onChange, picks, myFollowerId, onPick, onDropPick }) {
   const saved = recipesOf(settings).map(tidyRecipe)
   const week = weekOf()
   const [status, setStatus] = useState(null) // null | 'loading' | { error }
@@ -368,21 +369,49 @@ function MealsHome({ settings, setSettings, readOnly, who, creds, toast, meds, r
   const weekIds = weekPlanOf(settings)
   const weekRecipes = weekIds.map((id) => all.find((r) => r.id === id)).filter((r) => r && fits(r))
   const favIds = favRecipesOf(settings)
-  const favList = favIds.map((id) => all.find((r) => r.id === id)).filter((r) => r && fits(r))
-  const shelves = MEALS.map((m) => ({ ...m, list: mealShelf({ recipes: saved, starters: STARTER_RECIPES, meal: m.key, fits, week }) }))
-  const isFav = (r) => favIds.includes(r.id)
-  // A star keeps a recipe in Favorites (and keeps it when the week's recipes change).
-  const toggleFav = readOnly ? null : (r) => {
-    const on = !isFav(r)
-    setSettings((s) => {
-      const favs = favRecipesOf(s).filter((x) => x !== r.id)
-      const list = recipesOf(s)
-      const kept = on && !r.starter && !list.some((x) => x.id === r.id)
-        ? [cleanRecipe(r, { basis: r.basis, ...(r.week ? { week: r.week } : {}) }), ...list].slice(0, 80) : list
-      return { ...s, recipes: kept, favRecipes: on ? [r.id, ...favs].slice(0, 40) : favs }
-    })
-    toast(on ? 'Added to Favorites' : 'Taken out of Favorites')
+  // Family members can star recipes for her; they show in her Favorites as "Suggested by …".
+  const pickList = Array.isArray(picks) ? picks : []
+  const pickIds = [...new Set(pickList.map((p) => p.recipe_id))]
+  const suggestedBy = (r) => {
+    const names = [...new Set(pickList.filter((p) => p.recipe_id === r.id).map((p) => (readOnly && p.follower_id === myFollowerId ? 'you' : p.name || 'a family member')))]
+    return names.length ? `Suggested by ${names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names[0]}` : ''
   }
+  const pickedRecipe = (id) => {
+    const p = pickList.find((x) => x.recipe_id === id)
+    if (!p?.recipe || typeof p.recipe !== 'object') return null
+    const r = cleanRecipe(p.recipe, { id, ...(p.recipe.basis ? { basis: p.recipe.basis } : {}) })
+    return r.title && r.ingredients.length ? r : null
+  }
+  const favList = [...favIds, ...pickIds.filter((id) => !favIds.includes(id))]
+    .map((id) => all.find((r) => r.id === id) || pickedRecipe(id)).filter((r) => r && fits(r))
+  const shelves = MEALS.map((m) => ({ ...m, list: mealShelf({ recipes: saved, starters: STARTER_RECIPES, meal: m.key, fits, week }) }))
+  const isFav = (r) => favIds.includes(r.id) || pickIds.includes(r.id)
+  const starWord = readOnly ? `Add to ${who ? `${who}’s ` : ''}Favorites` : 'Add to Favorites'
+  // A star keeps a recipe in Favorites (and keeps it when the week's recipes change).
+  const toggleFav = readOnly
+    ? (onPick ? async (r) => {
+        const mine = pickList.some((p) => p.recipe_id === r.id && p.follower_id === myFollowerId)
+        if (!mine && isFav(r)) { toast(`Already in ${who ? `${who}’s` : 'her'} Favorites`); return }
+        const { fromKitchen, ...clean } = r // eslint-disable-line no-unused-vars
+        try {
+          await onPick(clean, !mine)
+          toast(mine ? 'Took back your suggestion' : `Suggested to ${who || 'her'}. It’s in her Favorites.`)
+        } catch {
+          toast('Couldn’t send that. Please try again.')
+        }
+      } : null)
+    : (r) => {
+        const on = !isFav(r)
+        setSettings((s) => {
+          const favs = favRecipesOf(s).filter((x) => x !== r.id)
+          const list = recipesOf(s)
+          const kept = on && !r.starter && !list.some((x) => x.id === r.id)
+            ? [cleanRecipe(r, { basis: r.basis, ...(r.week ? { week: r.week } : {}) }), ...list].slice(0, 80) : list
+          return { ...s, recipes: kept, favRecipes: on ? [r.id, ...favs].slice(0, 40) : favs }
+        })
+        if (!on && pickIds.includes(r.id)) onDropPick?.(r.id)
+        toast(on ? 'Added to Favorites' : 'Taken out of Favorites')
+      }
   const plan = planOf(diet)
   const needs = [
     ...(plan.key !== 'none' ? [{ key: 'plan', label: `${plan.label.replace(/ \(.*\)/, '')} eating plan`, note: plan.note }] : []),
@@ -473,8 +502,8 @@ function MealsHome({ settings, setSettings, readOnly, who, creds, toast, meds, r
         <Fold id="meals-fav" headingId="meals-fav-h" level={3} className="mb-3" bodyClass="px-3 pb-4" title="⭐ Favorites"
           summary={favList.length ? `${favList.length} saved` : 'None yet'}>
           {favList.length
-            ? <RecipeList list={favList} onOpen={setOpen} isFav={isFav} onStar={toggleFav} />
-            : <p className="m-0 text-lg">{readOnly ? 'No favorites yet.' : 'Tap ☆ next to any recipe to keep it here. Favorites stay when the week’s recipes change.'}</p>}
+            ? <RecipeList list={favList} onOpen={setOpen} isFav={isFav} onStar={toggleFav} suggestedBy={suggestedBy} starWord={starWord} />
+            : <p className="m-0 text-lg">{readOnly ? (onPick ? `None yet. Tap ☆ on a recipe to suggest it to ${who || 'her'}.` : 'No favorites yet.') : 'Tap ☆ next to any recipe to keep it here. Favorites stay when the week’s recipes change. Family can suggest recipes here too.'}</p>}
         </Fold>
         {shelves.map((m) => {
           const fresh = m.list.filter((r) => r.week === week).length
@@ -482,7 +511,7 @@ function MealsHome({ settings, setSettings, readOnly, who, creds, toast, meds, r
             <Fold key={m.key} id={`meals-${m.key}`} headingId={`meals-${m.key}-h`} level={3} className="mb-3" bodyClass="px-3 pb-4" title={`${m.icon} ${m.label}`}
               summary={`${m.list.length === 1 ? '1 recipe' : `${m.list.length} recipes`}${fresh ? ` · ${fresh} new this week` : ''}`}>
               {m.list.length
-                ? <RecipeList list={m.list} onOpen={setOpen} isFav={isFav} onStar={toggleFav} newWeek={week} />
+                ? <RecipeList list={m.list} onOpen={setOpen} isFav={isFav} onStar={toggleFav} newWeek={week} suggestedBy={suggestedBy} starWord={starWord} />
                 : <p className="m-0 text-lg">None fit your needs right now. New ones come next week.</p>}
             </Fold>
           )
@@ -504,7 +533,7 @@ function MealsHome({ settings, setSettings, readOnly, who, creds, toast, meds, r
           {cook?.error && <p className="m-0 mt-3 text-lg font-bold text-due-ink" role="alert">{cook.error}</p>}
           {cook?.recipes && (
             <div className="mt-4">
-              <RecipeList list={cook.recipes} onOpen={setOpen} badge="From your kitchen" isFav={isFav} onStar={toggleFav} />
+              <RecipeList list={cook.recipes} onOpen={setOpen} badge="From your kitchen" isFav={isFav} onStar={toggleFav} suggestedBy={suggestedBy} />
             </div>
           )}
         </div>
@@ -520,14 +549,14 @@ function MealsHome({ settings, setSettings, readOnly, who, creds, toast, meds, r
             setSettings((s) => ({ ...s, weekPlan: on ? [...weekPlanOf(s).filter((x) => x !== open.id), open.id] : weekPlanOf(s).filter((x) => x !== open.id) }))
             toast(on ? 'Added to this week’s list' : 'Taken off this week’s list')
           }}
-          fav={isFav(open)} onFav={toggleFav && open.id !== 'week' ? () => toggleFav(open) : null}
+          fav={isFav(open)} onFav={toggleFav && open.id !== 'week' ? () => toggleFav(open) : null} suggested={suggestedBy(open)}
           onRemove={!readOnly && !open.starter && !open.fromKitchen && open.id !== 'week' && !weekIds.includes(open.id) ? () => remove(open) : null} />
       )}
     </section>
   )
 }
 
-function RecipeList({ list, onOpen, badge, isFav, onStar, newWeek }) {
+function RecipeList({ list, onOpen, badge, isFav, onStar, newWeek, suggestedBy, starWord = 'Add to Favorites' }) {
   if (!list.length) return null
   return (
     <ul className="m-0 list-none space-y-3 p-0">
@@ -545,6 +574,7 @@ function RecipeList({ list, onOpen, badge, isFav, onStar, newWeek }) {
                   About {r.sodiumMg} mg sodium{r.carbsG != null && ` · ${r.carbsG} g carbs`} · {r.minutes} min
                 </span>
                 {!onStar && fav && <span className="mt-1 block text-lg font-bold text-[#b45309]">★ Favorite</span>}
+                {suggestedBy?.(r) && <span className="mt-1 block text-lg font-bold text-[#582248]" data-testid="suggested-by">💜 {suggestedBy(r)}</span>}
               </span>
               <ChevronIcon size={24} />
             </button>
@@ -553,7 +583,7 @@ function RecipeList({ list, onOpen, badge, isFav, onStar, newWeek }) {
                 aria-label={fav ? `Take ${r.title} out of Favorites` : `Add ${r.title} to Favorites`}
                 className={`flex min-h-12 w-full items-center gap-2 border-0 border-t-2 border-solid px-4 text-left text-lg font-bold ${fav ? 'border-[#f3d08a] bg-[#fff4d6] text-[#8a3d05]' : 'border-line text-ink-soft'}`}>
                 <span aria-hidden="true" className={`text-2xl ${fav ? 'text-[#b45309]' : ''}`}>{fav ? '★' : '☆'}</span>
-                {fav ? 'Favorite' : 'Add to Favorites'}
+                {fav ? 'Favorite' : starWord}
               </button>
             )}
           </li>
@@ -563,7 +593,7 @@ function RecipeList({ list, onOpen, badge, isFav, onStar, newWeek }) {
   )
 }
 
-function RecipeSheet({ recipe: r, store, note, toast, onClose, fav, onFav, onRemove, creds, itemState, onHave, inWeek, onWeek, basis }) {
+function RecipeSheet({ recipe: r, store, note, toast, onClose, fav, onFav, suggested, onRemove, creds, itemState, onHave, inWeek, onWeek, basis }) {
   const isWeek = r.id === 'week'
   const shopId = useId()
   const cookId = useId()
@@ -695,6 +725,7 @@ function RecipeSheet({ recipe: r, store, note, toast, onClose, fav, onFav, onRem
             {inWeek ? '✓ On this week’s list. Tap to take it off' : 'Add to this week’s list'}
           </button>
         )}
+        {suggested && <p className="m-0 text-lg font-bold text-[#582248]">💜 {suggested}</p>}
         {onFav && (
           <button type="button" className={btnSecondary} aria-pressed={!!fav} onClick={onFav}>
             {fav ? '★ In Favorites. Tap to take it out' : '☆ Add to Favorites'}

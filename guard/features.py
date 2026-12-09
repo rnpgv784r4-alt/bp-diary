@@ -184,6 +184,9 @@ CHECKS = [
     ('Meals: weekly recipes rotate, favorites stay', 'lib/recipes.js', 'export function rotateRecipes'),
     ('Meals: built-in snacks and desserts', 'lib/recipes.js', "meal: 'dessert'"),
     ('Server: recipes for each meal', '../supabase/functions/notify-family/index.ts', 'MEAL_PROMPTS'),
+    ('Meals: family can suggest favorites', C + 'EatWell.jsx', 'Suggested by'),
+    ('Family recipe suggestions synced', 'lib/sync.js', "rpc('pick_recipe'"),
+    ('Server SQL: pick_recipe and owner_drop_pick', '../supabase/schema.sql', 'create or replace function public.owner_drop_pick'),
 ]
 
 fails = 0

@@ -92,7 +92,7 @@ async function rpc(fn, args) {
 export async function fetchFamily(code) {
   const data = await rpc('get_family', { p_code: normCode(code) })
   if (!data) throw Object.assign(new Error('That code didn’t match anyone. Check it and try again.'), { kind: 'invalid' })
-  return { name: data.name || '', readings: (data.readings || []).map(fromRow), doctors: Array.isArray(data.doctors) ? data.doctors : [], meds: Array.isArray(data.meds) ? data.meds : [], meals: data.meals && typeof data.meals === 'object' && !Array.isArray(data.meals) ? data.meals : null, verses: Array.isArray(data.verses) ? data.verses : null }
+  return { name: data.name || '', readings: (data.readings || []).map(fromRow), doctors: Array.isArray(data.doctors) ? data.doctors : [], meds: Array.isArray(data.meds) ? data.meds : [], meals: data.meals && typeof data.meals === 'object' && !Array.isArray(data.meals) ? data.meals : null, verses: Array.isArray(data.verses) ? data.verses : null, picks: Array.isArray(data.picks) ? data.picks : [] }
 }
 
 /** Live "something changed" pings between Mom's phone and family phones. */
@@ -152,6 +152,8 @@ export function useFamilySync({ kind, keys, readings, setReadings, name, setSett
 
   const sharing = kind === 'own' && !!sync?.code && !sync?.follow
   const following = kind === 'follow' && !!sync?.code
+  // Recipes family members starred for her: [{ recipe_id, follower_id, name, recipe, at }].
+  const [picks, setPicks] = useStoredState(`${keys.sync}.picks`, [])
 
   const fail = (e) =>
     setStatus((s) => ({ ...s, state: e.kind === 'offline' ? 'offline' : e.code === '42501' ? 'denied' : 'error', message: e.message }))
@@ -231,6 +233,8 @@ export function useFamilySync({ kind, keys, readings, setReadings, name, setSett
       if (fam.meals?.v === 1) setSettings((cur) => applySharedMeals(cur, fam.meals))
       // Bible passages she shared with family.
       if (fam.verses) setSettings((cur) => ({ ...cur, familyVerses: cleanShared(fam.verses) }))
+      // Recipes family members starred for her.
+      setPicks(fam.picks)
       const at = Date.now()
       setSync((cur) => (cur ? { ...cur, lastSync: at } : cur))
       setStatus({ state: 'synced', at })
@@ -240,7 +244,7 @@ export function useFamilySync({ kind, keys, readings, setReadings, name, setSett
     } finally {
       busy.current = false
     }
-  }, [kind, setReadings, setSettings, setSync]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [kind, setReadings, setSettings, setSync, setPicks]) // eslint-disable-line react-hooks/exhaustive-deps
 
 
   /* ---------- Mom's phone: readings from her Bluetooth cuff ----------
@@ -350,8 +354,9 @@ export function useFamilySync({ kind, keys, readings, setReadings, name, setSett
     try {
       const data = await rpc('owner_feed', { p_code: normCode(s.code), p_owner_key: s.ownerKey })
       if (data) setFeed({ followers: data.followers || [], reactions: data.reactions || [] })
+      if (data && Array.isArray(data.picks)) setPicks(data.picks)
     } catch { /* keep the last list */ }
-  }, [kind, setFeed])
+  }, [kind, setFeed, setPicks])
 
   const reactions = useMemo(() => {
     const map = {}
@@ -379,7 +384,7 @@ export function useFamilySync({ kind, keys, readings, setReadings, name, setSett
     document.addEventListener('visibilitychange', onVis)
     const id = setInterval(run, sharing ? 60000 : 300000)
     if (following) run()
-    if (sharing) pullImports()
+    if (sharing) { pullImports(); loadFeed() }
     return () => {
       window.removeEventListener('online', run)
       document.removeEventListener('visibilitychange', onVis)
@@ -483,6 +488,38 @@ export function useFamilySync({ kind, keys, readings, setReadings, name, setSett
     }
   }, [kind, setSync])
 
+  /** Family member: star a recipe for her (it shows in her Favorites as "Suggested by …"), or take the star back. */
+  const pickRecipe = useCallback(async (recipe, on) => {
+    const s = ref.current.sync
+    if (kind !== 'follow' || !s?.code || !recipe?.id) return
+    const followerId = s.followerId || newFollowerId()
+    if (!s.followerId) setSync((cur) => (cur ? { ...cur, followerId } : cur))
+    const name = s.myName || myName() || 'Family member'
+    const mine = (p) => p.recipe_id === recipe.id && p.follower_id === followerId
+    let before
+    setPicks((cur) => { before = cur; const rest = (cur || []).filter((p) => !mine(p)); return on ? [{ recipe_id: recipe.id, follower_id: followerId, name, recipe, at: new Date().toISOString() }, ...rest] : rest })
+    try {
+      const code = normCode(s.code)
+      if (!s.followerId) await rpc('register_follower', { p_code: code, p_follower_id: followerId, p_name: name })
+      await rpc('pick_recipe', { p_code: code, p_follower_id: followerId, p_recipe_id: recipe.id, p_recipe: on ? recipe : null, p_on: !!on })
+      pingRef.current?.()
+    } catch (e) {
+      if (before) setPicks(before)
+      throw e
+    }
+  }, [kind, setSync, setPicks])
+
+  /** Her phone: take a family-suggested recipe out of her Favorites. */
+  const dropPick = useCallback(async (recipeId) => {
+    const s = ref.current.sync
+    if (kind !== 'own' || !s?.code || !s.ownerKey) return
+    setPicks((cur) => (cur || []).filter((p) => p.recipe_id !== recipeId))
+    try {
+      await rpc('owner_drop_pick', { p_code: normCode(s.code), p_owner_key: s.ownerKey, p_recipe_id: recipeId })
+      pingRef.current?.()
+    } catch { /* comes back on the next refresh; she can try again */ }
+  }, [kind, setPicks])
+
   /** Call before removing a reading so the deletion reaches family phones too. */
   const noteDelete = useCallback((r) => {
     const s = ref.current.sync
@@ -509,6 +546,10 @@ export function useFamilySync({ kind, keys, readings, setReadings, name, setSett
     reactions,
     myReactions: following ? sync.reactions || {} : {},
     react,
+    picks: sharing || following ? picks || [] : [],
+    myFollowerId: following ? sync.followerId || '' : '',
+    pickRecipe,
+    dropPick,
     loadFeed,
     pullImports,
     /** For the iPhone Shortcut: where to send cuff readings. Holds the owner key, so keep it private. */

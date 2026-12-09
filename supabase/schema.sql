@@ -30,6 +30,20 @@ alter table public.families add column if not exists meds jsonb not null default
 alter table public.families add column if not exists meals jsonb not null default '{}'::jsonb;
 alter table public.families add column if not exists verses jsonb not null default '[]'::jsonb;
 
+-- Recipes family members starred for her ("Suggested by Levi" in her Favorites). At most 60 a family.
+create table if not exists public.recipe_picks (
+  family_id   uuid not null references public.families(id) on delete cascade,
+  recipe_id   text not null check (length(recipe_id) between 1 and 80),
+  follower_id text not null check (length(follower_id) between 16 and 64),
+  name        text not null default '' check (length(name) <= 40),
+  recipe      jsonb not null default '{}'::jsonb check (pg_column_size(recipe) <= 20000),
+  at          timestamptz not null default now(),
+  primary key (family_id, recipe_id, follower_id)
+);
+alter table public.recipe_picks enable row level security;
+revoke all on public.recipe_picks from anon, authenticated;
+
+
 create table if not exists public.readings (
   family_id   uuid not null references public.families(id) on delete cascade,
   id          text not null,                 -- same id the reading has on her phone
@@ -168,6 +182,10 @@ as $$
     'meds', coalesce(f.meds, '[]'::jsonb),
     'meals', coalesce(f.meals, '{}'::jsonb),
     'verses', coalesce(f.verses, '[]'::jsonb),
+    'picks', coalesce((
+      select jsonb_agg(jsonb_build_object('recipe_id', p.recipe_id, 'follower_id', p.follower_id, 'name', p.name, 'recipe', p.recipe, 'at', p.at) order by p.at desc)
+      from public.recipe_picks p where p.family_id = f.id
+    ), '[]'::jsonb),
     'readings', coalesce((
       select jsonb_agg(jsonb_build_object(
                'id', r.id, 'taken_at', r.taken_at, 'day', r.day, 'session', r.session,
@@ -495,6 +513,62 @@ as $$
   returning true
 $$;
 
+-- A family member stars a recipe for her (p_on true) or takes the star back.
+create or replace function public.pick_recipe(p_code text, p_follower_id text, p_recipe_id text, p_recipe jsonb, p_on boolean)
+returns boolean
+language plpgsql security definer
+set search_path = ''
+as $$
+declare
+  fid uuid := (select f.id from public.families f where f.share_code_hash = public.bp_hash(p_code));
+  nm text;
+begin
+  select x.name into nm from public.followers x where x.family_id = fid and x.follower_id = p_follower_id;
+  if fid is null or nm is null then
+    raise exception 'not allowed' using errcode = '42501';
+  end if;
+  if coalesce(length(p_recipe_id), 0) not between 1 and 80 then
+    raise exception 'bad recipe' using errcode = '22023';
+  end if;
+  if not coalesce(p_on, false) then
+    delete from public.recipe_picks p where p.family_id = fid and p.recipe_id = p_recipe_id and p.follower_id = p_follower_id;
+    return true;
+  end if;
+  if jsonb_typeof(p_recipe) <> 'object' or pg_column_size(p_recipe) > 20000 then
+    raise exception 'bad recipe' using errcode = '22023';
+  end if;
+  if not exists (select 1 from public.recipe_picks p where p.family_id = fid and p.recipe_id = p_recipe_id and p.follower_id = p_follower_id)
+     and (select count(*) from public.recipe_picks p where p.family_id = fid) >= 60 then
+    raise exception 'too many picks' using errcode = '53400';
+  end if;
+  insert into public.recipe_picks (family_id, recipe_id, follower_id, name, recipe)
+  values (fid, p_recipe_id, p_follower_id, nm, p_recipe)
+  on conflict (family_id, recipe_id, follower_id) do update set recipe = excluded.recipe, name = excluded.name, at = now();
+  return true;
+end;
+$$;
+revoke all on function public.pick_recipe(text, text, text, jsonb, boolean) from public;
+grant execute on function public.pick_recipe(text, text, text, jsonb, boolean) to anon, authenticated;
+
+-- She takes a family-suggested recipe out of her Favorites (removes everyone's star on it).
+create or replace function public.owner_drop_pick(p_code text, p_owner_key text, p_recipe_id text)
+returns boolean
+language plpgsql security definer
+set search_path = ''
+as $$
+declare
+  fid uuid := public.bp_owner_family(p_code, p_owner_key);
+begin
+  if fid is null then
+    raise exception 'not allowed' using errcode = '42501';
+  end if;
+  delete from public.recipe_picks p where p.family_id = fid and p.recipe_id = p_recipe_id;
+  return true;
+end;
+$$;
+revoke all on function public.owner_drop_pick(text, text, text) from public;
+grant execute on function public.owner_drop_pick(text, text, text) to anon, authenticated;
+
 -- A family member reacts to a reading: 'heart', 'better', 'meh', 'worried', or null to take it back.
 create or replace function public.react(p_code text, p_follower_id text, p_reading_id text, p_emoji text)
 returns boolean
@@ -541,7 +615,10 @@ begin
       from public.followers x where x.family_id = fid), '[]'::jsonb),
     'reactions', coalesce((
       select jsonb_agg(jsonb_build_object('reading_id', r.reading_id, 'follower_id', r.follower_id, 'name', r.name, 'emoji', r.emoji, 'at', r.at) order by r.at)
-      from public.reactions r where r.family_id = fid and r.at > now() - interval '400 days'), '[]'::jsonb)
+      from public.reactions r where r.family_id = fid and r.at > now() - interval '400 days'), '[]'::jsonb),
+    'picks', coalesce((
+      select jsonb_agg(jsonb_build_object('recipe_id', p.recipe_id, 'follower_id', p.follower_id, 'name', p.name, 'recipe', p.recipe, 'at', p.at) order by p.at desc)
+      from public.recipe_picks p where p.family_id = fid), '[]'::jsonb)
   );
 end;
 $$;

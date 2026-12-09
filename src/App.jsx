@@ -333,6 +333,7 @@ function Diary({ profile, theme, onProfiles, onStopFollowing }) {
       reactions={fam.reactions} myReactions={fam.myReactions} target={settings.target} />
   } else if (tab === 'eat') {
     content = <EatWell settings={settings} setSettings={setSettings} readOnly={readOnly} who={settings.name} creds={fam.scanCreds} toast={toast}
+      picks={fam.picks} myFollowerId={fam.myFollowerId} onPick={fam.following ? fam.pickRecipe : null} onDropPick={fam.sharing ? fam.dropPick : null}
       onDoctor={() => { setTab('doctor'); window.scrollTo(0, 0) }} />
   } else if (tab === 'doctor') {
     content = <DoctorReport readings={readings} settings={settings} toast={toast}
