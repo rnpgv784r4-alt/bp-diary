@@ -698,7 +698,7 @@ export function recipePrompt(meds = [], have = [], { plan = 'none', conditions =
       : 'She has not listed her medicines, so avoid grapefruit and salt substitutes.',
     !pantry && have.length ? `She already has these recipes, so make different ones: ${have.join('; ')}.` : '',
     pantry ? 'Set meal to breakfast, lunch, dinner, snack or dessert for each one.' : '',
-    'Record them with record_recipes.',
+    'Call record_recipes right away with all of them. Do not write anything before or after it; keep each summary to one sentence.',
   ].filter(Boolean).join('\n'), sex)
 }
 
@@ -804,11 +804,11 @@ async function handleRecipes(body) {
       headers: { 'x-api-key': apiKey, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
       body: JSON.stringify({
         model: Deno.env.get('RECIPE_MODEL') || Deno.env.get('SCAN_MODEL') || 'claude-sonnet-5-5',
-        max_tokens: 6000,
+        max_tokens: 12000, // Dec 9: 6000 ran out mid-answer for a lunch batch (stop_reason max_tokens)
         tools: [RECIPE_TOOL],
         messages: [{ role: 'user', content: recipePrompt(meds, have, { plan, conditions, allergies, other, avoid, notes, pantry, meal, age, sex }) }],
       }),
-      signal: AbortSignal.timeout(90_000),
+      signal: AbortSignal.timeout(120_000),
     })
   } catch (e) {
     console.error('recipe helper unreachable', String(e?.name || ''), String(e?.message || e).slice(0, 200))
