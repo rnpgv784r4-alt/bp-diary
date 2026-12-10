@@ -184,11 +184,11 @@
 }
 
 /* Soft, warm elevation (both themes) */
-.elev { box-shadow: 0 1px 2px rgb(var(--c-shadow) / .05), 0 8px 22px -14px rgb(var(--c-shadow) / .22); }
+.elev { box-shadow: 0 2px 8px rgb(var(--c-shadow) / .06), 0 12px 32px -16px rgb(var(--c-shadow) / .18); }
 
 /* Pressure numerals: fluid 68–88px (about 51–66pt) at default text size, growing with text enlargement */
 /* capped at 17.5vw so the pair always fits on screen, even at 200% text */
-.bp-hero { font-size: min(clamp(3.4rem, 2.4rem + 7vw, 4.4rem), 18.5vw); line-height: 1; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.bp-hero { font-size: min(clamp(4rem, 2.8rem + 8vw, 5.2rem), 22vw); line-height: 0.95; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
 
 /* Evening blessing scene (always dark) */
 /* Big page titles: large, but never wider than the screen */
@@ -293,7 +293,7 @@
 /* Words on the softer, faded lower part of the painting: page ink with a page-colored halo */
 .on-fade { color: var(--c-ink); text-shadow: 0 0 18px var(--c-paper), 0 0 6px var(--c-paper), 0 0 2px var(--c-paper); }
 /* Frosted panel for the reading that sits over the lake */
-.glass { background: color-mix(in srgb, var(--c-card) 84%, transparent); -webkit-backdrop-filter: blur(10px) saturate(1.1); backdrop-filter: blur(10px) saturate(1.1); }
+.glass { background: color-mix(in srgb, var(--c-card) 78%, transparent); -webkit-backdrop-filter: blur(16px) saturate(1.15); backdrop-filter: blur(16px) saturate(1.15); }
 /* Other screens: the page title starts where the short painting fades into the page */
 .main-below-art { padding-top: max(1.25rem, calc(clamp(9.5rem, 24svh, 12.5rem) - 5.4rem)); }
 
