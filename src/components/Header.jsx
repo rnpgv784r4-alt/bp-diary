@@ -24,11 +24,11 @@ export default function Header({ name, onProfiles, dark, onAppearance, onShare, 
       <div className="mx-auto flex max-w-xl items-center justify-between gap-2 px-4 py-2.5">
         <button type="button" onClick={onProfiles}
           aria-label={`${shared ? `Viewing ${name || 'family member'}` : name || 'Me'}. Switch person.`}
-          className="flex min-h-12 min-w-0 flex-1 items-center gap-2 rounded-full py-1 pl-1 pr-2 text-ink active:bg-sunk/40">
+          className="flex min-h-12 min-w-0 flex-1 items-center gap-2 rounded-full py-1 pl-1 pr-1 text-ink active:bg-sunk/40">
           <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-brand text-lg font-extrabold text-on-brand" aria-hidden="true">
             {initialOf(name)}
           </span>
-          <span className="truncate text-xl font-extrabold">{name || 'Me'}</span>
+          <span className="min-w-0 truncate text-xl font-extrabold">{name || 'Me'}</span>
           <ChevronIcon size={16} className="shrink-0 rotate-90 text-ink-soft" />
         </button>
 

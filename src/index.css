@@ -188,7 +188,7 @@
 
 /* Pressure numerals: fluid 68–88px (about 51–66pt) at default text size, growing with text enlargement */
 /* capped at 17.5vw so the pair always fits on screen, even at 200% text */
-.bp-hero { font-size: min(clamp(4rem, 2.8rem + 8vw, 5.2rem), 22vw); line-height: 0.95; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+.bp-hero { font-size: min(clamp(2.8rem, 2rem + 5vw, 3.6rem), 14vw); line-height: 1; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; white-space: nowrap; }
 
 /* Evening blessing scene (always dark) */
 /* Big page titles: large, but never wider than the screen */
