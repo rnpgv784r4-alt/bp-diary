@@ -10,33 +10,35 @@ const read = (id, dflt) => {
 }
 
 /**
- * A card (Doctor tab, Meals recipes) that opens and closes with one big tap on its title.
- * Closed, it still shows a one-line summary (e.g. "2 doctors: Dr. Lopez, Dr. Patel").
- * Her choice is remembered on this phone.
+ * Collapsible card used across Today, Doctor, Meals, and Me.
+ * Styled as a large, soft list row with title + optional summary and a chevron.
+ * Choice is remembered on this phone.
  */
-export default function Fold({ id, headingId, title, summary, defaultOpen = false, level = 2, className = 'mb-6', bodyClass = 'px-5 pb-5', children }) {
+export default function Fold({ id, headingId, title, summary, defaultOpen = false, level = 2, className = 'mb-3', bodyClass = 'px-5 pb-5', children }) {
   const H = level === 3 ? 'h3' : 'h2'
   const [open, setOpen] = useState(() => read(id, defaultOpen))
   const bodyId = useId()
   const toggle = () => {
     setOpen((o) => {
-      try { localStorage.setItem(KEY(id), o ? '0' : '1') } catch { /* private mode: just this visit */ }
+      try { localStorage.setItem(KEY(id), o ? '0' : '1') } catch { /* private mode */ }
       return !o
     })
   }
   return (
-    <section aria-labelledby={headingId} className={`${className} rounded-3xl bg-card elev`} data-testid={`fold-${id}`}>
+    <section aria-labelledby={headingId} className={`${className} overflow-hidden rounded-3xl bg-card/90 backdrop-blur-sm elev`} data-testid={`fold-${id}`}>
       <H id={headingId} className="m-0">
         <button type="button" onClick={toggle} aria-expanded={open} aria-controls={bodyId}
-          className="flex min-h-16 w-full items-center gap-3 rounded-3xl p-5 text-left">
+          className="flex min-h-[4.5rem] w-full items-center gap-4 rounded-3xl px-5 py-4 text-left transition active:bg-sunk/40">
           <span className="min-w-0 flex-1">
-            <span className="block text-xl font-extrabold">{title}</span>
-            {summary && <span className="mt-1 block text-lg font-normal text-ink-soft">{summary}</span>}
+            <span className="block text-xl font-bold leading-tight">{title}</span>
+            {summary && <span className="mt-0.5 block text-base font-normal leading-snug text-ink-soft">{summary}</span>}
           </span>
-          <span aria-hidden="true" className={`shrink-0 transition-transform ${open ? 'rotate-90' : ''}`}><ChevronIcon size={26} /></span>
+          <span aria-hidden="true" className={`shrink-0 text-ink-soft transition-transform duration-200 ${open ? 'rotate-90' : ''}`}>
+            <ChevronIcon size={22} />
+          </span>
         </button>
       </H>
-      {open && <div id={bodyId} className={bodyClass}>{children}</div>}
+      {open && <div id={bodyId} className={`${bodyClass} border-t border-line/40`}>{children}</div>}
     </section>
   )
 }
