@@ -56,8 +56,8 @@ import { bestStreak, currentStreak, dayComplete, latestFor } from './lib/streak.
 const TABS = [
   { id: 'today', label: 'Today', Icon: HomeIcon },
   { id: 'history', label: 'History', Icon: ChartIcon },
-  { id: 'eat', label: 'Meals', Icon: BowlIcon },
   { id: 'doctor', label: 'Doctor', Icon: DoctorIcon },
+  { id: 'eat', label: 'Meals', Icon: BowlIcon },
   { id: 'me', label: 'Me', Icon: MeIcon },
 ]
 

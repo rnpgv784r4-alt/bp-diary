@@ -253,17 +253,17 @@
 .mist { position: absolute; left: 0; right: 0; top: 46%; bottom: 0; overflow: hidden; }
 .mist-layer { position: absolute; top: 0; bottom: 0; left: -100%; width: 200%; background-repeat: repeat-x; background-size: 50% 100%;
   will-change: transform; animation: mist-drift 110s linear infinite; }
-.mist-a { opacity: .5;
+.mist-a { opacity: .65;
   background-image:
     radial-gradient(ellipse 34% 16% at 18% 42%, rgba(255,255,255,.55), transparent 70%),
     radial-gradient(ellipse 28% 12% at 62% 58%, rgba(255,255,255,.45), transparent 70%),
     radial-gradient(ellipse 22% 10% at 88% 36%, rgba(255,255,255,.35), transparent 70%); }
-.mist-b { opacity: .35; animation-duration: 170s; top: 12%;
+.mist-b { opacity: .45; animation-duration: 170s; top: 12%;
   background-image:
     radial-gradient(ellipse 40% 14% at 35% 50%, rgba(255,255,255,.5), transparent 72%),
     radial-gradient(ellipse 26% 11% at 80% 64%, rgba(255,255,255,.4), transparent 70%); }
-.scene-dark .mist-a { opacity: .28; }
-.scene-dark .mist-b { opacity: .2; }
+.scene-dark .mist-a { opacity: .4; }
+.scene-dark .mist-b { opacity: .28; }
 @keyframes mist-drift { from { transform: translateX(0); } to { transform: translateX(50%); } }
 /* Clouds: thin warm wisps drifting very slowly across the upper sky (sunrise, morning, afternoon, evening only).
    Same seamless loop as the mist, slower still: one screen every 4–6 minutes. */
