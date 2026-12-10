@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { SCENES } from '../lib/scene.js'
 
-const CLOUDY = new Set(['sunrise', 'morning', 'evening'])
+const CLOUDY = new Set(['sunrise', 'morning', 'afternoon', 'evening'])
 
 /**
  * The watercolor lake-and-mountains painting at the top of every screen, fading into the page.
@@ -18,13 +18,16 @@ export default function Scenery({ scene, tall }) {
   }, [scene])
 
   return (
-    <div aria-hidden="true" className={`scenery ${tall ? 'scenery-tall' : 'scenery-short'} print:hidden`}>
+    <div aria-hidden="true" className={`scenery ${tall ? 'scenery-tall' : 'scenery-short'} print:hidden`}
+      style={SCENES[scene].drop ? { background: `linear-gradient(${SCENES[scene].sky} 0%, ${SCENES[scene].sky} 30%, transparent 55%)` } : undefined}>
       {shown.map((k, i) => (
         <img key={k} src={SCENES[k].src} alt="" decoding="async" fetchPriority={i === shown.length - 1 ? 'high' : 'low'}
-          className={`scenery-img ${shown.length > 1 && i === shown.length - 1 ? 'scenery-in' : ''}`}
-          style={{ objectPosition: `${SCENES[k].x} 62%` }} />
+          className={`scenery-img ${SCENES[k].drop ? 'scenery-drop' : ''} ${shown.length > 1 && i === shown.length - 1 ? 'scenery-in' : ''}`}
+          style={{ objectPosition: `${SCENES[k].x} ${SCENES[k].y || '62%'}`,
+            // A painting with a "drop" sits a little lower, under an extension of its own night sky, so the moon clears the header
+            ...(SCENES[k].drop ? { top: SCENES[k].drop, height: `calc(100% - ${SCENES[k].drop})` } : null) }} />
       ))}
-      {/* Slow cloud wisps only where the painting has a daytime sky (sunrise, morning, evening) */}
+      {/* Slow cloud wisps only where the painting has a daytime sky (sunrise, morning, afternoon, evening) */}
       {CLOUDY.has(scene) && (
         <div className="clouds">
           <div className="cloud-layer cloud-a" />

@@ -23,7 +23,7 @@ export default function Appearance({ theme }) {
           )
         })}
       </div>
-      {theme.pref === 'system' && <p className="mb-0 mt-3 text-base text-ink-soft">Follows your phone&rsquo;s Light or Dark setting.</p>}
+      {theme.pref === 'system' && <p className="mb-0 mt-3 text-base text-ink-soft">Day while it&rsquo;s light out, Night after dusk.</p>}
     </div>
   )
 }

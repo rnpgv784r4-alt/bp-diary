@@ -1,24 +1,23 @@
 import { useEffect, useState } from 'react'
 import { useStoredState } from './storage.js'
+import { SCENES, sceneAt } from './scene.js'
 
 export const THEME_KEY = 'bpdiary.theme' // 'system' | 'light' | 'dark'
 
-const mq = () => window.matchMedia?.('(prefers-color-scheme: dark)')
-
-/** Day / Night mode. Follows the phone's setting until she picks one. */
+/** Day / Night mode. Automatic (the default) follows the sky: Night from late dusk until sunrise. */
 export function useTheme() {
   const [pref, setPref] = useStoredState(THEME_KEY, (stored) => (['light', 'dark', 'system'].includes(stored) ? stored : 'system'))
-  const [systemDark, setSystemDark] = useState(() => !!mq()?.matches)
+  const skyDark = () => !!SCENES[sceneAt()]?.dark
+  const [nightSky, setNightSky] = useState(skyDark)
 
   useEffect(() => {
-    const m = mq()
-    if (!m) return
-    const on = (e) => setSystemDark(e.matches)
-    m.addEventListener?.('change', on)
-    return () => m.removeEventListener?.('change', on)
+    const check = () => setNightSky(skyDark())
+    const id = setInterval(check, 60000)
+    document.addEventListener('visibilitychange', check)
+    return () => { clearInterval(id); document.removeEventListener('visibilitychange', check) }
   }, [])
 
-  const dark = pref === 'system' ? systemDark : pref === 'dark'
+  const dark = pref === 'system' ? nightSky : pref === 'dark'
 
   useEffect(() => {
     document.documentElement.classList.toggle('dark', dark)

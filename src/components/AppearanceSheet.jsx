@@ -4,7 +4,7 @@ import Sheet from './Sheet.jsx'
 const OPTIONS = [
   { v: 'light', label: 'Day mode', note: 'Warm ivory', Icon: SunIcon },
   { v: 'dark', label: 'Night mode', note: 'Soft lavender, easier on the eyes at night', Icon: MoonIcon },
-  { v: 'system', label: 'Automatic', note: 'Follow my phone’s Light or Dark setting', Icon: null },
+  { v: 'system', label: 'Automatic', note: 'Day while it’s light out, Night after dusk', Icon: null },
 ]
 
 export default function AppearanceSheet({ theme, onClose }) {

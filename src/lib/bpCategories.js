@@ -8,6 +8,7 @@
 export const CATEGORIES = {
   crisis: {
     label: 'Severe: Act Now',
+    plain: 'Very high. Follow the steps above right now.', // one plain line under the status on Today
     icon: 'alert', // shown with the word and the color, never color alone
     short: 'Severe',
     pdfLabel: 'Severe / Crisis',
@@ -24,6 +25,7 @@ export const CATEGORIES = {
   },
   stage2: {
     label: 'High: Stage 2',
+    plain: 'High. Let your doctor know soon.', // one plain line under the status on Today
     icon: 'up2', // shown with the word and the color, never color alone
     short: 'High 2',
     pdfLabel: 'High - Stage 2',
@@ -40,6 +42,7 @@ export const CATEGORIES = {
   },
   stage1: {
     label: 'High: Stage 1',
+    plain: 'Above normal. Keep logging and share it with your doctor.', // one plain line under the status on Today
     icon: 'up', // shown with the word and the color, never color alone
     short: 'High 1',
     pdfLabel: 'High - Stage 1',
@@ -55,6 +58,7 @@ export const CATEGORIES = {
   },
   low: {
     label: 'Low',
+    plain: 'Lower than usual. Tell your doctor if you feel dizzy.', // one plain line under the status on Today
     icon: 'down', // shown with the word and the color, never color alone
     short: 'Low',
     pdfLabel: 'Low',
@@ -71,6 +75,7 @@ export const CATEGORIES = {
   },
   elevated: {
     label: 'Elevated',
+    plain: 'A little above normal.', // one plain line under the status on Today
     icon: 'up', // shown with the word and the color, never color alone
     short: 'Elevated',
     pdfLabel: 'Elevated',
@@ -86,6 +91,7 @@ export const CATEGORIES = {
   },
   normal: {
     label: 'Normal',
+    plain: 'Your blood pressure is in the normal range.', // one plain line under the status on Today
     icon: 'check', // shown with the word and the color, never color alone
     short: 'Normal',
     pdfLabel: 'Normal',

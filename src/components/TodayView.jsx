@@ -9,6 +9,7 @@ import { checkOf } from '../lib/checks.js'
 import { SecondReadingNudge, SevereNow } from './SecondReading.jsx'
 import { AlarmIcon, CheckIcon, ChevronIcon, FlameIcon, MoonSolidIcon, PencilIcon, PlusIcon, ShareIcon, SunSolidIcon } from './Icons.jsx'
 import BreathingCard from './BreathingCard.jsx'
+import Fold from './Fold.jsx'
 import FamilyAlerts from './FamilyAlerts.jsx'
 import { ReactionBar, ReactionChips } from './Reactions.jsx'
 import InstallPrompt from './InstallPrompt.jsx'
@@ -97,11 +98,10 @@ export default function TodayView({
 
   return (
     <section aria-labelledby="today-h" className="space-y-4">
-      {/* On the painting: the app's name in a warm serif, then "Today" and the date */}
-      <div className="pb-1 pt-1">
-        <p className="on-scene m-0 font-serif text-[min(2.7rem,13.5vw)] font-bold leading-none tracking-tight">BP Diary</p>
-        <h1 id="today-h" tabIndex={-1} className="sr-only">Today</h1>
-        <p className="on-scene m-0 mt-2 text-xl font-semibold">{fmtFullDate(now)}</p>
+      {/* On the painting: the app's name, centered, in a warm serif */}
+      <div className="pt-1 text-center">
+        <p className="on-scene m-0 font-serif text-[min(2.9rem,14vw)] font-bold leading-none tracking-tight">BP Diary</p>
+        <h1 id="today-h" tabIndex={-1} className="sr-only">Today, {fmtFullDate(now)}</h1>
       </div>
 
       {readOnly && (
@@ -122,118 +122,118 @@ export default function TodayView({
         <SevereNow last={last} onRetest={() => onLog(last.session)} />
       )}
 
-      {/* The answer to "What was my last reading?" */}
-      {last ? (
-        <button type="button" onClick={() => onOpenReading(last)}
-          aria-label={`Latest reading: ${last.sys} over ${last.dia} millimeters of mercury, ${cat.label}, ${whenLabel(last, now)}. Show details.`}
-          className="glass block w-full overflow-hidden rounded-[28px] text-left elev transition active:scale-[.99]">
-          <div className="px-5 py-5">
-            <p className="m-0 text-xl font-extrabold text-sage-ink">Latest reading</p>
-            <p className="m-0 text-lg text-ink-soft">{whenLabel(last, now)}</p>
-            <p className="m-0 mt-1 flex flex-wrap items-baseline gap-x-3">
-              <span className="bp-hero font-extrabold">{last.sys}<span className="font-semibold text-ink-soft">/</span>{last.dia}</span>
-              <span className="text-xl font-semibold text-ink-soft">mmHg</span>
-            </p>
-            <p className="m-0 mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
-              <StatusChip cat={cat} size={24} className="px-4 py-1 text-xl font-extrabold" />
-              <span className="text-xl">
-                {last.pulse ? <>Pulse <b className="tabular-nums">{last.pulse}</b> bpm</> : <span className="text-ink-soft">Pulse not recorded</span>}
+      {/* The reading card sits where the painting fades out, so it belongs to the scene:
+          the reading, its status in plain words, and the one main button */}
+      <div className="glass mt-[clamp(2.5rem,13svh,8rem)] rounded-[32px] px-4 pb-4 pt-4 elev" data-testid="reading-card">
+        {last ? (
+          <button type="button" onClick={() => onOpenReading(last)} data-testid="latest-reading"
+            aria-label={`Latest reading: ${last.sys} over ${last.dia} millimeters of mercury, ${cat.label}, ${whenLabel(last, now)}. Show details.`}
+            className="block w-full rounded-3xl text-center transition active:scale-[.99]">
+            <span className="flex items-center justify-between gap-3 text-left">
+              <span className="text-lg font-bold text-ink-soft">Latest reading</span>
+              <span className="flex shrink-0 items-center gap-1.5 whitespace-nowrap text-lg font-semibold text-ink-soft">
+                {fmtTime(new Date(last.ts))}
+                {last.session === 'morning' ? <SunSolidIcon size={20} className="text-sun" /> : <MoonSolidIcon size={20} />}
               </span>
-            </p>
-            <p className="m-0 mt-2 text-lg text-ink-soft">{notes.length ? notes.join(' · ') : 'No notes recorded'}</p>
-            {fam.reactions?.[last.id]?.length > 0 && (
-              <span className="mt-3 block">
-                <span className="mb-1 block text-lg text-ink-soft">Family reactions</span>
-                <ReactionChips list={fam.reactions[last.id]} />
-              </span>
-            )}
-          </div>
-        </button>
-      ) : (
-        <div className="glass overflow-hidden rounded-[28px] elev">
-          <div className="px-5 py-5">
+            </span>
+            {last.date !== dayKey(now) && <span className="mt-1 block text-lg text-ink-soft">{whenLabel(last, now)}</span>}
+            <span className="bp-hero mt-2 block font-serif font-bold leading-none tabular-nums">{last.sys}<span className="font-normal text-ink-soft"> / </span>{last.dia}</span>
+            <span className="mt-1 block text-xl font-semibold text-ink-soft">mmHg</span>
+            <span className="mx-auto mt-3 block h-0.5 w-4/5 bg-line" aria-hidden="true" />
+            <span className="mt-3 flex justify-center">
+              <StatusChip cat={cat} size={26} className="px-5 py-1.5 text-2xl font-extrabold" />
+            </span>
+            {cat.plain && <span className="mt-2 block text-lg leading-snug text-ink">{cat.plain}</span>}
+          </button>
+        ) : (
+          <div className="py-2 text-center">
             <p className="m-0 text-2xl font-extrabold">No readings yet</p>
             <p className="m-0 mt-1 text-xl">
               {readOnly ? 'Readings will appear here as soon as they’re logged.' : 'Log your first reading below. It will show up right here.'}
             </p>
           </div>
-        </div>
-      )}
+        )}
+
+        {/* The one main action: rest first, then log the next reading */}
+        {!readOnly && (nextSession ? (
+          <div className="mt-4">
+            <button type="button" className={`${btnPrimary} min-h-16 w-full !px-3 text-xl`} data-testid="begin-reading" onClick={() => onBegin(nextSession)}>
+              Begin {SESSION[nextSession].toLowerCase()} reading
+            </button>
+            <p className="m-0 mt-2 text-center text-lg text-ink-soft">
+              {settings.restPlan === 'aha' ? 'Five' : 'Two'} quiet minutes of rest first.
+            </p>
+          </div>
+        ) : (
+          <p className="m-0 mt-4 text-center text-lg text-ink-soft">Both of today&rsquo;s readings are done. Well done.</p>
+        ))}
+      </div>
 
       {last && readOnly && fam.following && (
         <ReactionBar reading={last} who={name} mine={fam.myReactions[last.id] || null} onReact={fam.react} toast={toast} />
       )}
 
-      {/* The one main action: rest first, then log the next reading */}
-      {!readOnly && (nextSession ? (
-        <div>
-          <button type="button" className={`${btnPrimary} min-h-16 text-xl`} data-testid="begin-reading" onClick={() => onBegin(nextSession)}>
-            Begin {SESSION[nextSession].toLowerCase()} reading
-          </button>
-          <p className="m-0 mt-2 px-1 text-center text-lg text-ink-soft">
-            {settings.restPlan === 'aha' ? 'Five' : 'Two'} quiet minutes of rest first.
-          </p>
-        </div>
-      ) : (
-        <p className="m-0 px-1 text-center text-lg text-ink-soft">Both of today&rsquo;s readings are done. Well done.</p>
-      ))}
+      {/* Everything else for today, tucked away so Today shows one reading, its status and one button */}
+      <Fold id="today-more" headingId="today-more-h" title="More for today"
+        summary={readOnly ? 'Next reading, reminders, about' : 'Morning and evening, log without resting, rest timer, reminders, streak'}
+        className="mt-2" bodyClass="space-y-4 px-4 pb-5">
+        {/* The answer to "When do I take the next one?" */}
+        {readOnly && fam.sync?.code && alertsKey && (
+          <FamilyAlerts code={fam.sync.code} storageKey={alertsKey} name={name} toast={toast} />
+        )}
 
-      {/* The answer to "When do I take the next one?" */}
-      {readOnly && fam.sync?.code && alertsKey && (
-        <FamilyAlerts code={fam.sync.code} storageKey={alertsKey} name={name} toast={toast} />
-      )}
+        <NextReading latest={latestToday} readings={readings} reminders={settings.reminders} now={now} readOnly={readOnly} who={name} onLog={onLog} onEdit={onEdit} />
 
-      <NextReading latest={latestToday} readings={readings} reminders={settings.reminders} now={now} readOnly={readOnly} who={name} onLog={onLog} onEdit={onEdit} />
-
-      {!readOnly && (
-        <button type="button" className={`${nextSession ? btnSecondary : btnPrimary} min-h-16 text-xl`} onClick={() => onLog()}>
-          <PlusIcon size={26} /> Log a reading
-        </button>
-      )}
-
-      {!readOnly && <BreathingCard plan={settings.restPlan} onPlan={onRestPlan} onLogRested={(rested) => onLog(undefined, rested)} />}
-
-      {/* Reward + streak (kept short) */}
-      {!readOnly && (verseUnlocked ? (
-        <button type="button" onClick={onOpenVerse}
-          className="flex min-h-14 w-full items-center gap-3 rounded-2xl bg-card px-4 py-3 text-left elev transition active:scale-[.98]">
-          <span className="text-2xl" aria-hidden="true">🌙</span>
-          <span className="min-w-0 flex-1 text-lg font-bold">Tonight&rsquo;s Bible verse is ready</span>
-          <ChevronIcon size={22} className="shrink-0 text-ink-soft" />
-        </button>
-      ) : (
-        <p className="m-0 flex items-start gap-3 px-1 text-lg">
-          <span className="text-2xl leading-none" aria-hidden="true">📖</span>
-          <span className="min-w-0">Log both of today&rsquo;s readings to unlock tonight&rsquo;s Bible verse.</span>
-        </p>
-      ))}
-      {!readOnly && streak > 0 && (
-        <p className="m-0 flex items-center gap-2 px-1 text-lg font-bold">
-          <FlameIcon size={22} className="text-due" /> {streak}-day streak
-        </p>
-      )}
-
-      {/* Labeled shortcuts */}
-      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(7.5rem,100%),1fr))] gap-3">
         {!readOnly && (
-          <button type="button" onClick={onReminders}
-            className="flex min-h-14 items-center justify-center gap-2 rounded-2xl border-2 border-line-strong/40 bg-card px-3 text-lg font-bold transition active:scale-[.97]">
-            <AlarmIcon size={22} /> Reminders
+          <button type="button" className={`${nextSession ? btnSecondary : btnPrimary} min-h-16 text-xl`} onClick={() => onLog()}>
+            <PlusIcon size={26} /> Log a reading
           </button>
         )}
-        <button type="button" onClick={onShare}
-          className="flex min-h-14 items-center justify-center gap-2 rounded-2xl border-2 border-line-strong/40 bg-card px-3 text-lg font-bold transition active:scale-[.97]">
-          <ShareIcon size={22} /> Share readings
+
+        {!readOnly && <BreathingCard plan={settings.restPlan} onPlan={onRestPlan} onLogRested={(rested) => onLog(undefined, rested)} />}
+
+        {/* Reward + streak (kept short) */}
+        {!readOnly && (verseUnlocked ? (
+          <button type="button" onClick={onOpenVerse}
+            className="flex min-h-14 w-full items-center gap-3 rounded-2xl bg-card px-4 py-3 text-left elev transition active:scale-[.98]">
+            <span className="text-2xl" aria-hidden="true">🌙</span>
+            <span className="min-w-0 flex-1 text-lg font-bold">Tonight&rsquo;s Bible verse is ready</span>
+            <ChevronIcon size={22} className="shrink-0 text-ink-soft" />
+          </button>
+        ) : (
+          <p className="m-0 flex items-start gap-3 px-1 text-lg">
+            <span className="text-2xl leading-none" aria-hidden="true">📖</span>
+            <span className="min-w-0">Log both of today&rsquo;s readings to unlock tonight&rsquo;s Bible verse.</span>
+          </p>
+        ))}
+        {!readOnly && streak > 0 && (
+          <p className="m-0 flex items-center gap-2 px-1 text-lg font-bold">
+            <FlameIcon size={22} className="text-due" /> {streak}-day streak
+          </p>
+        )}
+
+        {/* Labeled shortcuts */}
+        <div className="grid grid-cols-[repeat(auto-fit,minmax(min(7.5rem,100%),1fr))] gap-3">
+          {!readOnly && (
+            <button type="button" onClick={onReminders}
+              className="flex min-h-14 items-center justify-center gap-2 rounded-2xl border-2 border-line-strong/40 bg-card px-3 text-lg font-bold transition active:scale-[.97]">
+              <AlarmIcon size={22} /> Reminders
+            </button>
+          )}
+          <button type="button" onClick={onShare}
+            className="flex min-h-14 items-center justify-center gap-2 rounded-2xl border-2 border-line-strong/40 bg-card px-3 text-lg font-bold transition active:scale-[.97]">
+            <ShareIcon size={22} /> Share readings
+          </button>
+        </div>
+        {!readOnly && fam.sharing && <SyncBadge status={fam.status} pending={fam.pending} />}
+
+        <InstallPrompt />
+
+        <button type="button" onClick={onAbout}
+          className="flex min-h-12 items-center gap-1 px-1 text-lg font-semibold text-ink underline-offset-4 hover:underline">
+          About this tracker <ChevronIcon size={18} />
         </button>
-      </div>
-      {!readOnly && fam.sharing && <SyncBadge status={fam.status} pending={fam.pending} />}
-
-      <InstallPrompt />
-
-      <button type="button" onClick={onAbout}
-        className="flex min-h-12 items-center gap-1 px-1 text-lg font-semibold text-ink underline-offset-4 hover:underline">
-        About this tracker <ChevronIcon size={18} />
-      </button>
+      </Fold>
     </section>
   )
 }

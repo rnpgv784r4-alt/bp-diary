@@ -231,8 +231,12 @@ CHECKS = [
     ('Status chips: color + word + icon', C + 'StatusChip.jsx', 'PATHS[name]'),
     ('History: day groups open and close (newest open)', C + 'HistoryView.jsx', 'function DayGroup'),
     ('No pulsing: Due now dot is still', C + 'TodayView.jsx', '<span className="size-2.5 rounded-full bg-due"'),
-    ('Scenery: slow cloud wisps in daytime skies only', C + 'Scenery.jsx', "new Set(['sunrise', 'morning', 'evening'])"),
+    ('Scenery: slow cloud wisps in daytime skies only', C + 'Scenery.jsx', "new Set(['sunrise', 'morning', 'afternoon', 'evening'])"),
     ('Scenery: clouds stop with Reduce Motion', 'index.css', '.mist-layer, .cloud-layer { animation: none'),
+    ('Scenery: afternoon painting', 'lib/scene.js', "return 'afternoon'"),
+    ('Today: one tinted reading card, status, one button; the rest in a "More for today" fold', C + 'TodayView.jsx', 'title="More for today"'),
+    ('Today: reading, plain status line and the main button in one card', C + 'TodayView.jsx', 'data-testid="reading-card"'),
+    ('Night painting: open sky and large moon, set below the title', 'lib/scene.js', "drop: '21%'"),
     ('Nav order: Today, History, Meals, Doctor, Me', 'App.jsx', "label: 'Meals', Icon: BowlIcon },\n  { id: 'doctor'"),
 ]
 

@@ -8,11 +8,12 @@ import { useEffect, useState } from 'react'
 
 export const SCENES = {
   sunrise: { src: './scenes/sunrise.webp', x: '20%', dark: false },
-  morning: { src: './scenes/morning.webp', x: '52%', dark: false },   // also used for the afternoon
-  evening: { src: './scenes/evening.webp', x: '80%', dark: false },   // stand-in: the sunrise painting, mirrored
+  morning: { src: './scenes/morning.webp', x: '52%', dark: false },
+  afternoon: { src: './scenes/afternoon.webp', x: '62%', dark: false },
+  evening: { src: './scenes/evening.webp', x: '76%', dark: false },   // golden hour, sun low on the right
   'early-dusk': { src: './scenes/early-dusk.webp', x: '50%', dark: false },
   'late-dusk': { src: './scenes/late-dusk.webp', x: '76%', dark: true },
-  night: { src: './scenes/night.webp', x: '62%', dark: true },
+  night: { src: './scenes/night.webp', x: '84%', dark: true, drop: '18%', sky: '#09172a' },   // open sky, large gentle moon; set lower so the moon clears the title
 }
 
 const LAT = 38.6 * Math.PI / 180
@@ -29,15 +30,16 @@ export function sunTimes(date) {
   const jul = new Date(date.getFullYear(), 6, 1).getTimezoneOffset()
   const dst = date.getTimezoneOffset() < Math.max(jan, jul) ? 60 : 0
   const noon = 12 * 60 + dst
-  return { rise: noon - half, set: noon + half }
+  return { rise: noon - half, set: noon + half, noon }
 }
 
 /** Which painting fits this moment. */
 export function sceneAt(date = new Date()) {
   const m = date.getHours() * 60 + date.getMinutes()
-  const { rise, set } = sunTimes(date)
+  const { rise, set, noon } = sunTimes(date)
   if (m >= rise - 45 && m < rise + 90) return 'sunrise'
-  if (m >= rise + 90 && m < set - 75) return 'morning'
+  if (m >= rise + 90 && m < noon + 60) return 'morning'
+  if (m >= noon + 60 && m < set - 75) return 'afternoon'
   if (m >= set - 75 && m < set + 10) return 'evening'
   if (m >= set + 10 && m < set + 40) return 'early-dusk'
   if (m >= set + 40 && m < set + 80) return 'late-dusk'
@@ -46,7 +48,7 @@ export function sceneAt(date = new Date()) {
 
 /** The current scene, checked every minute and whenever the app comes back to the screen. */
 export function useScene() {
-  // Preview any scene with ?scene=night (sunrise, morning, evening, early-dusk, late-dusk, night).
+  // Preview any scene with ?scene=night (sunrise, morning, afternoon, evening, early-dusk, late-dusk, night).
   const pinned = (() => { try { const s = new URLSearchParams(location.search).get('scene'); return SCENES[s] ? s : null } catch { return null } })()
   const [key, setKey] = useState(() => pinned || sceneAt())
   useEffect(() => {
