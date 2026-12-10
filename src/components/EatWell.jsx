@@ -761,11 +761,13 @@ function RecipeList({ list, onOpen, badge, isFav, onStar, newWeek, suggestedBy, 
         return (
           <li key={r.id} className="overflow-hidden rounded-3xl border border-line bg-card elev">
             <button type="button" onClick={() => onOpen(r)}
-              className="flex w-full items-center gap-3 p-4 text-left transition active:scale-[.98]">
+              className="block w-full text-left transition active:scale-[.98]">
+              {/* Photo across the top, text below, so big text never gets squeezed. */}
               {photos[r.id]?.src && (
                 <img src={photos[r.id].src} alt="" loading="lazy" decoding="async" data-testid="recipe-thumb"
-                  className="size-20 shrink-0 self-start rounded-2xl bg-line object-cover" onError={(e) => { e.currentTarget.style.display = 'none' }} />
+                  className="block aspect-[16/9] w-full bg-line object-cover" onError={(e) => { e.currentTarget.style.display = 'none' }} />
               )}
+              <span className="flex w-full items-center gap-3 p-4">
               <span className="min-w-0 flex-1">
                 {tag && <span className="mb-1 block text-base font-extrabold text-brand">{tag}</span>}
                 <span className="block text-xl font-extrabold [overflow-wrap:anywhere]">{r.title}</span>
@@ -776,6 +778,7 @@ function RecipeList({ list, onOpen, badge, isFav, onStar, newWeek, suggestedBy, 
                 {suggestedBy?.(r) && <span className="mt-1 block text-lg font-bold text-[#582248]" data-testid="suggested-by">💜 {suggestedBy(r)}</span>}
               </span>
               <ChevronIcon size={24} />
+              </span>
             </button>
             {onStar && (
               <button type="button" onClick={() => onStar(r)} aria-pressed={fav}
