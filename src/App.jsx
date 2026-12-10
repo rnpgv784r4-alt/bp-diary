@@ -6,6 +6,7 @@ import DoctorReport from './components/DoctorReport.jsx'
 import EveningBlessing from './components/EveningBlessing.jsx'
 import FeedbackCard from './components/FeedbackCard.jsx'
 import Header from './components/Header.jsx'
+import { useMusic } from './components/Music.jsx'
 import HistoryView from './components/HistoryView.jsx'
 import TodayView from './components/TodayView.jsx'
 import AboutTracker from './components/AboutTracker.jsx'
@@ -65,6 +66,7 @@ const newId = () => (crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${
 
 /** One person's diary. Remounted (fresh state) whenever the family member changes. */
 function Diary({ profile, theme, onProfiles, onStopFollowing }) {
+  const music = useMusic(theme.dark)
   const profileId = profile.id
   const readOnly = profile.kind === 'follow' // following a family member: view only
   const KEYS = useMemo(() => keysFor(profileId), [profileId])
@@ -421,7 +423,7 @@ function Diary({ profile, theme, onProfiles, onStopFollowing }) {
     <>
       <div className={`scene-root relative min-h-dvh bg-paper print:hidden scene-${sceneKey} ${SCENES[sceneKey].dark ? 'scene-dark' : ''}`}>
         <Scenery scene={sceneKey} tall={tab === 'today' && !screen} />
-        <Header name={settings.name} onProfiles={onProfiles} dark={theme.dark} onAppearance={() => setSheet({ type: 'appearance' })}
+        <Header name={settings.name} onProfiles={onProfiles} dark={theme.dark} onAppearance={() => setSheet({ type: 'appearance' })} muted={music.muted} onMute={music.toggle}
           onShare={tab === 'today' && !screen ? () => setSheet({ type: 'share' }) : undefined}
           onHome={tab === 'today' && !screen ? undefined : () => { setSheet(null); goHome(); window.scrollTo(0, 0) }}
           shared={readOnly} />

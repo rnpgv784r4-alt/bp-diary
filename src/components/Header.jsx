@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { ChevronIcon, HomeIcon, MoonIcon, ShareIcon, SunIcon } from './Icons.jsx'
+import { MuteButton } from './Music.jsx'
 
 export const initialOf = (name) => (name?.trim()?.[0] || '?').toUpperCase()
 
@@ -7,7 +8,7 @@ export const initialOf = (name) => (name?.trim()?.[0] || '?').toUpperCase()
  * Name on the left (opens the family profile switcher),
  * the current appearance on the right as a labeled control ("Day mode" / "Night mode").
  */
-export default function Header({ name, onProfiles, dark, onAppearance, onShare, onHome, shared }) {
+export default function Header({ name, onProfiles, dark, onAppearance, onShare, onHome, shared, muted, onMute }) {
   // Clear over the painting at the top of the screen; a frosted ivory bar once she scrolls.
   const [scrolled, setScrolled] = useState(false)
   useEffect(() => {
@@ -33,6 +34,7 @@ export default function Header({ name, onProfiles, dark, onAppearance, onShare, 
         </button>
 
         <div className="ml-auto flex shrink-0 flex-nowrap items-center justify-end gap-1">
+          {onMute && <MuteButton muted={muted} onToggle={onMute} className={onArt ? "scene-pill" : "text-ink-soft"} />}
           <button type="button" onClick={onAppearance} aria-haspopup="dialog"
             aria-label={`${dark ? 'Night' : 'Day'} mode. Change appearance.`}
             className={`flex min-h-11 min-w-0 max-w-full items-center gap-1 rounded-full px-3 py-1 text-left text-[0.8rem] font-bold transition active:scale-[.97] ${
