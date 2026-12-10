@@ -52,7 +52,7 @@ export function MuteButton({ muted, onToggle, className = '' }) {
       onClick={onToggle}
       aria-label={muted ? 'Unmute music' : 'Mute music'}
       aria-pressed={muted}
-      className={`flex size-11 shrink-0 items-center justify-center rounded-full transition active:scale-[.92] ${className}`}
+      className={`flex size-11 shrink-0 items-center justify-center transition active:scale-[.92] ${className}`}
     >
       {muted ? (
         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
