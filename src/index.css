@@ -51,11 +51,11 @@
 
 /* Night: deep soft navy page, muted teal panels, warm cream text. Gentle, never bright or harsh. */
 .dark, .dark .scene-root {
-  --c-paper: #131e28;       /* deep soft navy, not black */
-  --c-card: #1b2a35;        /* night card: navy with a hint of teal */
-  --c-sunk: #233541;
-  --c-ink: #f3eee4;         /* warm cream: 14.6:1 on the page, 12.7:1 on cards */
-  --c-ink-soft: #d4ccbf;    /* 10.6:1 on the page, 9.2:1 on cards */
+  --c-paper: #1e1830;       /* soft dark violet, not black */
+  --c-card: #2a2340;        /* night card: muted violet */
+  --c-sunk: #352c4e;
+  --c-ink: #f7f1e8;         /* warmer cream for easier reading */
+  --c-ink-soft: #e0d6c8;    /* brighter secondary text */
   --c-line: #31444f;
   --c-line-strong: #8fa3a8;
   --c-brand: #2f6b66;       /* muted teal button, white label 6.1:1 */
@@ -163,7 +163,7 @@
 
 @layer base {
   /* 20px base: every rem-based size scales from here (senior-friendly, above the 18px minimum). */
-  html { font-size: 20px; -webkit-text-size-adjust: 100%; -webkit-tap-highlight-color: transparent; }
+  html { font-size: 21px; -webkit-text-size-adjust: 100%; -webkit-tap-highlight-color: transparent; }
   body {
     min-height: 100dvh;
     background: var(--c-paper);
