@@ -559,80 +559,12 @@ function MealsHome({ settings, setSettings, readOnly, who, creds, toast, meds, r
     <section aria-labelledby="eat-h">
       <h1 id="eat-h" tabIndex={-1} className="m-0 text-2xl font-extrabold">Meals</h1>
       <p className="m-0 mt-1 text-lg">
-        {plan.key === 'mediterranean' ? 'Mediterranean-style meals, as your doctor recommended, kept low in sodium.' : 'Heart-healthy meals that are low in sodium.'} The American Heart Association suggests less than 1,500 mg of sodium a day for most adults with high blood pressure.
+        {plan.key === 'mediterranean' ? 'Mediterranean-style meals, as your doctor recommended, kept low in sodium.' : 'Heart-healthy meals that are low in sodium.'}
       </p>
 
-      {/* 1. What every recipe here fits */}
-      <p className="m-0 mt-4 text-base text-ink-soft" data-testid="doctor-note">Always follow your doctor’s or dietitian’s advice about food.</p>
-      {/* Her needs, folded by default: the title and a one-line summary */}
-      <div className="mt-2">
-      <Fold id="meals-needs" headingId="meals-needs-h" title={!readOnly ? 'Recipes here fit your needs' : shared ? `Recipes here fit ${who ? `${who}’s` : 'their'} needs` : `Checked against ${who ? `${who}’s` : 'their'} medicines`}
-        summary={needsSummary}>
-      <div data-testid="med-check">
-        <ul className="m-0 list-none space-y-2 p-0 text-lg">
-          {needs.map((n) => <li key={n.key}><span className="font-extrabold">{n.label}:</span> {n.note}</li>)}
-          {meds.length === 0
-            ? <li>No medicines saved yet{readOnly ? '.' : '. Add them on the Doctor tab and recipes get checked against them.'}</li>
-            : rules.length === 0
-              ? <li>{meds.length === 1 ? '1 medicine' : `${meds.length} medicines`} checked. Nothing here is known to be a problem with {readOnly ? 'them' : 'yours'}.</li>
-              : rules.map((r) => <li key={r.key}><span className="font-extrabold">{r.med}:</span> {r.text}</li>)}
-          {Object.keys(flags).length > 0 && (
-            <li data-testid="med-review"><span className="font-extrabold">After {readOnly ? 'the' : 'your'} last medicine change:</span>{' '}
-              {Object.keys(flags).length === 1 ? '1 recipe was' : `${Object.keys(flags).length} recipes were`} taken out.{' '}
-              {[...new Set(Object.values(flags))].slice(0, 2).join(' ')}
-            </li>
-          )}
-          {(!readOnly || (shared && store)) && <li><span className="font-extrabold">Store:</span> {store ? `${store.name}${store.address ? `, ${store.address}` : ''}` : 'None picked yet.'}</li>}
-        </ul>
-        {hidden > 0 && <p className="m-0 mt-3 text-lg font-bold">{hidden === 1 ? '1 recipe was' : `${hidden} recipes were`} left out because of this.</p>}
-        {!readOnly && <button type="button" className={`${btnSecondary} mt-4`} onClick={onChange}>Change my health needs, medicines or store</button>}
-        <Fold id="meals-dietitian" headingId="meals-dietitian-h" level={3} className="mt-4 border-2 border-line" bodyClass="px-5 pb-5"
-          title="Need help with nutrition?" summary="A dietitian can help. Tap to see how.">
-          <p className="m-0 text-lg" data-testid="dietitian-note">
-            New to nutrition labels? Ask your doctor to refer you to a registered dietitian. With Medicare, Part B covers these visits for diabetes or kidney disease when your doctor refers you.
-          </p>
-          <a href="https://www.medicare.gov/coverage/medical-nutrition-therapy-services" target="_blank" rel="noopener noreferrer"
-            className="mt-3 inline-flex min-h-12 items-center text-lg font-bold text-brand-ink underline underline-offset-4">Medicare’s page about it ↗</a>
-        </Fold>
-      </div>
-      </Fold>
-      </div>
-
-      {/* Shop: this week's meals in one list */}
-      {(!readOnly || (shared && weekRecipes.length > 0)) && (
-        <div className="mt-6 rounded-3xl border-2 border-brand-ink bg-brand/10 p-5" data-testid="week-list">
-          <h2 className="m-0 text-xl font-extrabold">{readOnly ? `${who ? `${who}’s` : 'Their'} shopping list this week` : 'This week’s shopping list'}</h2>
-          {weekRecipes.length === 0 ? (
-            <p className="m-0 mt-1 text-lg">Pick meals for the week: open a recipe and tap <b>Add to this week’s list</b>. Everything goes on one shopping list.</p>
-          ) : (
-            <>
-              <p className="m-0 mt-1 text-lg">
-                {weekRecipes.length === 1 ? '1 meal' : `${weekRecipes.length} meals`}: {weekRecipes.map((r) => r.title).join(', ')}.
-              </p>
-              <button type="button" className={`${btnPrimary} mt-3`} onClick={() => setOpen(combineRecipes(weekRecipes))}>
-                Open the shopping list
-              </button>
-              {!readOnly && <button type="button" className={`${linkBtn} mt-1`} onClick={() => {
-                if (!window.confirm('Start a new list? This takes all meals off this week’s list.')) return
-                setSettings((s) => ({ ...s, weekPlan: [] }))
-              }}>
-                Start a new list
-              </button>}
-            </>
-          )}
-        </div>
-      )}
-
-      {/* 2. Recipes by meal, 4 new for each every week */}
-      <h2 className="m-0 mb-2 mt-7 text-xl font-extrabold">{readOnly ? (shared && who ? `${who}’s recipes` : 'Recipes') : 'My recipes'}</h2>
-      <p className="m-0 mb-3 text-base text-ink-soft" data-testid="estimates-note">
-        Sodium and carbs are estimates. At the store, look for “no salt added,” “unsalted” or “low sodium” on the label.
-      </p>
-      {!readOnly && <p className="m-0 mb-3 text-base text-ink-soft">{PER_MEAL} new recipes for each meal every week, made for your health needs. Tap ☆ to keep one in Favorites.</p>}
-      {status === 'loading' && <p className="m-0 mb-3 text-lg" role="status">Getting this week’s new recipes…</p>}
-      {status?.error && <p className="m-0 mb-3 text-lg text-ink-soft" role="status">{status.error}</p>}
+      {/* Find a recipe: what most people come here to do */}
       {!readOnly && creds && (
-        <form onSubmit={runSearch} role="search" className="mb-4" data-testid="meal-search">
+        <form onSubmit={runSearch} role="search" className="mb-2 mt-4" data-testid="meal-search">
           <label htmlFor="meal-search-q" className="sr-only">What are you in the mood for?</label>
           <div className="relative">
             <svg aria-hidden="true" viewBox="0 0 24 24" className="pointer-events-none absolute left-4 top-1/2 size-6 -translate-y-1/2 text-ink-soft" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round">
@@ -657,13 +589,49 @@ function MealsHome({ settings, setSettings, readOnly, who, creds, toast, meds, r
           {searching?.detail && <p className="m-0 mt-1 text-sm text-ink-soft" data-testid="error-detail">Details: {searching.detail}</p>}
         </form>
       )}
+      {status === 'loading' && <p className="m-0 mb-3 text-lg" role="status">Getting this week’s new recipes…</p>}
+      {status?.error && <p className="m-0 mb-3 text-lg text-ink-soft" role="status">{status.error}</p>}
+
+      {/* This week: what to cook and what to buy */}
+      {(!readOnly || (shared && weekRecipes.length > 0)) && (
+        <>
+          <h2 className="m-0 mb-2 mt-6 px-1 text-lg font-extrabold text-ink-soft">This week</h2>
+          <Fold id="meals-week" headingId="meals-week-h" icon="🛒" level={3} defaultOpen={weekRecipes.length > 0} className="mb-3" bodyClass="px-5 pb-5"
+            title={readOnly ? `${who ? `${who}’s` : 'Their'} shopping list this week` : 'This week’s shopping list'}
+            summary={weekRecipes.length ? `${weekRecipes.length === 1 ? '1 meal' : `${weekRecipes.length} meals`} · tap to open the list` : 'Pick meals from the recipes below'}>
+            <div data-testid="week-list" className="pt-3">
+          {weekRecipes.length === 0 ? (
+            <p className="m-0 mt-1 text-lg">Pick meals for the week: open a recipe and tap <b>Add to this week’s list</b>. Everything goes on one shopping list.</p>
+          ) : (
+            <>
+              <p className="m-0 mt-1 text-lg">
+                {weekRecipes.length === 1 ? '1 meal' : `${weekRecipes.length} meals`}: {weekRecipes.map((r) => r.title).join(', ')}.
+              </p>
+              <button type="button" className={`${btnPrimary} mt-3`} onClick={() => setOpen(combineRecipes(weekRecipes))}>
+                Open the shopping list
+              </button>
+              {!readOnly && <button type="button" className={`${linkBtn} mt-1`} onClick={() => {
+                if (!window.confirm('Start a new list? This takes all meals off this week’s list.')) return
+                setSettings((s) => ({ ...s, weekPlan: [] }))
+              }}>
+                Start a new list
+              </button>}
+            </>
+          )}
+            </div>
+          </Fold>
+        </>
+      )}
+
+      {/* Recipes: favorites first, then by meal, then cooking from what's in the kitchen */}
+      <h2 className="m-0 mb-2 mt-6 px-1 text-lg font-extrabold text-ink-soft">{readOnly ? (shared && who ? `${who}’s recipes` : 'Recipes') : 'My recipes'}</h2>
       <div data-testid="meal-folds">
         {!readOnly && settings.recipeSearch?.query && (() => {
           const rs = settings.recipeSearch
           const list = (rs.ids || []).map((id) => all.find((r) => r.id === id)).filter((r) => r && fits(r))
           return (
             <Fold key={rs.at || rs.query} id="meals-search" headingId="meals-search-h" level={3} className="mb-3" bodyClass="px-3 pb-4"
-              title={`🔍 “${rs.query}”`} summary={list.length ? (list.length === 1 ? '1 recipe that fits your needs' : `${list.length} recipes that fit your needs`) : 'Nothing fit your needs'}>
+              icon="🔍" title={`“${rs.query}”`} summary={list.length ? (list.length === 1 ? '1 recipe that fits your needs' : `${list.length} recipes that fit your needs`) : 'Nothing fit your needs'}>
               {list.length
                 ? <RecipeList list={list} onOpen={setOpen} isFav={isFav} onStar={toggleFav} suggestedBy={suggestedBy} starWord={starWord} />
                 : <p className="m-0 text-lg" data-testid="search-none">Nothing for “{rs.query}” fits your health needs. Try a different food.</p>}
@@ -671,7 +639,7 @@ function MealsHome({ settings, setSettings, readOnly, who, creds, toast, meds, r
             </Fold>
           )
         })()}
-        <Fold id="meals-fav" headingId="meals-fav-h" level={3} className="mb-3" bodyClass="px-3 pb-4" title="⭐ Favorites"
+        <Fold id="meals-fav" headingId="meals-fav-h" level={3} className="mb-3" bodyClass="px-3 pb-4" icon="⭐" title="Favorites"
           summary={favList.length ? `${favList.length} saved` : 'None yet'}>
           {favList.length
             ? <RecipeList list={favList} onOpen={setOpen} isFav={isFav} onStar={toggleFav} suggestedBy={suggestedBy} starWord={starWord} />
@@ -680,7 +648,7 @@ function MealsHome({ settings, setSettings, readOnly, who, creds, toast, meds, r
         {shelves.map((m) => {
           const fresh = m.list.filter((r) => r.week === week).length
           return (
-            <Fold key={m.key} id={`meals-${m.key}`} headingId={`meals-${m.key}-h`} level={3} className="mb-3" bodyClass="px-3 pb-4" title={`${m.icon} ${m.label}`}
+            <Fold key={m.key} id={`meals-${m.key}`} headingId={`meals-${m.key}-h`} level={3} className="mb-3" bodyClass="px-3 pb-4" icon={m.icon} title={m.label}
               summary={`${m.list.length === 1 ? '1 recipe' : `${m.list.length} recipes`}${fresh ? ` · ${fresh} new this week` : ''}`}>
               {m.list.length
                 ? <RecipeList list={m.list} onOpen={setOpen} isFav={isFav} onStar={toggleFav} newWeek={week} suggestedBy={suggestedBy} starWord={starWord} />
@@ -710,11 +678,10 @@ function MealsHome({ settings, setSettings, readOnly, who, creds, toast, meds, r
           )
         })}
       </div>
-
-      {/* 3. Cook: from what's in the kitchen */}
       {!readOnly && (
-        <div className="mt-7 rounded-3xl border-2 border-line bg-card p-5">
-          <h2 className="m-0 text-xl font-extrabold">Cook with what you have</h2>
+        <Fold id="meals-cook" headingId="meals-cook-h" icon="🧺" level={3} className="mb-3" bodyClass="px-5 pb-5"
+          title="Cook with what you have" summary="Type what’s in your kitchen and get meals that fit">
+          <div className="pt-3">
           <label htmlFor="pantry" className="mt-1 block text-lg">Type the foods in your kitchen, separated by commas.</label>
           <textarea id="pantry" rows={3} className={`${field} mt-3 !h-auto py-3`} value={pantry} maxLength={600}
             placeholder="For example: chicken, brown rice, frozen peas, carrots" onChange={(e) => setPantry(e.target.value)} />
@@ -729,8 +696,51 @@ function MealsHome({ settings, setSettings, readOnly, who, creds, toast, meds, r
               <RecipeList list={cook.recipes} onOpen={setOpen} badge="From your kitchen" isFav={isFav} onStar={toggleFav} suggestedBy={suggestedBy} />
             </div>
           )}
-        </div>
+          </div>
+        </Fold>
       )}
+      <p className="m-0 mt-1 px-1 text-base text-ink-soft" data-testid="estimates-note">
+        Sodium and carbs are estimates. At the store, look for “no salt added,” “unsalted” or “low sodium” on the label.
+      </p>
+      {!readOnly && <p className="m-0 mt-2 px-1 text-base text-ink-soft">{PER_MEAL} new recipes for each meal every week, made for your health needs. Tap ☆ to keep one in Favorites.</p>}
+
+      {/* Your health, and where to get help */}
+      <h2 className="m-0 mb-2 mt-6 px-1 text-lg font-extrabold text-ink-soft">Your health</h2>
+      <Fold id="meals-needs" headingId="meals-needs-h" icon="💚" level={3} className="mb-3"
+        title={!readOnly ? 'Recipes here fit your needs' : shared ? `Recipes here fit ${who ? `${who}’s` : 'their'} needs` : `Checked against ${who ? `${who}’s` : 'their'} medicines`}
+        summary={needsSummary}>
+        <div className="pt-3">
+      <div data-testid="med-check">
+        <p className="m-0 mb-3 text-lg">The American Heart Association suggests less than 1,500 mg of sodium a day for most adults with high blood pressure.</p>
+        <ul className="m-0 list-none space-y-2 p-0 text-lg">
+          {needs.map((n) => <li key={n.key}><span className="font-extrabold">{n.label}:</span> {n.note}</li>)}
+          {meds.length === 0
+            ? <li>No medicines saved yet{readOnly ? '.' : '. Add them on the Doctor tab and recipes get checked against them.'}</li>
+            : rules.length === 0
+              ? <li>{meds.length === 1 ? '1 medicine' : `${meds.length} medicines`} checked. Nothing here is known to be a problem with {readOnly ? 'them' : 'yours'}.</li>
+              : rules.map((r) => <li key={r.key}><span className="font-extrabold">{r.med}:</span> {r.text}</li>)}
+          {Object.keys(flags).length > 0 && (
+            <li data-testid="med-review"><span className="font-extrabold">After {readOnly ? 'the' : 'your'} last medicine change:</span>{' '}
+              {Object.keys(flags).length === 1 ? '1 recipe was' : `${Object.keys(flags).length} recipes were`} taken out.{' '}
+              {[...new Set(Object.values(flags))].slice(0, 2).join(' ')}
+            </li>
+          )}
+          {(!readOnly || (shared && store)) && <li><span className="font-extrabold">Store:</span> {store ? `${store.name}${store.address ? `, ${store.address}` : ''}` : 'None picked yet.'}</li>}
+        </ul>
+        {hidden > 0 && <p className="m-0 mt-3 text-lg font-bold">{hidden === 1 ? '1 recipe was' : `${hidden} recipes were`} left out because of this.</p>}
+        {!readOnly && <button type="button" className={`${btnSecondary} mt-4`} onClick={onChange}>Change my health needs, medicines or store</button>}
+      </div>
+        </div>
+      </Fold>
+        <Fold id="meals-dietitian" headingId="meals-dietitian-h" level={3} className="mb-3" icon="🩺"
+          title="Need help with nutrition?" summary="A dietitian can help. Tap to see how.">
+          <p className="m-0 text-lg" data-testid="dietitian-note">
+            New to nutrition labels? Ask your doctor to refer you to a registered dietitian. With Medicare, Part B covers these visits for diabetes or kidney disease when your doctor refers you.
+          </p>
+          <a href="https://www.medicare.gov/coverage/medical-nutrition-therapy-services" target="_blank" rel="noopener noreferrer"
+            className="mt-3 inline-flex min-h-12 items-center text-lg font-bold text-brand-ink underline underline-offset-4">Medicare’s page about it ↗</a>
+        </Fold>
+      <p className="m-0 mt-2 px-1 text-base text-ink-soft" data-testid="doctor-note">Always follow your doctor’s or dietitian’s advice about food.</p>
 
       {open && (
         <RecipeSheet recipe={open} store={readOnly && !shared ? null : store} note={recipeNote(open, rules)} toast={toast} onClose={() => setOpen(null)}

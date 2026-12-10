@@ -11,10 +11,10 @@ const read = (id, dflt) => {
 
 /**
  * Collapsible card used across Today, Doctor, Meals, and Me.
- * Styled as a large, soft list row with title + optional summary and a chevron.
+ * Styled as a large, full-width soft list row: optional icon, title + summary, and a chevron.
  * Choice is remembered on this phone.
  */
-export default function Fold({ id, headingId, title, summary, defaultOpen = false, level = 2, className = 'mb-3', bodyClass = 'px-5 pb-5', children }) {
+export default function Fold({ id, headingId, title, summary, icon, defaultOpen = false, level = 2, className = 'mb-3', bodyClass = 'px-5 pb-5', children }) {
   const H = level === 3 ? 'h3' : 'h2'
   const [open, setOpen] = useState(() => read(id, defaultOpen))
   const bodyId = useId()
@@ -29,6 +29,7 @@ export default function Fold({ id, headingId, title, summary, defaultOpen = fals
       <H id={headingId} className="m-0">
         <button type="button" onClick={toggle} aria-expanded={open} aria-controls={bodyId}
           className="flex min-h-[4.5rem] w-full items-center gap-4 rounded-3xl px-5 py-4 text-left transition active:bg-sunk/40">
+          {icon && <span aria-hidden="true" className="w-9 shrink-0 text-center text-[1.75rem] leading-none">{icon}</span>}
           <span className="min-w-0 flex-1">
             <span className="block text-xl font-bold leading-tight">{title}</span>
             {summary && <span className="mt-0.5 block text-base font-normal leading-snug text-ink-soft">{summary}</span>}

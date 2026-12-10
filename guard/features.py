@@ -181,7 +181,7 @@ CHECKS = [
     ('Verses synced to family', 'lib/sync.js', 'set_family_verses'),
     ('Server SQL: set_family_verses', '../supabase/schema.sql', 'create or replace function public.set_family_verses'),
     ('Meals: recipes by meal (Breakfast…Desserts) that fold', C + 'EatWell.jsx', 'data-testid="meal-folds"'),
-    ('Meals: Favorites category', C + 'EatWell.jsx', '⭐ Favorites'),
+    ('Meals: Favorites category', C + 'EatWell.jsx', 'icon="⭐" title="Favorites"'),
     ('Meals: star a recipe (row and recipe sheet)', C + 'EatWell.jsx', '☆ Add to Favorites'),
     ('Meals: 4 new recipes per meal each week', 'lib/recipes.js', 'export const PER_MEAL = 4'),
     ('Meals: weekly recipes rotate, favorites stay', 'lib/recipes.js', 'export function rotateRecipes'),
@@ -241,6 +241,8 @@ CHECKS = [
     ('Music: off until she turns it on, in Me', C + 'Music.jsx', "!== '0'"),
     ('Sheets: swipe down from the top to close', C + 'Sheet.jsx', 'dy > 110'),
     ('Safety net: an error shows a message, never a white page', 'main.jsx', 'class SafetyNet'),
+    ('Meals: organized as full-width rows (This week, My recipes, Your health)', C + 'EatWell.jsx', 'id="meals-week"'),
+    ('Folds: optional icon on each row', C + 'Fold.jsx', '{icon && <span'),
     ('Nav order: Today, History, Meals, Doctor, Me', 'App.jsx', "label: 'Meals', Icon: BowlIcon },\n  { id: 'doctor'"),
 ]
 
