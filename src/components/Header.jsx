@@ -55,16 +55,7 @@ export default function Header({ name, onProfiles, dark, onAppearance, onShare, 
           )}
         </div>
       </div>
-      {shared && (
-        <div className="mx-auto max-w-xl px-4 pb-2.5">
-          <button type="button" onClick={onProfiles} aria-haspopup="dialog"
-            className="flex min-h-11 max-w-full items-center gap-2 rounded-full border-2 border-sage/40 bg-sunk/95 px-4 text-left text-base font-bold text-sage-ink transition active:scale-[.98]">
-            <span className="size-2.5 shrink-0 rounded-full bg-sage" aria-hidden="true" />
-            <span className="min-w-0">Viewing {name || 'family member'} (Shared)</span>
-            <span className="shrink-0 font-semibold underline underline-offset-4">Switch</span>
-          </button>
-        </div>
-      )}
+
     </header>
   )
 }
