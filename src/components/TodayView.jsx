@@ -124,7 +124,7 @@ export default function TodayView({
 
       {/* The reading card sits where the painting fades out, so it belongs to the scene:
           the reading, its status in plain words, and the one main button */}
-      <div className="glass mt-[clamp(4rem,20svh,11rem)] rounded-[28px] border border-white/10 px-6 pb-6 pt-5 shadow-2xl" data-testid="reading-card">
+      <div className="glass mt-[clamp(1.5rem,6svh,3rem)] rounded-3xl px-4 pb-4 pt-4" data-testid="reading-card">
         {last ? (
           <button type="button" onClick={() => onOpenReading(last)} data-testid="latest-reading"
             aria-label={`Latest reading: ${last.sys} over ${last.dia} millimeters of mercury, ${cat.label}, ${whenLabel(last, now)}. Show details.`}
@@ -174,9 +174,8 @@ export default function TodayView({
       )}
 
       {/* Everything else for today, tucked away so Today shows one reading, its status and one button */}
-      <Fold id="today-more" headingId="today-more-h" title="More for today"
-        summary={readOnly ? 'Next reading, reminders, about' : 'Morning and evening, log without resting, rest timer, reminders, streak'}
-        className="mt-2" bodyClass="space-y-4 px-4 pb-5">
+      <section aria-labelledby="today-more-h" className="mt-2 space-y-3">
+        <h2 id="today-more-h" className="m-0 px-1 text-xl font-extrabold">Today</h2>
         {/* The answer to "When do I take the next one?" */}
         {readOnly && fam.sync?.code && alertsKey && (
           <FamilyAlerts code={fam.sync.code} storageKey={alertsKey} name={name} toast={toast} />
@@ -233,7 +232,7 @@ export default function TodayView({
           className="flex min-h-12 items-center gap-1 px-1 text-lg font-semibold text-ink underline-offset-4 hover:underline">
           About this tracker <ChevronIcon size={18} />
         </button>
-      </Fold>
+      </section>
     </section>
   )
 }
