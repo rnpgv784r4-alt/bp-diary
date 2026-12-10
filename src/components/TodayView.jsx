@@ -122,9 +122,9 @@ export default function TodayView({
         <SevereNow last={last} onRetest={() => onLog(last.session)} />
       )}
 
-      {/* The reading card sits where the painting fades out, so it belongs to the scene:
+      {/* The reading sits right on the painting where it fades out (no box around it):
           the reading, its status in plain words, and the one main button */}
-      <div className="glass mt-[clamp(1.5rem,6svh,3rem)] rounded-3xl px-4 pb-4 pt-4" data-testid="reading-card">
+      <div className="on-fade mt-[clamp(2.5rem,12svh,7rem)] px-2 pb-2 pt-2" data-testid="reading-card">
         {last ? (
           <button type="button" onClick={() => onOpenReading(last)} data-testid="latest-reading"
             aria-label={`Latest reading: ${last.sys} over ${last.dia} millimeters of mercury, ${cat.label}, ${whenLabel(last, now)}. Show details.`}
@@ -140,7 +140,7 @@ export default function TodayView({
             <span className="bp-hero mt-2 block font-serif font-bold leading-none tabular-nums">{last.sys}<span className="font-normal text-ink-soft"> / </span>{last.dia}</span>
             <span className="mt-1 block text-xl font-semibold text-ink-soft">mmHg</span>
             <span className="mx-auto mt-3 block h-0.5 w-4/5 bg-line" aria-hidden="true" />
-            <span className="mt-3 flex justify-center">
+            <span className="mt-3 flex justify-center [text-shadow:none]">
               <StatusChip cat={cat} size={26} className="px-5 py-1.5 text-2xl font-extrabold" />
             </span>
             {cat.plain && <span className="mt-2 block text-lg leading-snug text-ink">{cat.plain}</span>}
@@ -156,7 +156,7 @@ export default function TodayView({
 
         {/* The one main action: rest first, then log the next reading */}
         {!readOnly && (nextSession ? (
-          <div className="mt-4">
+          <div className="mt-4 [&>button]:[text-shadow:none]">
             <button type="button" className={`${btnPrimary} min-h-16 w-full !px-3 text-xl`} data-testid="begin-reading" onClick={() => onBegin(nextSession)}>
               Begin {SESSION[nextSession].toLowerCase()} reading
             </button>
@@ -174,8 +174,9 @@ export default function TodayView({
       )}
 
       {/* Everything else for today, tucked away so Today shows one reading, its status and one button */}
-      <section aria-labelledby="today-more-h" className="mt-2 space-y-3">
-        <h2 id="today-more-h" className="m-0 px-1 text-xl font-extrabold">Today</h2>
+      <Fold id="today-more" headingId="today-more-h" title="More for today"
+        summary={readOnly ? 'Next reading, reminders, about' : 'Morning and evening, log without resting, rest timer, reminders, streak'}
+        className="mt-2" bodyClass="space-y-4 px-4 pb-5">
         {/* The answer to "When do I take the next one?" */}
         {readOnly && fam.sync?.code && alertsKey && (
           <FamilyAlerts code={fam.sync.code} storageKey={alertsKey} name={name} toast={toast} />
@@ -232,7 +233,7 @@ export default function TodayView({
           className="flex min-h-12 items-center gap-1 px-1 text-lg font-semibold text-ink underline-offset-4 hover:underline">
           About this tracker <ChevronIcon size={18} />
         </button>
-      </section>
+      </Fold>
     </section>
   )
 }

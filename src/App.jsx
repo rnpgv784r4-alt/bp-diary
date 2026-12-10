@@ -6,7 +6,7 @@ import DoctorReport from './components/DoctorReport.jsx'
 import EveningBlessing from './components/EveningBlessing.jsx'
 import FeedbackCard from './components/FeedbackCard.jsx'
 import Header from './components/Header.jsx'
-import { useMusic } from './components/Music.jsx'
+import { MusicCard, useMusic } from './components/Music.jsx'
 import HistoryView from './components/HistoryView.jsx'
 import TodayView from './components/TodayView.jsx'
 import AboutTracker from './components/AboutTracker.jsx'
@@ -57,8 +57,8 @@ import { bestStreak, currentStreak, dayComplete, latestFor } from './lib/streak.
 const TABS = [
   { id: 'today', label: 'Today', Icon: HomeIcon },
   { id: 'history', label: 'History', Icon: ChartIcon },
-  { id: 'doctor', label: 'Doctor', Icon: DoctorIcon },
   { id: 'eat', label: 'Meals', Icon: BowlIcon },
+  { id: 'doctor', label: 'Doctor', Icon: DoctorIcon },
   { id: 'me', label: 'Me', Icon: MeIcon },
 ]
 
@@ -373,6 +373,8 @@ function Diary({ profile, theme, onProfiles, onStopFollowing }) {
       <section aria-labelledby="me-h">
         <h1 id="me-h" tabIndex={-1} className="mb-4 text-2xl font-extrabold">{settings.name || 'Family member'}</h1>
         <FamilySharing fam={fam} name={settings.name} toast={toast} onStopFollowing={onStopFollowing} />
+        <Appearance theme={theme} />
+        <MusicCard music={music} />
       </section>
     )
   } else if (tab === 'me') {
@@ -382,6 +384,7 @@ function Diary({ profile, theme, onProfiles, onStopFollowing }) {
         familyOn={!readOnly && !!fam.sharing}
         onDoctors={() => { setTab('doctor'); window.scrollTo(0, 0) }}
         topSlot={fam.sharing ? <FollowersCard followers={fam.followers} onInvite={inviteFamily} /> : null}
+        musicSlot={<MusicCard music={music} />}
         familySlot={<div id="family-sharing"><FamilySharing fam={fam} name={settings.name} toast={toast} alertsKey={`${KEYS.sync}.ownerAlerts`}
           onShareCode={inviteFamily} />
           <CuffCard fam={fam} readings={readings} toast={toast}
@@ -422,7 +425,7 @@ function Diary({ profile, theme, onProfiles, onStopFollowing }) {
     <>
       <div className={`scene-root relative min-h-dvh bg-paper print:hidden scene-${sceneKey} ${SCENES[sceneKey].dark ? 'scene-dark' : ''}`}>
         <Scenery scene={sceneKey} tall={tab === 'today' && !screen} />
-        <Header name={settings.name} onProfiles={onProfiles} dark={theme.dark} onAppearance={() => setSheet({ type: 'appearance' })} muted={music.muted} onMute={music.toggle}
+        <Header name={settings.name} onProfiles={onProfiles} dark={theme.dark} onAppearance={() => setSheet({ type: 'appearance' })}
           onShare={tab === 'today' && !screen ? () => setSheet({ type: 'share' }) : undefined}
           onHome={tab === 'today' && !screen ? undefined : () => { setSheet(null); goHome(); window.scrollTo(0, 0) }}
           shared={readOnly} />

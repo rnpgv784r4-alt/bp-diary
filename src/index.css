@@ -51,11 +51,11 @@
 
 /* Night: deep soft navy page, muted teal panels, warm cream text. Gentle, never bright or harsh. */
 .dark, .dark .scene-root {
-  --c-paper: #1e1830;       /* soft dark violet, not black */
-  --c-card: #2a2340;        /* night card: muted violet */
-  --c-sunk: #352c4e;
-  --c-ink: #f7f1e8;         /* warmer cream for easier reading */
-  --c-ink-soft: #e0d6c8;    /* brighter secondary text */
+  --c-paper: #131e28;       /* deep soft navy, not black (matches the night painting) */
+  --c-card: #1b2a35;        /* night card: navy with a hint of teal */
+  --c-sunk: #233541;
+  --c-ink: #f7f1e8;         /* warm cream: 15:1 on the page, 13:1 on cards */
+  --c-ink-soft: #e0d6c8;    /* 12:1 on the page, 10.5:1 on cards */
   --c-line: #31444f;
   --c-line-strong: #8fa3a8;
   --c-brand: #2f6b66;       /* muted teal button, white label 6.1:1 */
@@ -188,7 +188,7 @@
 
 /* Pressure numerals: fluid 68–88px (about 51–66pt) at default text size, growing with text enlargement */
 /* capped at 17.5vw so the pair always fits on screen, even at 200% text */
-.bp-hero { font-size: min(clamp(2.8rem, 2rem + 5vw, 3.6rem), 14vw); line-height: 1; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.bp-hero { font-size: min(clamp(3.4rem, 2.4rem + 7vw, 4.2rem), 17vw); line-height: 1; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; white-space: nowrap; } /* ≥56pt, one line */
 
 /* Evening blessing scene (always dark) */
 /* Big page titles: large, but never wider than the screen */
@@ -253,17 +253,17 @@
 .mist { position: absolute; left: 0; right: 0; top: 46%; bottom: 0; overflow: hidden; }
 .mist-layer { position: absolute; top: 0; bottom: 0; left: -100%; width: 200%; background-repeat: repeat-x; background-size: 50% 100%;
   will-change: transform; animation: mist-drift 110s linear infinite; }
-.mist-a { opacity: .65;
+.mist-a { opacity: .5;
   background-image:
     radial-gradient(ellipse 34% 16% at 18% 42%, rgba(255,255,255,.55), transparent 70%),
     radial-gradient(ellipse 28% 12% at 62% 58%, rgba(255,255,255,.45), transparent 70%),
     radial-gradient(ellipse 22% 10% at 88% 36%, rgba(255,255,255,.35), transparent 70%); }
-.mist-b { opacity: .45; animation-duration: 170s; top: 12%;
+.mist-b { opacity: .35; animation-duration: 170s; top: 12%;
   background-image:
     radial-gradient(ellipse 40% 14% at 35% 50%, rgba(255,255,255,.5), transparent 72%),
     radial-gradient(ellipse 26% 11% at 80% 64%, rgba(255,255,255,.4), transparent 70%); }
-.scene-dark .mist-a { opacity: .4; }
-.scene-dark .mist-b { opacity: .28; }
+.scene-dark .mist-a { opacity: .28; }
+.scene-dark .mist-b { opacity: .2; }
 @keyframes mist-drift { from { transform: translateX(0); } to { transform: translateX(50%); } }
 /* Clouds: thin warm wisps drifting very slowly across the upper sky (sunrise, morning, afternoon, evening only).
    Same seamless loop as the mist, slower still: one screen every 4–6 minutes. */
@@ -293,7 +293,7 @@
 /* Words on the softer, faded lower part of the painting: page ink with a page-colored halo */
 .on-fade { color: var(--c-ink); text-shadow: 0 0 18px var(--c-paper), 0 0 6px var(--c-paper), 0 0 2px var(--c-paper); }
 /* Frosted panel for the reading that sits over the lake */
-.glass { background: color-mix(in srgb, var(--c-card) 78%, transparent); -webkit-backdrop-filter: blur(16px) saturate(1.15); backdrop-filter: blur(16px) saturate(1.15); }
+.glass { background: color-mix(in srgb, var(--c-card) 86%, transparent); -webkit-backdrop-filter: blur(14px) saturate(1.12); backdrop-filter: blur(14px) saturate(1.12); }
 /* Other screens: the page title starts where the short painting fades into the page */
 .main-below-art { padding-top: max(1.25rem, calc(clamp(9.5rem, 24svh, 12.5rem) - 5.4rem)); }
 

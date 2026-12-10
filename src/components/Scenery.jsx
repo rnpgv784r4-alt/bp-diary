@@ -25,7 +25,9 @@ export default function Scenery({ scene, tall }) {
           className={`scenery-img ${SCENES[k].drop ? 'scenery-drop' : ''} ${shown.length > 1 && i === shown.length - 1 ? 'scenery-in' : ''}`}
           style={{ objectPosition: `${SCENES[k].x} ${SCENES[k].y || '62%'}`,
             // A painting with a "drop" sits a little lower, under an extension of its own night sky, so the moon clears the header
-            ...(SCENES[k].drop ? { top: SCENES[k].drop, height: `calc(100% - ${SCENES[k].drop})` } : null) }} />
+            ...(SCENES[k].drop ? { top: SCENES[k].drop, height: `calc(100% - ${SCENES[k].drop})` } : null),
+            // Today can set the painting's exact size, so the whole moon sits between the title and the card
+            ...(tall && SCENES[k].tall ? { top: `calc(${SCENES[k].tall.top} + env(safe-area-inset-top))`, height: SCENES[k].tall.height, objectPosition: `${SCENES[k].tall.x} ${SCENES[k].tall.y || "50%"}` } : null) }} />
       ))}
       {/* Slow cloud wisps only where the painting has a daytime sky (sunrise, morning, afternoon, evening) */}
       {CLOUDY.has(scene) && (

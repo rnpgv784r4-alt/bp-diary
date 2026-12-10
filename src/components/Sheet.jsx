@@ -3,7 +3,7 @@ import { CloseIcon } from './Icons.jsx'
 import { iconBtn } from './ui.js'
 
 /** Bottom sheet used for appearance, sharing, recipe details, and reading details.
- *  Swipe left, right, or down to close. */
+ *  Swipe down from the top to close. */
 export default function Sheet({ title, onClose, children, labelId = 'sheet-h' }) {
   const ref = useRef(null)
   const back = useRef(null)
@@ -25,7 +25,9 @@ export default function Sheet({ title, onClose, children, labelId = 'sheet-h' })
 
   const onTouchStart = (e) => {
     const t = e.touches[0]
-    start.current = { x: t.clientX, y: t.clientY }
+    // Only a swipe that starts on plain sheet content, with the sheet scrolled to the top, can close it.
+    const busy = e.target.closest?.('input, textarea, select, canvas, [data-no-swipe]')
+    start.current = busy || (panel.current?.scrollTop || 0) > 0 ? null : { x: t.clientX, y: t.clientY }
   }
   const onTouchEnd = (e) => {
     if (!start.current) return
@@ -33,9 +35,8 @@ export default function Sheet({ title, onClose, children, labelId = 'sheet-h' })
     const dx = t.clientX - start.current.x
     const dy = t.clientY - start.current.y
     start.current = null
-    // Swipe left, right, or down to close
-    if (Math.abs(dx) > 80 && Math.abs(dx) > Math.abs(dy)) close.current()
-    else if (dy > 90 && Math.abs(dy) > Math.abs(dx)) close.current()
+    // Swipe down to close (sideways swipes are left alone: they move sliders and markers)
+    if (dy > 110 && Math.abs(dy) > Math.abs(dx) * 1.5) close.current()
   }
 
   return (

@@ -635,7 +635,7 @@ function CoverSheet({ original, onScan, onRetake, onClose }) {
         {/* The frame doesn't scroll; the photo inside it does when zoomed. The marker and the size slider sit
             on the frame, so they stay put under her finger at any zoom (Lee, Dec 7: at 150% the marker
             was drawn too high, hidden behind the pop-up). */}
-        <div ref={frameRef} className="relative" style={base ? { width: base.w, height: base.h } : undefined}>
+        <div ref={frameRef} data-no-swipe className="relative" style={base ? { width: base.w, height: base.h } : undefined}>
         <div ref={viewRef} data-testid="cover-view" className="relative touch-none select-none overflow-hidden rounded-2xl border-2 border-line"
           style={base ? { width: base.w, height: base.h, WebkitTouchCallout: 'none', WebkitUserSelect: 'none' } : { WebkitTouchCallout: 'none', WebkitUserSelect: 'none' }}>
           <div ref={areaRef}

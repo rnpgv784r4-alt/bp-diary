@@ -236,7 +236,10 @@ CHECKS = [
     ('Scenery: afternoon painting', 'lib/scene.js', "return 'afternoon'"),
     ('Today: one tinted reading card, status, one button; the rest in a "More for today" fold', C + 'TodayView.jsx', 'title="More for today"'),
     ('Today: reading, plain status line and the main button in one card', C + 'TodayView.jsx', 'data-testid="reading-card"'),
-    ('Night painting: open sky and large moon, set below the title', 'lib/scene.js', "drop: '21%'"),
+    ('Night painting: open sky and large moon, set below the title', 'lib/scene.js', "drop: '18%'"),
+    ('Header: "Shared" tag when viewing a family member', C + 'Header.jsx', '>Shared</span>'),
+    ('Music: off until she turns it on, in Me', C + 'Music.jsx', "!== '0'"),
+    ('Sheets: swipe down from the top to close', C + 'Sheet.jsx', 'dy > 110'),
     ('Nav order: Today, History, Meals, Doctor, Me', 'App.jsx', "label: 'Meals', Icon: BowlIcon },\n  { id: 'doctor'"),
 ]
 

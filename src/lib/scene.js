@@ -13,7 +13,8 @@ export const SCENES = {
   evening: { src: './scenes/evening.webp', x: '76%', dark: false },   // golden hour, sun low on the right
   'early-dusk': { src: './scenes/early-dusk.webp', x: '50%', dark: false },
   'late-dusk': { src: './scenes/late-dusk.webp', x: '76%', dark: true },
-  night: { src: './scenes/night.webp', x: '84%', dark: true, drop: '18%', sky: '#09172a' },   // open sky, large gentle moon; set lower so the moon clears the title
+  night: { src: './scenes/night.webp', x: '84%', dark: true, drop: '18%', sky: '#09172a',
+    tall: { top: '6.4rem', height: '11rem', x: '50%', y: '0%' } },  // on Today: the whole moon shows, beside and below the title, above the card   // open sky, large gentle moon; set lower so the moon clears the title
 }
 
 const LAT = 38.6 * Math.PI / 180
