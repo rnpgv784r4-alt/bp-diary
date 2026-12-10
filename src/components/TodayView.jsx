@@ -124,7 +124,7 @@ export default function TodayView({
 
       {/* The reading card sits where the painting fades out, so it belongs to the scene:
           the reading, its status in plain words, and the one main button */}
-      <div className="glass mt-[clamp(2.5rem,13svh,8rem)] rounded-[32px] px-4 pb-4 pt-4 elev" data-testid="reading-card">
+      <div className="glass mt-[clamp(3rem,16svh,9rem)] rounded-[36px] px-5 pb-5 pt-5 elev shadow-lg" data-testid="reading-card">
         {last ? (
           <button type="button" onClick={() => onOpenReading(last)} data-testid="latest-reading"
             aria-label={`Latest reading: ${last.sys} over ${last.dia} millimeters of mercury, ${cat.label}, ${whenLabel(last, now)}. Show details.`}
