@@ -373,7 +373,6 @@ function Diary({ profile, theme, onProfiles, onStopFollowing }) {
       <section aria-labelledby="me-h">
         <h1 id="me-h" tabIndex={-1} className="mb-4 text-2xl font-extrabold">{settings.name || 'Family member'}</h1>
         <FamilySharing fam={fam} name={settings.name} toast={toast} onStopFollowing={onStopFollowing} />
-        <Appearance theme={theme} />
       </section>
     )
   } else if (tab === 'me') {

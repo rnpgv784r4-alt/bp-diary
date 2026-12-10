@@ -5,7 +5,6 @@ import { fmtClock } from '../lib/dates.js'
 import { mergeSettings } from '../lib/storage.js'
 import { btnPrimary, btnSecondary, card, field } from './ui.js'
 import { isShared, passage, sharePassage, toggleShared } from '../lib/verseShare.js'
-import Appearance from './Appearance.jsx'
 
 const textCls =
   'min-h-14 w-full rounded-2xl border-2 border-field-line bg-field px-4 text-xl font-semibold text-ink focus:border-accent focus:outline-none focus:ring-4 focus:ring-accent/20'
@@ -65,7 +64,6 @@ export default function Settings({ settings, setSettings, readings, setReadings,
       <h1 id="me-h" tabIndex={-1} className="mb-4 text-2xl font-extrabold">Me</h1>
       {topSlot}
 
-      {theme && <Appearance theme={theme} />}
 
       <form onSubmit={save} className={`${card} mb-5 space-y-4`}>
         <div>
