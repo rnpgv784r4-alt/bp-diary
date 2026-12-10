@@ -628,13 +628,15 @@ const RECIPE_TOOL = {
               items: {
                 type: 'object',
                 properties: {
-                  item: { type: 'string' }, amount: { type: 'string' },
+                  item: { type: 'string' },
+                  amount: { type: 'string', description: 'Exact measured amount with a unit, e.g. "1 tbsp", "½ cup", "4 oz", "1 medium", "⅛ tsp". Never blank, "some", "to taste" or "as needed".' },
                   price: { type: 'number', description: 'Typical U.S. supermarket price in dollars of the smallest package that covers this amount (e.g. a can of beans 1.09).' },
                 },
                 required: ['item', 'amount', 'price'],
               },
             },
-            steps: { type: 'array', items: { type: 'string' } },
+            steps: { type: 'array', items: { type: 'string' }, description: 'Each step says the exact amount whenever it uses an ingredient, e.g. "Toss with 1 tbsp olive oil", never "half the oil".' },
+            photoQuery: { type: 'string', description: '2 to 4 plain words naming the dish for a stock photo search, e.g. "turkey chili" or "baked salmon". No brand names.' },
           },
           required: ['title', 'summary', 'servings', 'minutes', 'sodiumMg', 'carbsG', 'fatG', 'satFatG', 'cholMg', 'fiberG', 'sugarG', 'addedSugarG', 'proteinG', 'ingredients', 'steps'],
         },
@@ -700,6 +702,7 @@ export function recipePrompt(meds = [], have = [], { plan = 'none', conditions =
     'Use only ingredients sold in an ordinary U.S. supermarket. Say "no salt added", "unsalted" or "low sodium" for canned goods, broth and nuts. Avoid soy sauce, bouillon, cured or deli meats, pickles, cheese-heavy dishes and seasoning blends that contain salt. Never use licorice.',
     'Give each ingredient an estimated price (typical U.S. supermarket price of the package she would buy).',
     `Give careful per-serving Nutrition Facts estimates from typical U.S. nutrition data: total fat, saturated fat (keep it under ${SAT_FAT_LIMIT - 1} g), cholesterol, fiber, total sugars, added sugars and protein, along with sodium and carbohydrate.${conditions.includes('diabetes') ? ' With diabetes, keep added sugars under 6 g per serving.' : ''}`,
+    'Measure everything: give every ingredient an exact amount with a unit (for pepper and spices too, e.g. "⅛ tsp black pepper"; never "to taste" or "some"), and say those amounts in the steps ("Stir in ½ cup no-salt-added tomatoes"), never "half the oil" or "the rest".',
     'Keep steps simple, 3 to 6 steps, at most 8 ingredients, 45 minutes or less, and big-print friendly (short sentences).',
     ...conditions.map((c) => DIET_PROMPTS[c]).filter(Boolean),
     allergies.length || other.length ? `She is allergic to: ${[...allergies.map((a) => ALLERGY_NAMES[a]).filter(Boolean), ...other].join(', ')}. Never include these, even as a garnish or option.` : '',
@@ -779,12 +782,55 @@ export function cleanRecipes(input, meds = [], { conditions = [], allergies = []
       servings: Math.min(12, Math.max(1, Math.round(Number(r?.servings) || 2))),
       minutes: Math.min(240, Math.max(5, Math.round(Number(r?.minutes) || 30))),
       sodiumMg, carbsG, ...facts, ingredients, steps,
+      ...(photoQueryOf(r?.photoQuery) ? { photoQuery: photoQueryOf(r.photoQuery) } : {}),
     })
   }
   return out.slice(0, max)
 }
 
 export const SAT_FAT_LIMIT = 5
+
+// ------------------------------------------------------------ meal photos ----
+// Public-domain photos only (CC0 or public domain mark), found through Openverse. No photo is better than a wrong one.
+const OPENVERSE = () => Deno.env.get('OPENVERSE_URL') || 'https://api.openverse.org/v1/images/'
+export const photoQueryOf = (v) => String(v ?? '').toLowerCase().replace(/[^a-z\s'-]/g, ' ').replace(/\s+/g, ' ').trim().split(' ').slice(0, 4).join(' ').slice(0, 40)
+
+/** Picks the first public-domain photo whose title or tags name the dish (the last word, e.g. "chili"). */
+export function pickPhoto(results, query) {
+  const words = photoQueryOf(query).split(' ').filter((w) => w.length >= 3)
+  const dish = words[words.length - 1]
+  if (!dish) return null
+  const stem = dish.replace(/(es|s)$/, '')
+  for (const r of Array.isArray(results) ? results : []) {
+    if (!['cc0', 'pdm'].includes(String(r?.license || '').toLowerCase())) continue
+    const thumb = String(r?.thumbnail || '')
+    if (!/^https:\/\/api\.openverse\.org\/v1\/images\/[0-9a-f-]{36}\/thumb\/$/.test(thumb)) continue
+    const text = [r?.title, ...(Array.isArray(r?.tags) ? r.tags.map((t) => t?.name) : [])].join(' ').toLowerCase()
+    if (!text.includes(stem)) continue
+    const page = String(r?.foreign_landing_url || '')
+    return {
+      src: thumb,
+      ...(/^https:\/\//.test(page) ? { page: page.slice(0, 300) } : {}),
+      license: String(r.license).toLowerCase(),
+    }
+  }
+  return null
+}
+
+async function handlePhoto(body) {
+  const q = photoQueryOf(body?.query)
+  if (!q || q.length < 3) return reply(400, { error: 'bad request' })
+  const url = `${OPENVERSE()}?q=${encodeURIComponent(q)}&license=cc0,pdm&category=photograph&mature=false&page_size=12`
+  try {
+    const r = await fetch(url, { headers: { Accept: 'application/json', 'User-Agent': 'BPDiary/1.0 (meal photos)' }, signal: AbortSignal.timeout(15_000) })
+    if (!r.ok) { console.error('photo search status', r.status); return reply(502, { error: 'failed' }) }
+    const data = await r.json()
+    return reply(200, { ok: true, photo: pickPhoto(data?.results, q) })
+  } catch (e) {
+    console.error('photo search failed', String(e?.message || e).slice(0, 200))
+    return reply(502, { error: 'failed' })
+  }
+}
 export const ADDED_SUGAR_LIMIT_DIABETES = 8
 const FACT_MAX = { fatG: 150, satFatG: 60, cholMg: 1500, fiberG: 80, sugarG: 200, addedSugarG: 100, proteinG: 200 }
 /** The six extra Nutrition Facts, rounded (grams to 0.5, mg to 5); missing or odd values are left out. */
@@ -1498,6 +1544,7 @@ export async function handle(req) {
 
     if (body?.action === 'review') return await handleReview(body)
     if (body?.action === 'facts') return await handleFacts(body)
+    if (body?.action === 'photo') return await handlePhoto(body)
     if (body?.action === 'diet') {
       return await handleDiet(body)
     }

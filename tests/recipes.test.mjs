@@ -266,3 +266,23 @@ import { cleanFacts, cleanFactsRecipes, factsPrompt } from '../supabase/function
   assert.doesNotMatch(recipePrompt([], [], { craving: "chili" }), /for chili|for pizza/)
   console.log('craving search prompt: passed')
 }
+
+// ---- measurements and meal photos ----
+import { pickPhoto, photoQueryOf } from '../supabase/functions/notify-family/index.ts'
+{
+  const p = recipePrompt([], [], { meal: 'lunch' })
+  assert.match(p, /Measure everything: give every ingredient an exact amount/)
+  assert.match(p, /never "half the oil"/)
+  assert.equal(photoQueryOf('Turkey Chili!! (lean)'), 'turkey chili lean')
+  const id = '0123abcd-0123-4567-89ab-0123456789ab'
+  const thumb = `https://api.openverse.org/v1/images/${id}/thumb/`
+  const good = { license: 'cc0', thumbnail: thumb, title: 'Bowl of chili', tags: [], foreign_landing_url: 'https://commons.wikimedia.org/x' }
+  assert.deepEqual(pickPhoto([good], 'turkey chili'), { src: thumb, page: 'https://commons.wikimedia.org/x', license: 'cc0' })
+  assert.equal(pickPhoto([{ ...good, license: 'by' }], 'turkey chili'), null, 'only public domain')
+  assert.equal(pickPhoto([{ ...good, title: 'Red peppers', tags: [{ name: 'pepper' }] }], 'turkey chili'), null, 'must name the dish')
+  assert.equal(pickPhoto([{ ...good, thumbnail: 'https://evil.example/x.jpg' }], 'turkey chili'), null, 'only Openverse thumbnails')
+  assert.ok(pickPhoto([{ ...good, title: 'Supper', tags: [{ name: 'chilis' }] }], 'beef chilis'), 'tags count, plural ok')
+  const kept = cleanRecipes({ recipes: [{ title: 'Lean turkey chili', summary: 's', servings: 4, minutes: 40, sodiumMg: 300, carbsG: 30, fatG: 8, satFatG: 2, cholMg: 50, fiberG: 9, sugarG: 6, addedSugarG: 0, proteinG: 25, photoQuery: 'Turkey chili', ingredients: [{ item: 'Lean ground turkey', amount: '1 lb', price: 5 }, { item: 'No-salt-added kidney beans', amount: '1 can (15 oz)', price: 1 }], steps: ['Brown 1 lb turkey.'] }] }, [], {})
+  assert.equal(kept[0]?.photoQuery, 'turkey chili')
+  console.log('measurements and meal photos: passed')
+}

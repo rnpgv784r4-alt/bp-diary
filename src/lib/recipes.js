@@ -346,6 +346,7 @@ export function mealsShareOf(settings) {
     // Her own words stay on her phone, so they're taken out of each recipe's record too.
     recipes: recipesOf(settings).slice(0, 80).map((r) => (r.basis ? { ...r, basis: { ...r.basis, notes: '' } } : r)),
     favRecipes: favRecipesOf(settings).slice(0, 40),
+    recipePhotos: settings.recipePhotos && typeof settings.recipePhotos === 'object' ? settings.recipePhotos : {},
     weekPlan: (Array.isArray(settings.weekPlan) ? settings.weekPlan : []).slice(0, 20),
     // Recipes her last medicine review left out (reasons only, no medicine details beyond what family already see).
     flagged: Object.fromEntries(Object.entries(settings.medReview?.flagged || {}).slice(0, 100).map(([k, v]) => [plain(k, 80), plain(v, 160)])),
@@ -362,9 +363,26 @@ export function applySharedMeals(cur, m) {
     favRecipes: (Array.isArray(m.favRecipes) ? m.favRecipes : []).filter((x) => typeof x === 'string').map((x) => plain(x, 60)).slice(0, 40),
     recipes: (Array.isArray(m.recipes) ? m.recipes : []).slice(0, 80).map((r) => cleanRecipe(r, { ...(r?.week ? { week: plain(r.week, 10) } : {}), ...(r?.basis ? { basis: r.basis } : {}) })),
     weekPlan: (Array.isArray(m.weekPlan) ? m.weekPlan : []).filter((x) => typeof x === 'string').slice(0, 20),
+    recipePhotos: cleanPhotos(m.recipePhotos),
     medReview: { flagged: m.flagged && typeof m.flagged === 'object' && !Array.isArray(m.flagged) ? Object.fromEntries(Object.entries(m.flagged).slice(0, 100).map(([k, v]) => [plain(k, 80), plain(v, 160)])) : {} },
     store: m.store?.name ? { id: 'shared', name: plain(m.store.name, 60), address: plain(m.store.address || '', 100) } : null,
   }
+}
+
+/** Only Openverse thumbnails (public domain) are kept; anything else is dropped. */
+export function cleanPhotos(map) {
+  if (!map || typeof map !== 'object' || Array.isArray(map)) return {}
+  const out = {}
+  for (const [k, v] of Object.entries(map).slice(0, 150)) {
+    const id = plain(k, 60)
+    if (!id) continue
+    if (v === false) { out[id] = false; continue }
+    const src = String(v?.src || '')
+    if (!/^https:\/\/api\.openverse\.org\/v1\/images\/[0-9a-f-]{36}\/thumb\/$/.test(src)) continue
+    const page = String(v?.page || '')
+    out[id] = { src, ...(/^https:\/\/[^\s"<>]{3,290}$/.test(page) ? { page } : {}) }
+  }
+  return out
 }
 
 // ------------------------------------------------------------- storage ----
@@ -390,6 +408,7 @@ export function cleanRecipe(r, extra = {}) {
       })).filter((i) => i.item),
     steps: (Array.isArray(r?.steps) ? r.steps : []).slice(0, 12).map((s) => plain(s, LIMITS.step)).filter(Boolean),
     ...(MEAL_KEYS.includes(r?.meal) ? { meal: r.meal } : {}),
+    ...(plain(r?.photoQuery, 40) ? { photoQuery: plain(r.photoQuery, 40) } : {}),
     ...extra,
   }
 }

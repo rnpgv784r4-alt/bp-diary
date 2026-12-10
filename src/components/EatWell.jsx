@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react'
+import { createContext, useContext, useEffect, useId, useRef, useState } from 'react'
 import { medsOf } from '../lib/meds.js'
 import {
   ALLERGIES, CONDITIONS, PLANS, STARTER_RECIPES, planOf, cleanRecipe, dietOf, dietProblem, fetchWeeklyRecipes, findStores, groupedList, readDiet,
@@ -7,6 +7,7 @@ import {
 } from '../lib/recipes.js'
 import Fold from './Fold.jsx'
 import { reviewFlagsOf } from '../lib/medReview.js'
+import { photosOf } from '../lib/recipePhotos.js'
 import { dayKey } from '../lib/dates.js'
 import { CheckIcon, ChevronIcon, ShareIcon } from './Icons.jsx'
 import Sheet from './Sheet.jsx'
@@ -24,6 +25,9 @@ const linkBtn = 'min-h-12 w-full text-lg font-bold text-brand underline underlin
  */
 /** Typed in the search box, this gives back today's searches (asked for by Lee, Dec 9). */
 const SEARCH_RESET_WORD = 'soccer'
+
+/** Public-domain example photos, by recipe id (filled in the background; see recipePhotos.js). */
+const PhotoCtx = createContext({})
 
 export default function EatWell({ settings, setSettings, readOnly, who, creds, toast, onDoctor, picks, myFollowerId, onPick, onDropPick }) {
   const meds = medsOf(settings)
@@ -551,6 +555,7 @@ function MealsHome({ settings, setSettings, readOnly, who, creds, toast, meds, r
   }
 
   return (
+    <PhotoCtx.Provider value={photosOf(settings)}>
     <section aria-labelledby="eat-h">
       <h1 id="eat-h" tabIndex={-1} className="m-0 text-2xl font-extrabold">Meals</h1>
       <p className="m-0 mt-1 text-lg">
@@ -741,10 +746,12 @@ function MealsHome({ settings, setSettings, readOnly, who, creds, toast, meds, r
           onRemove={!readOnly && !open.starter && !open.fromKitchen && open.id !== 'week' && !weekIds.includes(open.id) ? () => remove(open) : null} />
       )}
     </section>
+    </PhotoCtx.Provider>
   )
 }
 
 function RecipeList({ list, onOpen, badge, isFav, onStar, newWeek, suggestedBy, starWord = 'Add to Favorites' }) {
+  const photos = useContext(PhotoCtx)
   if (!list.length) return null
   return (
     <ul className="m-0 list-none space-y-3 p-0">
@@ -755,6 +762,10 @@ function RecipeList({ list, onOpen, badge, isFav, onStar, newWeek, suggestedBy, 
           <li key={r.id} className="overflow-hidden rounded-3xl border border-line bg-card elev">
             <button type="button" onClick={() => onOpen(r)}
               className="flex w-full items-center gap-3 p-4 text-left transition active:scale-[.98]">
+              {photos[r.id]?.src && (
+                <img src={photos[r.id].src} alt="" loading="lazy" decoding="async" data-testid="recipe-thumb"
+                  className="size-20 shrink-0 self-start rounded-2xl bg-line object-cover" onError={(e) => { e.currentTarget.style.display = 'none' }} />
+              )}
               <span className="min-w-0 flex-1">
                 {tag && <span className="mb-1 block text-base font-extrabold text-brand">{tag}</span>}
                 <span className="block text-xl font-extrabold [overflow-wrap:anywhere]">{r.title}</span>
@@ -783,6 +794,7 @@ function RecipeList({ list, onOpen, badge, isFav, onStar, newWeek, suggestedBy, 
 
 function RecipeSheet({ recipe: r, store, note, toast, onClose, fav, onFav, suggested, onRemove, creds, itemState, onHave, inWeek, onWeek, basis }) {
   const isWeek = r.id === 'week'
+  const photo = useContext(PhotoCtx)[r.id]
   const shopId = useId()
   const cookId = useId()
   const jump = (id) => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
@@ -815,6 +827,15 @@ function RecipeSheet({ recipe: r, store, note, toast, onClose, fav, onFav, sugge
 
   return (
     <Sheet title={r.title} onClose={onClose} labelId="recipe-sheet-h">
+      {!isWeek && photo?.src && (
+        <figure className="m-0 mb-3" data-testid="recipe-photo">
+          <img src={photo.src} alt={`A dish like ${r.title}`} decoding="async" className="aspect-[4/3] w-full rounded-2xl bg-line object-cover"
+            onError={(e) => { e.currentTarget.parentElement.style.display = 'none' }} />
+          <figcaption className="mt-1 text-sm text-ink-soft">
+            Example photo, not this exact recipe. Public domain{photo.page ? <> (<a href={photo.page} target="_blank" rel="noopener noreferrer" className="underline">source</a>)</> : ''}.
+          </figcaption>
+        </figure>
+      )}
       {r.summary && <p className="m-0 text-lg">{r.summary}</p>}
       {!isWeek && <p className="m-0 mt-2 text-lg font-bold">
         About {r.sodiumMg} mg sodium{r.carbsG != null && ` · ${r.carbsG} g carbs`} per serving · Serves {r.servings} · {r.minutes} min
@@ -858,7 +879,7 @@ function RecipeSheet({ recipe: r, store, note, toast, onClose, fav, onFav, sugge
                     <span className="min-w-0 flex-1">
                       <span className={`block ${have ? 'line-through' : 'font-bold'}`}>{i.item}</span>
                       <span className="block text-base text-ink-soft">
-                        {have ? 'I have it' : [i.amount, lp?.aisle, lp?.sale ? 'On sale' : ''].filter(Boolean).join(' · ')}
+                        {(have ? ['I have it', i.amount] : [i.amount, lp?.aisle, lp?.sale ? 'On sale' : '']).filter(Boolean).join(' · ')}
                       </span>
                     </span>
                     {pr > 0 && (
