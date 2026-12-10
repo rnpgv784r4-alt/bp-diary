@@ -141,7 +141,7 @@ export default function ReadingForm({ initialSession, lastReading, editing, init
                 <button key={t.id} type="button" aria-pressed={on} onClick={() => toggleTag(t.id)}
                   className={`inline-flex min-h-14 items-center gap-2 rounded-full border-2 px-5 text-lg font-bold transition duration-200 ease-out active:scale-95 ${
                     on
-                      ? 'border-brand bg-brand text-on-brand ring-4 ring-accent/25'
+                      ? 'border-brand-ink bg-brand text-on-brand ring-4 ring-accent/25'
                       : 'border-line-strong bg-card text-ink'
                   }`}>
                   <span aria-hidden="true" className="flex size-6 items-center justify-center">

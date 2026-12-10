@@ -43,7 +43,7 @@ export default function InstallPrompt() {
       <div className="flex gap-3">
         {deferred && (
           <button type="button" onClick={async () => { deferred.prompt(); await deferred.userChoice; setDeferred(null); setHidden(true) }}
-            className="flex min-h-12 flex-1 items-center justify-center rounded-2xl border-[3px] border-brand bg-brand px-4 font-extrabold text-on-brand">
+            className="flex min-h-12 flex-1 items-center justify-center rounded-2xl border-[3px] border-brand-ink bg-brand px-4 font-extrabold text-on-brand">
             Install App
           </button>
         )}

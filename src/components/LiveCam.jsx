@@ -99,7 +99,7 @@ export default function LiveCam({ active, onShot, onPick }) {
       )}
 
       {active && state === 'ask' && (
-        <div className="rounded-2xl border-2 border-brand bg-card p-4" role="dialog" aria-labelledby="cam-ask-h" data-testid="live-cam-ask">
+        <div className="rounded-2xl border-2 border-brand-ink bg-card p-4" role="dialog" aria-labelledby="cam-ask-h" data-testid="live-cam-ask">
           <p id="cam-ask-h" className="m-0 text-xl font-extrabold">BP Diary wants to use your camera</p>
           <p className="m-0 mt-1 text-lg">To read the label on your pill bottle.</p>
           <div className="mt-3 space-y-3">

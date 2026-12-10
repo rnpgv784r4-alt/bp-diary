@@ -108,7 +108,7 @@ export default function DoctorReport({ readings, settings, toast, doctorsSlot })
         {RANGES.map((r) => (
           <button key={r.days} type="button" aria-pressed={days === r.days} onClick={() => setDays(r.days)}
             className={`min-h-12 rounded-2xl border-[3px] font-extrabold ${
-              days === r.days ? 'border-brand bg-brand text-on-brand' : 'border-line bg-card text-ink'
+              days === r.days ? 'border-brand-ink bg-brand text-on-brand' : 'border-line bg-card text-ink'
             }`}>
             {r.label}
           </button>

@@ -221,6 +221,19 @@ CHECKS = [
     ('Meals: family can suggest favorites', C + 'EatWell.jsx', 'Suggested by'),
     ('Family recipe suggestions synced', 'lib/sync.js', "rpc('pick_recipe'"),
     ('Server SQL: pick_recipe and owner_drop_pick', '../supabase/schema.sql', 'create or replace function public.owner_drop_pick'),
+    # Watercolor redesign (Dec 10, 2026)
+    ('Scenery: watercolor painting by time of day', 'lib/scene.js', 'export function sceneAt'),
+    ('Scenery: mist drifts, pauses in background and with Reduce Motion', 'index.css', '.app-hidden .mist-layer'),
+    ('Today: BP Diary serif title on the painting', C + 'TodayView.jsx', 'BP Diary</p>'),
+    ('Today: Begin morning/evening reading', C + 'TodayView.jsx', 'data-testid="begin-reading"'),
+    ('Guided reading: Sit quietly timer, I\'m ready, then the form', 'App.jsx', "type: 'rest'"),
+    ('Guided reading: I\'m ready turns on after the timer', C + 'RestFirst.jsx', 'disabled={!done}'),
+    ('Status chips: color + word + icon', C + 'StatusChip.jsx', 'PATHS[name]'),
+    ('History: day groups open and close (newest open)', C + 'HistoryView.jsx', 'function DayGroup'),
+    ('No pulsing: Due now dot is still', C + 'TodayView.jsx', '<span className="size-2.5 rounded-full bg-due"'),
+    ('Scenery: slow cloud wisps in daytime skies only', C + 'Scenery.jsx', "new Set(['sunrise', 'morning', 'evening'])"),
+    ('Scenery: clouds stop with Reduce Motion', 'index.css', '.mist-layer, .cloud-layer { animation: none'),
+    ('Nav order: Today, History, Meals, Doctor, Me', 'App.jsx', "label: 'Meals', Icon: BowlIcon },\n  { id: 'doctor'"),
 ]
 
 fails = 0

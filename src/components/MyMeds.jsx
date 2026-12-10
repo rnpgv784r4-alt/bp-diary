@@ -142,7 +142,7 @@ export default function MyMeds({ settings, setSettings, toast, readOnly, who, sc
                     className="-my-2 flex min-h-12 min-w-0 flex-1 items-center gap-2 bg-transparent py-2 text-left">
                     <span className="min-w-0 flex-1">
                       {title}
-                      <span className="mt-1 flex items-center gap-1 text-base font-bold text-brand">
+                      <span className="mt-1 flex items-center gap-1 text-base font-bold text-brand-ink">
                         <span className={`inline-flex transition-transform ${open ? 'rotate-90' : ''}`} aria-hidden="true"><ChevronIcon size={18} /></span>
                         {open ? 'Less' : 'More details'}
                       </span>
@@ -152,7 +152,7 @@ export default function MyMeds({ settings, setSettings, toast, readOnly, who, sc
                 {!readOnly && (
                   <button type="button" onClick={() => setEditing({ med: m, scanned: false, unreadable: [], photo: null })}
                     aria-label={`Edit ${m.name || 'medicine'}`}
-                    className="-mr-2 flex size-12 shrink-0 items-center justify-center text-brand">
+                    className="-mr-2 flex size-12 shrink-0 items-center justify-center text-brand-ink">
                     <PencilIcon size={24} />
                   </button>
                 )}
@@ -169,7 +169,7 @@ export default function MyMeds({ settings, setSettings, toast, readOnly, who, sc
                     tel
                       ? (
                         <a href={tel} aria-label={`Call ${m.pharmacy || 'the pharmacy'} at ${m.pharmacyPhone}`}
-                          className="mt-3 flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl border-2 border-brand px-3 text-[min(1.15rem,5.2vw)] font-extrabold text-brand transition active:scale-[.98]">
+                          className="mt-3 flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl border-2 border-brand-ink px-3 text-[min(1.15rem,5.2vw)] font-extrabold text-brand-ink transition active:scale-[.98]">
                           <PhoneIcon size={22} />
                           <span className="min-w-0 text-center [overflow-wrap:anywhere]">Call pharmacy <span className="tabular-nums">{m.pharmacyPhone}</span></span>
                         </a>
@@ -306,7 +306,7 @@ function MedSheet({ med, isNew, scanned, covered, unreadable, photo, doctors, on
                   {names.map((n) => (
                     <button key={n} type="button" onClick={() => setM((x) => ({ ...x, prescriber: n }))}
                       aria-pressed={m.prescriber === n}
-                      className={`min-h-12 rounded-2xl border-2 px-3 text-lg font-bold ${m.prescriber === n ? 'border-brand bg-brand text-on-brand' : 'border-line bg-paper text-ink'}`}>
+                      className={`min-h-12 rounded-2xl border-2 px-3 text-lg font-bold ${m.prescriber === n ? 'border-brand-ink bg-brand text-on-brand' : 'border-line bg-paper text-ink'}`}>
                       {n}
                     </button>
                   ))}
@@ -317,7 +317,7 @@ function MedSheet({ med, isNew, scanned, covered, unreadable, photo, doctors, on
         })}
         <button type="submit" className={btnPrimary} disabled={!ok}>Next: check it</button>
         {!isNew && (
-          <button type="button" onClick={() => onRemove(m)} className="min-h-12 w-full text-lg font-bold text-brand underline underline-offset-4">
+          <button type="button" onClick={() => onRemove(m)} className="min-h-12 w-full text-lg font-bold text-brand-ink underline underline-offset-4">
             Remove this medicine
           </button>
         )}
@@ -588,7 +588,7 @@ function CoverSheet({ original, onScan, onRetake, onClose }) {
     <Sheet title="Hide private info" onClose={() => setAsk(true)} labelId="cover-sheet-h">
       {/* The X (or a tap outside) asks first, so closing never throws the photo away by accident. */}
       {ask && (
-        <div className="mb-3 rounded-2xl border-2 border-brand bg-card p-3" role="alertdialog" aria-label="Stop scanning?" data-testid="stop-ask">
+        <div className="mb-3 rounded-2xl border-2 border-brand-ink bg-card p-3" role="alertdialog" aria-label="Stop scanning?" data-testid="stop-ask">
           <p className="m-0 text-lg font-bold">Stop scanning? This photo won&rsquo;t be used.</p>
           <div className="mt-3 space-y-3">
             <button type="button" className={btnPrimary} onClick={() => setAsk(false)}>Keep going</button>
@@ -712,7 +712,7 @@ function CoverSheet({ original, onScan, onRetake, onClose }) {
         {/* The helper bubble: sits just above the marker's tip, where her finger can't block it.
             First "aim", with a bar that fills over AIM_MS, then "Go". */}
         {touch && mode === 'mark' && (
-          <div ref={bubbleRef} className="pointer-events-none absolute z-20 rounded-2xl border-2 border-brand bg-white px-3 py-2 text-ink shadow-lg"
+          <div ref={bubbleRef} className="pointer-events-none absolute z-20 rounded-2xl border-2 border-brand-ink bg-card px-3 py-2 text-ink shadow-lg"
             style={bubbleSpot()} data-testid="aim-bubble" role="status">
             {aiming ? (
               <>
@@ -745,7 +745,7 @@ function CoverSheet({ original, onScan, onRetake, onClose }) {
           <button type="button" className={`${btnSecondary} whitespace-nowrap !px-2`} onClick={() => { setStrokes((l) => l.slice(0, -1)); setSel(n - 2) }} disabled={n === 0}>Undo</button>
           <button type="button" className={`${btnSecondary} whitespace-nowrap !px-2`} onClick={() => { setStrokes([]); setSel(-1) }} disabled={n === 0}>Start over</button>
         </div>
-        <button type="button" onClick={onRetake} className="min-h-12 w-full text-lg font-bold text-brand underline underline-offset-4">
+        <button type="button" onClick={onRetake} className="min-h-12 w-full text-lg font-bold text-brand-ink underline underline-offset-4">
           Take another photo
         </button>
       </div>

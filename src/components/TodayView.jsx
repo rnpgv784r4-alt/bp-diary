@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import StatusChip from './StatusChip.jsx'
 import { CATEGORIES, categorize } from '../lib/bpCategories.js'
 import { TRANSLATION, nkjvLink } from '../data/verses.js'
 import { sharePassage } from '../lib/verseShare.js'
@@ -11,9 +12,8 @@ import BreathingCard from './BreathingCard.jsx'
 import FamilyAlerts from './FamilyAlerts.jsx'
 import { ReactionBar, ReactionChips } from './Reactions.jsx'
 import InstallPrompt from './InstallPrompt.jsx'
-import SceneArt from './SceneArt.jsx'
 import SyncBadge from './SyncBadge.jsx'
-import { btnPrimary } from './ui.js'
+import { btnPrimary, btnSecondary } from './ui.js'
 
 const SESSION = { morning: 'Morning', evening: 'Evening' }
 
@@ -44,7 +44,7 @@ function NextReading({ latest, readings, reminders, now, readOnly, who, onLog, o
           const Icon = s === 'morning' ? SunSolidIcon : MoonSolidIcon
           return (
             <li key={s} className="flex flex-wrap items-start gap-3">
-              <span aria-hidden="true" className={`pt-0.5 ${s === 'morning' ? 'text-[#a86200]' : 'text-[#582248]'}`}>
+              <span aria-hidden="true" className={`pt-0.5 ${s === 'morning' ? 'text-sun' : 'text-sage-ink'}`}>
                 <Icon size={40} />
               </span>
               <div className="min-w-[min(7rem,100%)] flex-1">
@@ -56,14 +56,14 @@ function NextReading({ latest, readings, reminders, now, readOnly, who, onLog, o
                     </span>
                   ) : (
                     <span className={`${pill} border-el-bd bg-el-bg text-el-ink`}>
-                      {due && <span className="size-2.5 animate-due rounded-full bg-due" aria-hidden="true" />}
+                      {due && <span className="size-2.5 rounded-full bg-due" aria-hidden="true" />}
                       {due ? 'Due now' : 'Pending'}
                     </span>
                   )}
                   {!readOnly && (
                     <button type="button" onClick={() => (r ? onEdit(r) : onLog(s))}
                       aria-label={r ? `Edit ${SESSION[s].toLowerCase()} reading` : `Log ${SESSION[s].toLowerCase()} reading`}
-                      className="-my-2 flex size-12 shrink-0 items-center justify-center text-brand transition active:scale-90">
+                      className="-my-2 flex size-12 shrink-0 items-center justify-center text-brand-ink transition active:scale-90">
                       {r ? <PencilIcon size={26} /> : <PlusIcon size={30} />}
                     </button>
                   )}
@@ -86,17 +86,22 @@ function NextReading({ latest, readings, reminders, now, readOnly, who, onLog, o
 
 export default function TodayView({
   name, now, readings, latestToday, settings, dark, readOnly, fam, streak, verseUnlocked,
-  alertsKey, toast, onLog, onEdit, onReminders, onShare, onAbout, onOpenVerse, onOpenReading, onRestPlan,
+  alertsKey, toast, onLog, onBegin, onEdit, onReminders, onShare, onAbout, onOpenVerse, onOpenReading, onRestPlan,
 }) {
   const last = readings.reduce((a, r) => (!a || r.ts > a.ts ? r : a), null)
   const cat = last && CATEGORIES[categorize(last.sys, last.dia)]
   const notes = (last?.tags || []).map(tagLabel)
+  // Which reading is next: the morning one until 3 PM, then the evening one (same rule as the form).
+  const nextSession = !latestToday.morning && (now.getHours() < 15 || latestToday.evening) ? 'morning'
+    : !latestToday.evening ? 'evening' : null
 
   return (
     <section aria-labelledby="today-h" className="space-y-4">
-      <div>
-        <h1 id="today-h" tabIndex={-1} className="page-title m-0 font-extrabold leading-none tracking-tight">Today</h1>
-        <p className="m-0 mt-2 text-xl text-ink">{fmtFullDate(now)}</p>
+      {/* On the painting: the app's name in a warm serif, then "Today" and the date */}
+      <div className="pb-1 pt-1">
+        <p className="on-scene m-0 font-serif text-[min(2.7rem,13.5vw)] font-bold leading-none tracking-tight">BP Diary</p>
+        <h1 id="today-h" tabIndex={-1} className="sr-only">Today</h1>
+        <p className="on-scene m-0 mt-2 text-xl font-semibold">{fmtFullDate(now)}</p>
       </div>
 
       {readOnly && (
@@ -121,16 +126,16 @@ export default function TodayView({
       {last ? (
         <button type="button" onClick={() => onOpenReading(last)}
           aria-label={`Latest reading: ${last.sys} over ${last.dia} millimeters of mercury, ${cat.label}, ${whenLabel(last, now)}. Show details.`}
-          className="block w-full overflow-hidden rounded-[28px] bg-card text-left elev transition active:scale-[.99]">
-          <div className="px-5 pt-5">
-            <p className="m-0 text-2xl font-extrabold">Latest reading</p>
+          className="glass block w-full overflow-hidden rounded-[28px] text-left elev transition active:scale-[.99]">
+          <div className="px-5 py-5">
+            <p className="m-0 text-xl font-extrabold text-sage-ink">Latest reading</p>
             <p className="m-0 text-lg text-ink-soft">{whenLabel(last, now)}</p>
-            <p className="m-0 mt-2 flex flex-wrap items-baseline gap-x-3">
-              <span className="bp-hero font-extrabold">{last.sys}/{last.dia}</span>
+            <p className="m-0 mt-1 flex flex-wrap items-baseline gap-x-3">
+              <span className="bp-hero font-extrabold">{last.sys}<span className="font-semibold text-ink-soft">/</span>{last.dia}</span>
               <span className="text-xl font-semibold text-ink-soft">mmHg</span>
             </p>
             <p className="m-0 mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
-              <span className={`rounded-full border px-4 py-1 text-xl font-extrabold ${cat.chip}`}>{cat.label}</span>
+              <StatusChip cat={cat} size={24} className="px-4 py-1 text-xl font-extrabold" />
               <span className="text-xl">
                 {last.pulse ? <>Pulse <b className="tabular-nums">{last.pulse}</b> bpm</> : <span className="text-ink-soft">Pulse not recorded</span>}
               </span>
@@ -143,23 +148,35 @@ export default function TodayView({
               </span>
             )}
           </div>
-          <SceneArt dark={dark} />
         </button>
       ) : (
-        <div className="overflow-hidden rounded-[28px] bg-card elev">
-          <div className="px-5 pt-5">
+        <div className="glass overflow-hidden rounded-[28px] elev">
+          <div className="px-5 py-5">
             <p className="m-0 text-2xl font-extrabold">No readings yet</p>
             <p className="m-0 mt-1 text-xl">
               {readOnly ? 'Readings will appear here as soon as they’re logged.' : 'Log your first reading below. It will show up right here.'}
             </p>
           </div>
-          <SceneArt dark={dark} />
         </div>
       )}
 
       {last && readOnly && fam.following && (
         <ReactionBar reading={last} who={name} mine={fam.myReactions[last.id] || null} onReact={fam.react} toast={toast} />
       )}
+
+      {/* The one main action: rest first, then log the next reading */}
+      {!readOnly && (nextSession ? (
+        <div>
+          <button type="button" className={`${btnPrimary} min-h-16 text-xl`} data-testid="begin-reading" onClick={() => onBegin(nextSession)}>
+            Begin {SESSION[nextSession].toLowerCase()} reading
+          </button>
+          <p className="m-0 mt-2 px-1 text-center text-lg text-ink-soft">
+            {settings.restPlan === 'aha' ? 'Five' : 'Two'} quiet minutes of rest first.
+          </p>
+        </div>
+      ) : (
+        <p className="m-0 px-1 text-center text-lg text-ink-soft">Both of today&rsquo;s readings are done. Well done.</p>
+      ))}
 
       {/* The answer to "When do I take the next one?" */}
       {readOnly && fam.sync?.code && alertsKey && (
@@ -169,7 +186,7 @@ export default function TodayView({
       <NextReading latest={latestToday} readings={readings} reminders={settings.reminders} now={now} readOnly={readOnly} who={name} onLog={onLog} onEdit={onEdit} />
 
       {!readOnly && (
-        <button type="button" className={`${btnPrimary} min-h-16 text-xl`} onClick={() => onLog()}>
+        <button type="button" className={`${nextSession ? btnSecondary : btnPrimary} min-h-16 text-xl`} onClick={() => onLog()}>
           <PlusIcon size={26} /> Log a reading
         </button>
       )}
@@ -226,22 +243,22 @@ function FamilyVerses({ who, list, toast }) {
   const [all, setAll] = useState(false)
   const shown = all ? list.slice(0, 10) : list.slice(0, 1)
   return (
-    <section aria-labelledby="fam-verses-h" className="rounded-3xl border-2 border-[#c9b3e3] bg-[#f4ecfb] p-5 text-[#361631]" data-testid="family-verses">
-      <h2 id="fam-verses-h" className="m-0 text-xl font-extrabold text-[#582248]">💜 {who ? `${who} shared` : 'Shared'} {list.length === 1 ? 'a verse' : 'verses'} with you</h2>
+    <section aria-labelledby="fam-verses-h" className="rounded-3xl border-2 border-line bg-card p-5 text-ink" data-testid="family-verses">
+      <h2 id="fam-verses-h" className="m-0 text-xl font-extrabold text-sage-ink">💜 {who ? `${who} shared` : 'Shared'} {list.length === 1 ? 'a verse' : 'verses'} with you</h2>
       {shown.map((v) => (
         <figure key={v.ref} className="mx-0 mb-0 mt-3">
           {v.text && <blockquote className="m-0 font-serif text-xl leading-relaxed">&ldquo;{v.text}&rdquo;</blockquote>}
-          <figcaption className="mt-2 text-lg font-bold text-[#582248]">{v.ref}{v.text ? ` (${TRANSLATION})` : ''}</figcaption>
+          <figcaption className="mt-2 text-lg font-bold text-sage-ink">{v.ref}{v.text ? ` (${TRANSLATION})` : ''}</figcaption>
           <span className="mt-2 flex gap-2">
             <a href={nkjvLink(v.ref)} target="_blank" rel="noopener noreferrer"
-              className="flex min-h-12 flex-1 items-center justify-center rounded-xl border-2 border-[#582248]/50 bg-white/60 px-3 text-base font-bold text-[#582248] no-underline">Read it ↗</a>
+              className="flex min-h-12 flex-1 items-center justify-center rounded-xl border-2 border-sage/40 bg-sunk px-3 text-base font-bold text-sage-ink no-underline">Read it ↗</a>
             <button type="button" onClick={() => sharePassage(v, toast)}
-              className="flex min-h-12 flex-1 items-center justify-center rounded-xl border-2 border-[#582248] bg-[#582248] px-3 text-base font-bold text-white">Share or copy</button>
+              className="flex min-h-12 flex-1 items-center justify-center rounded-xl border-2 border-brand-ink bg-brand px-3 text-base font-bold text-white">Share or copy</button>
           </span>
         </figure>
       ))}
       {list.length > 1 && (
-        <button type="button" onClick={() => setAll((a) => !a)} className="mt-3 min-h-12 w-full text-lg font-bold text-[#582248] underline underline-offset-4">
+        <button type="button" onClick={() => setAll((a) => !a)} className="mt-3 min-h-12 w-full text-lg font-bold text-sage-ink underline underline-offset-4">
           {all ? 'Show just the newest' : `See all ${Math.min(list.length, 10)}`}
         </button>
       )}

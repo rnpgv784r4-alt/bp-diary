@@ -43,7 +43,7 @@ export default function FamilyAlerts({ code, storageKey, name, toast }) {
       {error && <p role="alert" className="m-0 mt-3 rounded-2xl bg-s2-bg p-3 font-bold text-s2-ink">{error}</p>}
       <button type="button" onClick={toggle} disabled={busy}
         className={on
-          ? 'mt-3 min-h-12 px-1 text-lg font-bold text-brand underline underline-offset-4 disabled:opacity-60'
+          ? 'mt-3 min-h-12 px-1 text-lg font-bold text-brand-ink underline underline-offset-4 disabled:opacity-60'
           : `${btnPrimary} mt-4 disabled:opacity-60`}>
         {busy ? 'One moment…' : on ? 'Turn off notifications' : 'Turn on notifications'}
       </button>

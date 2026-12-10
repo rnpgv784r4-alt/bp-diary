@@ -3,7 +3,7 @@ import { fmtAgo } from '../lib/dates.js'
 const LOOK = {
   synced: { dot: 'bg-done', cls: 'bg-done-bg text-done-ink', text: (s) => `Synced ${fmtAgo(s.at)}` },
   idle: { dot: 'bg-done', cls: 'bg-done-bg text-done-ink', text: (s) => (s.at ? `Synced ${fmtAgo(s.at)}` : 'Family sharing on') },
-  syncing: { dot: 'bg-accent animate-pulse', cls: 'bg-sunk text-ink', text: () => 'Syncing…' },
+  syncing: { dot: 'bg-accent', cls: 'bg-sunk text-ink', text: () => 'Syncing…' },
   offline: { dot: 'bg-due', cls: 'bg-due-bg text-due-ink', text: () => 'Offline: will sync later' },
   error: { dot: 'bg-s2-bd', cls: 'bg-s2-bg text-s2-ink', text: () => 'Couldn’t sync: will retry' },
   denied: { dot: 'bg-s2-bd', cls: 'bg-s2-bg text-s2-ink', text: () => 'Sharing was turned off elsewhere' },

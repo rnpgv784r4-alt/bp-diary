@@ -7,15 +7,17 @@ export default function Appearance({ theme }) {
     <div className={`${card} mb-5`}>
       <h2 className="mb-1 text-xl font-extrabold">Appearance</h2>
       <p className="mb-3 text-base text-ink-soft">Night mode is easier on the eyes in the evening.</p>
-      <div role="group" aria-label="Appearance" className="grid grid-cols-3 gap-2">
+      <div role="group" aria-label="Appearance" className="grid grid-cols-[repeat(auto-fit,minmax(min(7rem,100%),1fr))] gap-2">
         {[['light', 'Day', SunIcon], ['dark', 'Night', MoonIcon], ['system', 'Automatic', null]].map(([v, label, Icon]) => {
           const on = theme.pref === v
           return (
             <button key={v} type="button" aria-pressed={on} onClick={() => theme.setPref(v)}
-              className={`flex min-h-16 flex-col items-center justify-center gap-0.5 rounded-2xl border-2 text-base font-bold transition active:scale-95 ${
-                on ? 'border-brand bg-brand text-on-brand' : 'border-line-strong bg-card text-ink'
+              className={`flex min-h-16 flex-col items-center justify-center gap-0.5 rounded-2xl border-2 px-1 text-lg font-bold transition active:scale-95 ${
+                on ? 'border-brand-ink bg-brand text-on-brand' : 'border-line-strong bg-card text-ink'
               }`}>
-              {Icon ? <Icon size={22} /> : <span aria-hidden="true" className="text-lg leading-none">◐</span>}
+              {Icon ? <Icon size={22} /> : (
+                <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" strokeWidth="2.2" /><path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor" /></svg>
+              )}
               {label}
             </button>
           )

@@ -1,4 +1,5 @@
 import { EMOJI, ReactionChips } from './Reactions.jsx'
+import StatusChip from './StatusChip.jsx'
 import { useMemo, useState } from 'react'
 import { CATEGORIES, categorize } from '../lib/bpCategories.js'
 import { addDays, dayKey, fmtFullDate, fmtMonthDay, fmtTime, keyToDate, startOfDay } from '../lib/dates.js'
@@ -154,7 +155,7 @@ export default function HistoryView({ readings, now, onOpenReading, reactions = 
               return (
                 <div key={s} className="rounded-2xl border-2 border-line bg-paper p-3">
                   <span className="flex items-center gap-1.5 text-base font-bold">
-                    <span aria-hidden="true" className={s === 'morning' ? 'text-[#a86200]' : 'text-[#582248]'}><Icon size={20} /></span>
+                    <span aria-hidden="true" className={s === 'morning' ? 'text-sun' : 'text-sage-ink'}><Icon size={20} /></span>
                     {label} avg
                   </span>
                   <span className="block whitespace-nowrap text-[min(1.75rem,7vw)] font-extrabold tabular-nums">
@@ -171,16 +172,14 @@ export default function HistoryView({ readings, now, onOpenReading, reactions = 
       )}
 
       {/* The dated log (same readings as the chart) */}
-      {days.map(([k, rs]) => {
+      {days.map(([k, rs], i) => {
         const m = rs.some((r) => r.session === 'morning')
         const e = rs.some((r) => r.session === 'evening')
         const status = m && e ? 'Both done' : m ? 'Morning only' : 'Evening only'
         return (
-          <section key={k} aria-label={fmtFullDate(keyToDate(k))} className="space-y-3">
-            <h2 className="m-0 flex flex-wrap items-baseline justify-between gap-x-3 pt-2 text-xl font-extrabold">
-              <span className="min-w-0">{fmtFullDate(keyToDate(k))}</span>
-              <span className={`text-lg font-bold ${m && e ? 'text-done-ink' : 'text-ink-soft'}`}>{m && e ? '✓ ' : ''}{status}</span>
-            </h2>
+          <DayGroup key={k} k={k} first={i === 0} title={fmtFullDate(keyToDate(k))}
+            status={<span className={`text-lg font-bold ${m && e ? 'text-done-ink' : 'text-ink-soft'}`}>{m && e ? '✓ ' : ''}{status}</span>}
+            summary={`${rs.length} ${rs.length === 1 ? 'reading' : 'readings'} · average ${checkAvg(rs, 'sys')}/${checkAvg(rs, 'dia')}`}>
             <ul className="m-0 list-none space-y-3 p-0">
               {rs.map((r) => {
                 const c = CATEGORIES[categorize(r.sys, r.dia)]
@@ -202,7 +201,7 @@ export default function HistoryView({ readings, now, onOpenReading, reactions = 
                           <span className="text-lg text-ink-soft">mmHg</span>
                         </span>
                         <span className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-lg">
-                          <span className={`max-w-full rounded-full border px-3 font-bold [overflow-wrap:anywhere] ${c.chip}`}>{c.label}</span>
+                          <StatusChip cat={c} size={18} className="px-3 font-bold" />
                           <span>{r.pulse ? <>Pulse <b>{r.pulse}</b> bpm</> : <span className="text-ink-soft">Pulse not recorded</span>}</span>
                         </span>
                         <span className="mt-1 block text-lg text-ink-soft">{notes.length ? notes.join(' · ') : 'No notes recorded'}</span>
@@ -216,9 +215,30 @@ export default function HistoryView({ readings, now, onOpenReading, reactions = 
                 )
               })}
             </ul>
-          </section>
+          </DayGroup>
         )
       })}
+    </section>
+  )
+}
+
+/** One day in the log: tap the date to open or close it. The newest day starts open. */
+function DayGroup({ k, first, title, status, summary, children }) {
+  const [open, setOpen] = useState(first)
+  const bodyId = `day-${k}`
+  return (
+    <section aria-label={title} className="space-y-3">
+      <h2 className="m-0">
+        <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-controls={bodyId}
+          className="flex min-h-16 w-full items-center gap-3 rounded-3xl bg-card/70 px-4 py-3 text-left elev transition active:scale-[.99]">
+          <span className="min-w-0 flex-1">
+            <span className="block text-xl font-extrabold">{title}</span>
+            <span className="mt-0.5 flex flex-wrap gap-x-3 text-lg font-normal">{status}<span className="text-ink-soft">{summary}</span></span>
+          </span>
+          <span aria-hidden="true" className={`shrink-0 transition-transform ${open ? 'rotate-90' : ''}`}><ChevronIcon size={26} /></span>
+        </button>
+      </h2>
+      {open && <div id={bodyId}>{children}</div>}
     </section>
   )
 }

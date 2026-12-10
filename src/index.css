@@ -8,64 +8,86 @@
  * Every color is a CSS variable, so the whole app switches between Day and Night
  * with one class. Tailwind names (bg-card, text-ink, ...) point at these variables.
  */
+/*
+ * Day: warm ivory page, soft sage accents, terracotta actions, soft charcoal text.
+ * (Watercolor redesign, Dec 2026, from Lee's design handoff.)
+ */
 :root {
-  /* Day: warm ivory, rich plum ink, peach-cream panels, plum actions */
-  --c-paper: #fff7f0;       /* page */
-  --c-card: #fff0df;        /* panels (peach-cream) */
-  --c-sunk: #ffe2c8;        /* soft fills, chips, active tab */
-  --c-ink: #34152e;         /* main text (15:1 on ivory) */
-  --c-ink-soft: #6b4a63;    /* secondary text (7:1 on ivory) */
-  --c-line: #f0d6bf;        /* panel edges */
-  --c-line-strong: #8e6a82; /* control borders (≥3:1) */
-  --c-brand: #582248;       /* plum actions, white labels (12:1) */
+  --c-paper: #f7f3eb;       /* page (warm ivory) */
+  --c-card: #fffdf8;        /* panels */
+  --c-sunk: #eaeee3;        /* soft sage fills, chips, active tab */
+  --c-ink: #2a2a2a;         /* soft charcoal (13.4:1 on ivory) */
+  --c-ink-soft: #46413b;    /* secondary text: dark warm gray (9.1:1 on ivory) */
+  --c-line: #e6dece;        /* panel edges */
+  --c-line-strong: #8a8170; /* control borders (≥3:1) */
+  --c-brand: #c46a4a;       /* terracotta actions; labels are large and bold (white 3.8:1, AA for large text) */
   --c-on-brand: #ffffff;
-  --c-accent: #582248;      /* focus, active tab, selected */
+  --c-brand-ink: #a9533a;   /* terracotta words and outlines on ivory (4.8:1) */
+  --c-accent: #5f735e;      /* sage: focus, active tab, selected */
+  --c-sage-ink: #4a5c49;    /* sage text (6.5:1) */
   --c-field: #ffffff;
-  --c-field-line: #8e6a82;
+  --c-field-line: #8a8170;
   --c-heart: #a3123f;
-  --c-shadow: 52 21 46;
-  --c-chart-top: #582248;     /* systolic line: plum, circles */
-  --c-chart-bottom: #8a4a12;  /* diastolic line: brown, squares */
-  --c-chart-grid: #e7cdb6;
+  --c-shadow: 60 48 30;
+  --c-chart-top: #3e5a45;     /* systolic line: deep sage, circles */
+  --c-chart-bottom: #9a4a2c;  /* diastolic line: terracotta brown, squares */
+  --c-chart-grid: #e6dece;
 
   --c-done: #1d7a45;  --c-done-ink: #14532d;  --c-done-bg: #dcf3e3;
   --c-due: #b76e00;   --c-due-ink: #4a2c00;   --c-due-bg: #ffd27a;   /* amber, used sparingly */
 
   /* AHA categories (light tints work on both palettes) */
-  --c-ok-bg: #dcf3e3;  --c-ok-ink: #14532d;  --c-ok-bd: #2f8a55;
-  --c-el-bg: #ffd27a;  --c-el-ink: #4a2c00;  --c-el-bd: #c98a00;
-  --c-s1-bg: #ffd9b8;  --c-s1-ink: #6b2a00;  --c-s1-bd: #d0680f;
-  --c-s2-bg: #ffd0cc;  --c-s2-ink: #7a1418;  --c-s2-bd: #c7362e;
+  --c-ok-bg: #2e7d4f;  --c-ok-ink: #ffffff;  --c-ok-bd: #24663f;   /* status pills: solid, white text (5:1+) */
+  --c-el-bg: #8a5a00;  --c-el-ink: #ffffff;  --c-el-bd: #6f4800;
+  --c-s1-bg: #a3470f;  --c-s1-ink: #ffffff;  --c-s1-bd: #85390b;
+  --c-s2-bg: #a8232a;  --c-s2-ink: #ffffff;  --c-s2-bd: #8a1b21;
   --c-cr-bg: #a8101f;  --c-cr-ink: #ffffff;  --c-cr-bd: #6e0a14;
-  --c-lo-bg: #d6e4ff;  --c-lo-ink: #1b3a7a;  --c-lo-bd: #3b6fd1;
+  --c-lo-bg: #2f5bb0;  --c-lo-ink: #ffffff;  --c-lo-bd: #24488d;
+  --c-star: #b45309;  --c-sun: #a86200;
 
   color-scheme: light;
 }
 
-/* Night: muted lavender sky, light lavender panels, deep plum text, plum actions */
-.dark {
-  --c-paper: #c5afe2;
-  --c-card: #e1d1f0;
-  --c-sunk: #d2bdeb;
-  --c-ink: #361631;         /* 8:1 on canvas, 11:1 on panels */
-  --c-ink-soft: #4f2a4a;    /* 6:1 on canvas, 8:1 on panels */
-  --c-line: #c9b3e3;
-  --c-line-strong: #7a5a8f;
-  --c-brand: #582248;
+/* Night: deep soft navy page, muted teal panels, warm cream text. Gentle, never bright or harsh. */
+.dark, .dark .scene-root {
+  --c-paper: #1c2a33;
+  --c-card: #263a42;
+  --c-sunk: #2f454c;
+  --c-ink: #f3eee4;         /* warm cream: 12.7:1 on the page, 10.3:1 on panels */
+  --c-ink-soft: #d4ccbf;    /* 9.2:1 on the page, 7.5:1 on panels */
+  --c-line: #3b525a;
+  --c-line-strong: #8fa3a8;
+  --c-brand: #3f7a74;       /* muted teal button, white label 4.9:1 */
   --c-on-brand: #ffffff;
-  --c-accent: #582248;
-  --c-field: #f4ecfb;
-  --c-field-line: #7a5a8f;
-  --c-heart: #9f1239;
-  --c-shadow: 54 22 49;
-  --c-chart-top: #582248;
-  --c-chart-bottom: #6b3508;
-  --c-chart-grid: #c9b3e3;
-  --c-due-bg: #ffd27a;
-  color-scheme: light;
+  --c-brand-ink: #9fd6cc;   /* light teal words and outlines */
+  --c-accent: #8fbf9e;
+  --c-sage-ink: #b9d4bd;
+  --c-field: #1f3039;
+  --c-field-line: #8fa3a8;
+  --c-heart: #ff9db5;
+  --c-shadow: 0 0 0;
+  --c-chart-top: #a9dcb8;
+  --c-chart-bottom: #f2a98a;
+  --c-chart-grid: #3b525a;
+  --c-done: #4cc27a;  --c-done-ink: #a6e8bd;  --c-done-bg: #1e4a33;
+  --c-due: #f0b44c;   --c-due-ink: #ffdc94;   --c-due-bg: #5a4210;
+  --c-star: #f2b45a;  --c-sun: #f2c46a;
+  --pill-bg: rgb(18 40 50 / .6); --pill-ink: #f4efe4; --pill-line: rgb(200 220 225 / .35);
+  color-scheme: dark;
 }
+.dark .glass { background: color-mix(in srgb, var(--c-card) 96%, transparent); } /* firmer card at night */
+
+/* Day: the page takes the painting's own tone, so cards and buttons belong to the scene */
+.scene-sunrise    { --c-paper: #f6ead8; --c-card: #fff8ee; --c-sunk: #f2e4cf; --c-line: #ead8bf; --c-brand: #c0623f; --c-brand-ink: #9c4a2c; }
+.scene-morning    { --c-paper: #f7f0e0; --c-card: #fffbf2; --c-sunk: #efe9d6; --c-line: #e7dcc4; --c-brand: #c46a4a; --c-brand-ink: #a9533a; }
+.scene-evening    { --c-paper: #f6e6d3; --c-card: #fff6eb; --c-sunk: #f1dfca; --c-line: #e8d2ba; --c-brand: #bc5b3a; --c-brand-ink: #98452a; }
+.scene-early-dusk { --c-paper: #f1e7ee; --c-card: #fcf7fa; --c-sunk: #ebe0ea; --c-line: #e0d2de; --c-brand: #a8566c; --c-brand-ink: #8a4256; }
+.scene-late-dusk  { --c-paper: #ebe4f0; --c-card: #faf6fc; --c-sunk: #e5dcec; --c-line: #d9cde3; --c-brand: #8f4f72; --c-brand-ink: #7a405f; }
+.scene-night      { --c-paper: #e6ecee; --c-card: #f7fafa; --c-sunk: #dfe7e8; --c-line: #d2dcde; --c-brand: #3c7069; --c-brand-ink: #2f5c56; }
+.scene-late-dusk .glass, .scene-night .glass { background: color-mix(in srgb, var(--c-card) 95%, transparent); }
 
 @theme inline {
+  --font-serif: ui-serif, "New York", "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
   --font-sans: "Figtree Variable", "Figtree", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
 
   --color-paper: var(--c-paper);
@@ -77,9 +99,14 @@
   --color-line-strong: var(--c-line-strong);
   --color-brand: var(--c-brand);
   --color-on-brand: var(--c-on-brand);
+  --color-star: var(--c-star);
+  --color-sun: var(--c-sun);
+  --color-brand-ink: var(--c-brand-ink);
   --color-brand-soft: var(--c-sunk);
   --color-brand-line: var(--c-line-strong);
   --color-accent: var(--c-accent);
+  --color-sage: var(--c-accent);
+  --color-sage-ink: var(--c-sage-ink);
   --color-focus: var(--c-accent);
   --color-field: var(--c-field);
   --color-field-line: var(--c-field-line);
@@ -104,7 +131,7 @@
   --animate-ring: ring 2.6s ease-in-out infinite;
   --animate-twinkle: twinkle 4s ease-in-out infinite;
   --animate-reveal: reveal 0.6s cubic-bezier(.2,.8,.2,1) both;
-  --animate-pop: pop 0.45s cubic-bezier(.2,1.6,.4,1) both;
+  --animate-pop: pop 0.3s ease-out both; /* gentle fade-in, no bounce */
   --animate-due: due 2s ease-in-out infinite;
 
   @keyframes ring {
@@ -118,7 +145,7 @@
     to { opacity: 1; transform: none; }
   }
   @keyframes pop {
-    0% { transform: scale(.4); opacity: 0; }
+    0% { transform: scale(.85); opacity: 0; }
     100% { transform: scale(1); opacity: 1; }
   }
   @keyframes due {
@@ -141,6 +168,8 @@
     transition: background-color .3s ease, color .3s ease;
   }
   h1, h2, h3 { letter-spacing: -0.015em; }
+  /* Page titles in a warm serif (the phone's own: New York on iPhone, so nothing to download) */
+  h1 { font-family: var(--font-serif); font-weight: 700; letter-spacing: -0.01em; }
   :focus-visible { outline: 4px solid var(--c-accent); outline-offset: 3px; border-radius: 12px; }
   h1[tabindex="-1"]:focus, h2[tabindex="-1"]:focus { outline: none; }
   summary::-webkit-details-marker { display: none; }
@@ -150,15 +179,15 @@
 /* Soft, warm elevation (both themes) */
 .elev { box-shadow: 0 1px 2px rgb(var(--c-shadow) / .05), 0 8px 22px -14px rgb(var(--c-shadow) / .22); }
 
-/* Pressure numerals: fluid 56–72px at default text size, growing with text enlargement */
+/* Pressure numerals: fluid 68–88px (about 51–66pt) at default text size, growing with text enlargement */
 /* capped at 17.5vw so the pair always fits on screen, even at 200% text */
-.bp-hero { font-size: min(clamp(2.8rem, 2rem + 6vw, 3.6rem), 17.5vw); line-height: 1; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.bp-hero { font-size: min(clamp(3.4rem, 2.4rem + 7vw, 4.4rem), 18.5vw); line-height: 1; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
 
 /* Evening blessing scene (always dark) */
 /* Big page titles: large, but never wider than the screen */
 .page-title { font-size: min(2.6rem, 14vw); }
 /* Tab labels: 18px normally, never wider than their tab */
-.nav-label { font-size: min(0.9rem, 6.2vw); white-space: nowrap; overflow-wrap: normal; }
+.nav-label { font-size: min(0.9rem, 4.8vw); white-space: nowrap; overflow-wrap: normal; }
 .list-bp { font-size: min(2.2rem, 13vw); }
 
 .night-bg { background: linear-gradient(180deg, #b49ad8 0%, #c5afe2 45%, #e1d1f0 100%); }
@@ -173,9 +202,9 @@
 }
 .breath.in { transform: scale(1.05); transition-duration: 4s; }
 .breath.out { transform: scale(.7); transition-duration: 6s; }
-.breath-day { background: radial-gradient(circle, rgba(255, 210, 122, .75), rgba(88, 34, 72, .14)); }
+.breath-day { background: radial-gradient(circle, rgba(255, 214, 140, .75), rgba(95, 115, 94, .16)); }
 
-.gauge-needle { transition: transform .45s cubic-bezier(.3, 1.4, .5, 1); }
+.gauge-needle { transition: transform .5s ease-out; } /* glides, no wobble */
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important; }
@@ -193,3 +222,73 @@
   border-radius: 9999px; background: #1d1418; border: 8px solid #F2C94C; box-shadow: 0 0 0 2px #fff; }
 .zoom-range::-moz-range-thumb { width: 22px; height: 22px; border-radius: 9999px; background: #1d1418; border: 8px solid #F2C94C; }
 .zoom-range:disabled { opacity: 0.4; }
+
+/* ---------- Watercolor scenery (Scenery.jsx) ---------- */
+.scenery { position: absolute; left: 0; right: 0; top: 0; z-index: 0; overflow: hidden; pointer-events: none; }
+.scenery-tall { height: calc(clamp(21rem, 52svh, 31rem) + env(safe-area-inset-top)); }
+.scenery-short { height: calc(clamp(9.5rem, 24svh, 12.5rem) + env(safe-area-inset-top)); }
+.scenery-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.scenery-in { animation: scene-in 2.4s ease both; }
+@keyframes scene-in { from { opacity: 0; } to { opacity: 1; } }
+/* the painting melts into the page: a long, soft fade (like the dusk scene) for every painting */
+.scenery-img, .mist { -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 30%, rgb(0 0 0 / .85) 45%, rgb(0 0 0 / .55) 62%, rgb(0 0 0 / .25) 80%, transparent 100%);
+  mask-image: linear-gradient(to bottom, #000 0%, #000 30%, rgb(0 0 0 / .85) 45%, rgb(0 0 0 / .55) 62%, rgb(0 0 0 / .25) 80%, transparent 100%); }
+.scenery-short .scenery-img { -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 22%, rgb(0 0 0 / .8) 42%, rgb(0 0 0 / .45) 64%, rgb(0 0 0 / .15) 84%, transparent 100%);
+  mask-image: linear-gradient(to bottom, #000 0%, #000 22%, rgb(0 0 0 / .8) 42%, rgb(0 0 0 / .45) 64%, rgb(0 0 0 / .15) 84%, transparent 100%); }
+
+/* Mist: thin, translucent bands drifting slowly left to right over the lower half.
+   Each layer is two screens wide with a one-screen repeat, so sliding it one screen loops seamlessly. */
+.mist { position: absolute; left: 0; right: 0; top: 46%; bottom: 0; overflow: hidden; }
+.mist-layer { position: absolute; top: 0; bottom: 0; left: -100%; width: 200%; background-repeat: repeat-x; background-size: 50% 100%;
+  will-change: transform; animation: mist-drift 110s linear infinite; }
+.mist-a { opacity: .5;
+  background-image:
+    radial-gradient(ellipse 34% 16% at 18% 42%, rgba(255,255,255,.55), transparent 70%),
+    radial-gradient(ellipse 28% 12% at 62% 58%, rgba(255,255,255,.45), transparent 70%),
+    radial-gradient(ellipse 22% 10% at 88% 36%, rgba(255,255,255,.35), transparent 70%); }
+.mist-b { opacity: .35; animation-duration: 170s; top: 12%;
+  background-image:
+    radial-gradient(ellipse 40% 14% at 35% 50%, rgba(255,255,255,.5), transparent 72%),
+    radial-gradient(ellipse 26% 11% at 80% 64%, rgba(255,255,255,.4), transparent 70%); }
+.scene-dark .mist-a { opacity: .28; }
+.scene-dark .mist-b { opacity: .2; }
+@keyframes mist-drift { from { transform: translateX(0); } to { transform: translateX(50%); } }
+/* Clouds: thin warm wisps drifting very slowly across the upper sky (sunrise, morning, evening only).
+   Same seamless loop as the mist, slower still: one screen every 4–6 minutes. */
+.clouds { position: absolute; left: 0; right: 0; top: 0; height: 42%; overflow: hidden;
+  -webkit-mask-image: linear-gradient(to bottom, #000 55%, transparent 100%); mask-image: linear-gradient(to bottom, #000 55%, transparent 100%); }
+.cloud-layer { position: absolute; top: 0; bottom: 0; left: -100%; width: 200%; background-repeat: repeat-x; background-size: 50% 100%;
+  will-change: transform; animation: mist-drift 260s linear infinite; }
+.cloud-a { opacity: .42;
+  background-image:
+    radial-gradient(ellipse 30% 9% at 22% 30%, rgba(255,250,238,.75), transparent 70%),
+    radial-gradient(ellipse 20% 7% at 30% 36%, rgba(255,250,238,.55), transparent 70%),
+    radial-gradient(ellipse 26% 8% at 74% 18%, rgba(255,248,232,.6), transparent 70%); }
+.cloud-b { opacity: .3; animation-duration: 380s;
+  background-image:
+    radial-gradient(ellipse 36% 10% at 48% 52%, rgba(255,252,244,.6), transparent 72%),
+    radial-gradient(ellipse 18% 6% at 90% 44%, rgba(255,246,230,.5), transparent 70%); }
+/* A touch more low fog on the water in the early light */
+.scene-sunrise .mist-a, .scene-morning .mist-a { opacity: .6; }
+
+/* Resting: no drift while the app is in the background, and none with Reduce Motion */
+.app-hidden .mist-layer, .app-hidden .cloud-layer { animation-play-state: paused; }
+@media (prefers-reduced-motion: reduce) { .mist-layer, .cloud-layer { animation: none !important; } }
+
+/* Words that sit on the painting: a soft halo keeps them readable on any part of it */
+.on-scene { color: #2a2a2a; text-shadow: 0 0 14px rgb(255 253 248 / .95), 0 0 4px rgb(255 253 248 / .8); }
+.scene-dark .on-scene { color: #fff; text-shadow: 0 1px 14px rgb(10 18 28 / .75), 0 0 4px rgb(10 18 28 / .6); }
+/* Frosted panel for the reading that sits over the lake */
+.glass { background: color-mix(in srgb, var(--c-card) 90%, transparent); -webkit-backdrop-filter: blur(10px) saturate(1.1); backdrop-filter: blur(10px) saturate(1.1); }
+/* Other screens: the page title starts where the short painting fades into the page */
+.main-below-art { padding-top: max(1.25rem, calc(clamp(9.5rem, 24svh, 12.5rem) - 5.4rem)); }
+
+/* Header pills on the painting take a tint from it: warm glass by day, lavender at dusk, deep blue-green at night */
+.scene-pill { background: var(--pill-bg); color: var(--pill-ink); box-shadow: inset 0 0 0 1.5px var(--pill-line), 0 2px 10px -4px rgb(0 0 0 / .25);
+  -webkit-backdrop-filter: blur(10px) saturate(1.2); backdrop-filter: blur(10px) saturate(1.2); }
+.scene-sunrise    { --pill-bg: rgb(255 238 208 / .78); --pill-ink: #5b3a1e; --pill-line: rgb(255 250 238 / .85); }
+.scene-morning    { --pill-bg: rgb(250 243 226 / .78); --pill-ink: #4a3f2c; --pill-line: rgb(255 253 246 / .85); }
+.scene-evening    { --pill-bg: rgb(255 228 196 / .78); --pill-ink: #5e331d; --pill-line: rgb(255 246 232 / .85); }
+.scene-early-dusk { --pill-bg: rgb(240 229 246 / .78); --pill-ink: #3d2d52; --pill-line: rgb(252 246 255 / .8); }
+.scene-late-dusk  { --pill-bg: rgb(74 52 104 / .55);   --pill-ink: #fbf6ff; --pill-line: rgb(230 214 250 / .45); }
+.scene-night      { --pill-bg: rgb(18 40 50 / .55);    --pill-ink: #f4efe4; --pill-line: rgb(200 220 225 / .35); }

@@ -1,4 +1,5 @@
 import { CATEGORIES, CATEGORY_ORDER } from '../lib/bpCategories.js'
+import StatusChip from './StatusChip.jsx'
 import HeartAttackSigns from './HeartAttackSigns.jsx'
 import { CloseIcon } from './Icons.jsx'
 import { card, iconBtn } from './ui.js'
@@ -49,7 +50,7 @@ export default function AboutTracker({ settings, onClose }) {
         <ul className="m-0 list-none space-y-3 p-0">
           {CATEGORY_ORDER.map((k) => (
             <li key={k} className="flex flex-wrap items-center gap-x-3 gap-y-1">
-              <span className={`rounded-full border px-3 py-0.5 text-lg font-bold ${CATEGORIES[k].chip}`}>{CATEGORIES[k].label}</span>
+              <StatusChip cat={CATEGORIES[k]} size={20} className="px-3 py-0.5 text-lg font-bold" />
               <span className="text-lg">{RANGES[k]}</span>
             </li>
           ))}

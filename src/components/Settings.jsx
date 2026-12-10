@@ -74,7 +74,7 @@ export default function Settings({ settings, setSettings, readings, setReadings,
         </div>
         <p className="m-0 rounded-2xl bg-sunk p-3 text-lg">
           Your doctors and their phone numbers are on the <b>Doctor</b> tab.
-          {onDoctors && <> <button type="button" onClick={onDoctors} className="font-bold text-brand underline underline-offset-4">Open my doctors</button></>}
+          {onDoctors && <> <button type="button" onClick={onDoctors} className="font-bold text-brand-ink underline underline-offset-4">Open my doctors</button></>}
         </p>
         <fieldset>
           <legend className="text-lg font-extrabold">My target blood pressure</legend>
@@ -97,7 +97,7 @@ export default function Settings({ settings, setSettings, readings, setReadings,
             { id: 'doctor', title: 'Rest 2 minutes, one reading', note: 'The simple way. One reading each time.' },
             { id: 'aha', title: 'AHA way: rest 5 minutes, two readings', note: 'Wait 1 minute and take another. The two are averaged. Recommended by the American Heart Association. You can always skip the second.' },
           ].map((p) => (
-            <label key={p.id} className="mb-2 flex min-h-14 cursor-pointer items-center gap-4 rounded-2xl border-2 border-line p-3 has-[:checked]:border-brand">
+            <label key={p.id} className="mb-2 flex min-h-14 cursor-pointer items-center gap-4 rounded-2xl border-2 border-line p-3 has-[:checked]:border-brand-ink">
               <input type="radio" name="rest-plan" className="size-7 shrink-0 accent-brand" checked={settings.restPlan === p.id}
                 onChange={() => { setSettings((s) => ({ ...s, restPlan: p.id })); toast(p.id === 'aha' ? 'AHA way: 5 minutes, two readings' : '2 minutes, one reading') }} />
               <span>
@@ -129,17 +129,17 @@ export default function Settings({ settings, setSettings, readings, setReadings,
               <span className="block font-bold">{v.ref} <span className="font-normal text-ink-soft">({TRANSLATION})</span></span>
               <span className="mt-2 flex gap-2">
                 <a href={nkjvLink(v.ref)} target="_blank" rel="noopener noreferrer"
-                  className="flex min-h-12 flex-1 items-center justify-center rounded-xl border-2 border-line-strong bg-card px-3 text-base font-bold text-brand">Read in NKJV ↗</a>
+                  className="flex min-h-12 flex-1 items-center justify-center rounded-xl border-2 border-line-strong bg-card px-3 text-base font-bold text-brand-ink">Read in NKJV ↗</a>
                 <button type="button" aria-label={`Remove ${v.ref} from favorites`}
                   onClick={() => setFavorites((f) => f.filter((x) => x !== v.ref))}
                   className="flex size-12 items-center justify-center rounded-xl border-2 border-heart/50 bg-card text-xl text-heart">♥</button>
               </span>
               <span className="mt-2 flex gap-2">
                 <button type="button" onClick={() => sharePassage(v, toast, settings.name)}
-                  className="flex min-h-12 flex-1 items-center justify-center rounded-xl border-2 border-brand bg-brand px-3 text-base font-bold text-on-brand">Share or copy</button>
+                  className="flex min-h-12 flex-1 items-center justify-center rounded-xl border-2 border-brand-ink bg-brand px-3 text-base font-bold text-on-brand">Share or copy</button>
                 {familyOn && (
                   <button type="button" onClick={() => sendFamily(v)} aria-pressed={isShared(settings, v.ref)}
-                    className="flex min-h-12 flex-1 items-center justify-center rounded-xl border-2 border-brand bg-card px-3 text-base font-bold text-brand">
+                    className="flex min-h-12 flex-1 items-center justify-center rounded-xl border-2 border-brand-ink bg-card px-3 text-base font-bold text-brand-ink">
                     {isShared(settings, v.ref) ? '✓ Sent to family' : 'Send to family'}
                   </button>
                 )}
@@ -153,10 +153,10 @@ export default function Settings({ settings, setSettings, readings, setReadings,
             placeholder="Like Psalm 91" onChange={(e) => setTypedRef(e.target.value)} />
           <span className="mt-2 flex gap-2">
             <button type="button" disabled={!typedRef.trim()} onClick={() => sharePassage(passage(typedRef), toast, settings.name)}
-              className="flex min-h-12 flex-1 items-center justify-center rounded-xl border-2 border-brand bg-brand px-3 text-base font-bold text-on-brand disabled:opacity-50">Share or copy</button>
+              className="flex min-h-12 flex-1 items-center justify-center rounded-xl border-2 border-brand-ink bg-brand px-3 text-base font-bold text-on-brand disabled:opacity-50">Share or copy</button>
             {familyOn && (
               <button type="button" disabled={!typedRef.trim()} onClick={() => { sendFamily(passage(typedRef)); setTypedRef('') }}
-                className="flex min-h-12 flex-1 items-center justify-center rounded-xl border-2 border-brand bg-card px-3 text-base font-bold text-brand disabled:opacity-50">Send to family</button>
+                className="flex min-h-12 flex-1 items-center justify-center rounded-xl border-2 border-brand-ink bg-card px-3 text-base font-bold text-brand-ink disabled:opacity-50">Send to family</button>
             )}
           </span>
         </form>

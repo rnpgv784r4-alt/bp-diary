@@ -1,0 +1,63 @@
+import { useEffect, useState } from 'react'
+
+/*
+ * Time-of-day watercolor scenes behind the top of each screen.
+ * Sunrise and sunset are estimated from the date (season) and the phone's clock, for the middle
+ * of the US (latitude 38.6°, about St. Louis). No location is asked for or used.
+ */
+
+export const SCENES = {
+  sunrise: { src: './scenes/sunrise.webp', x: '20%', dark: false },
+  morning: { src: './scenes/morning.webp', x: '52%', dark: false },   // also used for the afternoon
+  evening: { src: './scenes/evening.webp', x: '80%', dark: false },   // stand-in: the sunrise painting, mirrored
+  'early-dusk': { src: './scenes/early-dusk.webp', x: '50%', dark: false },
+  'late-dusk': { src: './scenes/late-dusk.webp', x: '76%', dark: true },
+  night: { src: './scenes/night.webp', x: '62%', dark: true },
+}
+
+const LAT = 38.6 * Math.PI / 180
+
+/** Minutes after local midnight of sunrise and sunset for this date (approximate, ±15 min). */
+export function sunTimes(date) {
+  const start = new Date(date.getFullYear(), 0, 0)
+  const n = Math.floor((date - start) / 86400000)
+  const decl = (23.44 * Math.PI / 180) * Math.sin((2 * Math.PI * (284 + n)) / 365)
+  const cosH = (Math.cos(90.833 * Math.PI / 180) - Math.sin(LAT) * Math.sin(decl)) / (Math.cos(LAT) * Math.cos(decl))
+  const half = (Math.acos(Math.max(-1, Math.min(1, cosH))) * 180 / Math.PI / 15) * 60 // minutes from noon
+  // Solar noon is about 12:00 standard time; an hour later when the clock is moved ahead (summer time).
+  const jan = new Date(date.getFullYear(), 0, 1).getTimezoneOffset()
+  const jul = new Date(date.getFullYear(), 6, 1).getTimezoneOffset()
+  const dst = date.getTimezoneOffset() < Math.max(jan, jul) ? 60 : 0
+  const noon = 12 * 60 + dst
+  return { rise: noon - half, set: noon + half }
+}
+
+/** Which painting fits this moment. */
+export function sceneAt(date = new Date()) {
+  const m = date.getHours() * 60 + date.getMinutes()
+  const { rise, set } = sunTimes(date)
+  if (m >= rise - 45 && m < rise + 90) return 'sunrise'
+  if (m >= rise + 90 && m < set - 75) return 'morning'
+  if (m >= set - 75 && m < set + 10) return 'evening'
+  if (m >= set + 10 && m < set + 40) return 'early-dusk'
+  if (m >= set + 40 && m < set + 80) return 'late-dusk'
+  return 'night'
+}
+
+/** The current scene, checked every minute and whenever the app comes back to the screen. */
+export function useScene() {
+  // Preview any scene with ?scene=night (sunrise, morning, evening, early-dusk, late-dusk, night).
+  const pinned = (() => { try { const s = new URLSearchParams(location.search).get('scene'); return SCENES[s] ? s : null } catch { return null } })()
+  const [key, setKey] = useState(() => pinned || sceneAt())
+  useEffect(() => {
+    const check = () => setKey(pinned || sceneAt())
+    const id = setInterval(check, 60000)
+    const onVis = () => {
+      document.documentElement.classList.toggle('app-hidden', document.hidden) // pauses the mist
+      if (!document.hidden) check()
+    }
+    document.addEventListener('visibilitychange', onVis)
+    return () => { clearInterval(id); document.removeEventListener('visibilitychange', onVis) }
+  }, [])
+  return key
+}

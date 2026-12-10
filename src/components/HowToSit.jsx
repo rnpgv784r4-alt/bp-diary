@@ -59,7 +59,7 @@ function Picture({ step }) {
               ? <circle key={j} cx={h[1]} cy={h[2]} r={h[3]} fill="none" stroke="#E07B00" strokeWidth="12" />
               : <ellipse key={j} cx={h[1]} cy={h[2]} rx={h[3]} ry={h[4]} fill="none" stroke="#E07B00" strokeWidth="12" />))}
             {m.nums.map(([x, y], j) => (
-              <text key={j} x={x} y={y} fontSize="80" fontWeight="800" fill="#582248" stroke="#FFF7F0" strokeWidth="16"
+              <text key={j} x={x} y={y} fontSize="80" fontWeight="800" fill="#4a5c49" stroke="#F7F3EB" strokeWidth="16"
                 paintOrder="stroke" strokeLinejoin="round">{i + 1}</text>
             ))}
           </g>
@@ -104,7 +104,7 @@ export function HowToSitSheet({ onClose }) {
             </button>
           </div>
           <button type="button" onClick={() => setStep(null)}
-            className="mt-3 min-h-12 w-full text-lg font-bold text-brand underline underline-offset-4">
+            className="mt-3 min-h-12 w-full text-lg font-bold text-brand-ink underline underline-offset-4">
             Show all steps
           </button>
         </>
@@ -119,7 +119,7 @@ export default function HowToSit() {
   return (
     <>
       <button type="button" onClick={() => setOpen(true)}
-        className="mt-3 flex min-h-14 w-full items-center justify-center rounded-2xl border-[3px] border-brand px-4 text-lg font-extrabold text-brand">
+        className="mt-3 flex min-h-14 w-full items-center justify-center rounded-2xl border-[3px] border-brand-ink px-4 text-lg font-extrabold text-brand-ink">
         How to sit for an accurate reading
       </button>
       {open && <HowToSitSheet onClose={() => setOpen(false)} />}

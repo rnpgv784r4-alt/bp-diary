@@ -21,7 +21,7 @@ export default function FollowersCard({ followers, onInvite }) {
           {followers.map((f) => (
             <li key={f.id} className="flex items-center gap-3">
               <span aria-hidden="true"
-                className="flex size-11 shrink-0 items-center justify-center rounded-full bg-[#efe3f8] text-xl font-extrabold text-[#582248]">
+                className="flex size-11 shrink-0 items-center justify-center rounded-full bg-sunk text-xl font-extrabold text-sage-ink">
                 {(f.name || '?').trim().charAt(0).toUpperCase()}
               </span>
               <span className="min-w-0">
@@ -37,7 +37,7 @@ export default function FollowersCard({ followers, onInvite }) {
         <p className="m-0 mt-1 text-lg text-ink-soft">No one is following yet.</p>
       )}
       <button type="button" onClick={onInvite}
-        className="mt-3 min-h-11 text-lg font-bold text-brand underline underline-offset-4">
+        className="mt-3 min-h-11 text-lg font-bold text-brand-ink underline underline-offset-4">
         Invite family
       </button>
       <p className="m-0 mt-1 text-base text-ink-soft">Don&rsquo;t recognize someone? Make a new code under Family sharing below.</p>

@@ -97,7 +97,7 @@ export default function FamilySharing({ fam, name, toast, onStopFollowing, alert
 
       <p className="mb-4 text-base text-ink-soft">
         &ldquo;Share the code&rdquo; sends an invite with simple joining steps, then your code as a second message.{' '}
-        <a href="./family-guide.html" target="_blank" rel="noopener" className="font-bold text-brand underline underline-offset-4">
+        <a href="./family-guide.html" target="_blank" rel="noopener" className="font-bold text-brand-ink underline underline-offset-4">
           See what they&rsquo;ll be asked to do
         </a>
       </p>
@@ -105,12 +105,12 @@ export default function FamilySharing({ fam, name, toast, onStopFollowing, alert
       <div className="space-y-3">
         <button type="button" className={btnPrimary} onClick={shareCode}>Share the code</button>
         {alertsKey && (
-          <div className="rounded-2xl border-2 border-[#582248]/25 bg-[#efe3f8] p-4">
-            <p className="m-0 text-lg font-bold text-[#582248]">
+          <div className="rounded-2xl border-2 border-sage/40 bg-sunk p-4">
+            <p className="m-0 text-lg font-bold text-sage-ink">
               {followAlerts ? 'You’ll be told when someone follows' : 'Get a notification when someone follows you'}
             </p>
             <button type="button" disabled={busy}
-              className="mt-1 min-h-11 text-base font-bold text-[#582248] underline underline-offset-4 disabled:opacity-60"
+              className="mt-1 min-h-11 text-base font-bold text-sage-ink underline underline-offset-4 disabled:opacity-60"
               onClick={() => run(async () => {
                 if (followAlerts) {
                   await turnOffFollowerNotices(fam.sync.code, fam.sync.ownerKey)

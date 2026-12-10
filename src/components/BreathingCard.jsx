@@ -95,13 +95,13 @@ export default function BreathingCard({ onLogRested, plan = 'doctor', onPlan }) 
             className="flex min-h-14 w-full items-center justify-center rounded-2xl bg-brand px-5 text-xl font-extrabold text-on-brand">
             {total >= 120 ? 'Log a reading now' : 'Log my second reading'}
           </button>
-          <button type="button" onClick={stop} className="min-h-11 w-full text-lg font-bold text-brand underline underline-offset-4">
+          <button type="button" onClick={stop} className="min-h-11 w-full text-lg font-bold text-brand-ink underline underline-offset-4">
             Breathe again
           </button>
         </div>
       ) : running ? (
         <button type="button" onClick={stop}
-          className="flex min-h-14 w-full items-center justify-center rounded-2xl border-[3px] border-brand px-5 text-xl font-extrabold text-brand">
+          className="flex min-h-14 w-full items-center justify-center rounded-2xl border-[3px] border-brand-ink px-5 text-xl font-extrabold text-brand-ink">
           Stop
         </button>
       ) : aha ? (
@@ -113,11 +113,11 @@ export default function BreathingCard({ onLogRested, plan = 'doctor', onPlan }) 
           </button>
           {/* The wait between the two readings (AHA: two readings, 1 minute apart). */}
           <button type="button" onClick={() => start(60)}
-            className="flex min-h-14 w-full items-center justify-center rounded-2xl border-[3px] border-brand px-4 text-lg font-extrabold text-brand">
+            className="flex min-h-14 w-full items-center justify-center rounded-2xl border-[3px] border-brand-ink px-4 text-lg font-extrabold text-brand-ink">
             1-minute timer for 2nd reading
           </button>
           {onPlan && (
-            <button type="button" onClick={() => onPlan('doctor')} className="min-h-12 w-full text-lg font-bold text-brand underline underline-offset-4">
+            <button type="button" onClick={() => onPlan('doctor')} className="min-h-12 w-full text-lg font-bold text-brand-ink underline underline-offset-4">
               Switch to 2 minutes, one reading
             </button>
           )}
@@ -130,7 +130,7 @@ export default function BreathingCard({ onLogRested, plan = 'doctor', onPlan }) 
           </button>
           {onPlan && (
             <button type="button" onClick={() => onPlan('aha')}
-              className="flex min-h-14 w-full flex-col items-center justify-center rounded-2xl border-[3px] border-brand px-4 py-2 text-lg font-extrabold leading-tight text-brand">
+              className="flex min-h-14 w-full flex-col items-center justify-center rounded-2xl border-[3px] border-brand-ink px-4 py-2 text-lg font-extrabold leading-tight text-brand-ink">
               <span>Use the AHA way instead</span>
               <span className="text-base font-bold">5 minutes, then a 2nd reading</span>
             </button>

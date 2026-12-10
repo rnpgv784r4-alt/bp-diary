@@ -57,7 +57,7 @@ export default function WhoIsCheckingModal({ profiles, currentId, onSwitch, onAd
           )}
           {canFollow && onShareCode && (
             <button type="button" onClick={onShareCode}
-              className="flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl border-2 border-[#582248]/35 bg-[#efe3f8] px-5 py-3 text-xl font-bold text-[#582248] transition active:scale-[.98]">
+              className="flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl border-2 border-sage/40 bg-sunk px-5 py-3 text-xl font-bold text-sage-ink transition active:scale-[.98]">
               <ShareIcon size={22} /> Share family code
             </button>
           )}
@@ -85,14 +85,14 @@ function ProfileGroup({ title, list, currentId, onSwitch, onRemove, canRemove })
                   on ? 'border-accent bg-sunk' : 'border-line bg-card'
                 }`}>
                 <span className={`flex size-11 shrink-0 items-center justify-center rounded-full text-xl font-extrabold ${
-                  on ? 'bg-brand text-on-brand' : shared ? 'bg-[#efe3f8] text-[#582248]' : 'bg-sunk text-ink'
+                  on ? 'bg-brand text-on-brand' : shared ? 'bg-sunk text-sage-ink' : 'bg-sunk text-ink'
                 }`}>{initialOf(p.name)}</span>
                 <span className="min-w-0 flex-1">
                   <span className="block text-xl font-bold">{p.name || 'New person'}</span>
                   {(shared || on) && (
                     <span className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
                       {shared && (
-                        <span className="whitespace-nowrap rounded-full border-2 border-[#582248]/30 bg-[#efe3f8] px-2.5 text-sm font-bold text-[#582248]">
+                        <span className="whitespace-nowrap rounded-full border-2 border-sage/40 bg-sunk px-2.5 text-sm font-bold text-sage-ink">
                           View only · Shared
                         </span>
                       )}

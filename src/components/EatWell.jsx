@@ -15,7 +15,7 @@ import { btnPrimary, btnSecondary, field } from './ui.js'
 
 const RETRY_MS = 6 * 3600000 // after a failed weekly request, wait before asking again
 const STEPS = ['health', 'meds', 'store']
-const linkBtn = 'min-h-12 w-full text-lg font-bold text-brand underline underline-offset-4'
+const linkBtn = 'min-h-12 w-full text-lg font-bold text-brand-ink underline underline-offset-4'
 
 /**
  * Meals tab (Eat Well). First time: a 3-step setup (health needs and allergies → medicines → store).
@@ -84,9 +84,9 @@ function MealsSetup({ settings, setSettings, meds, rules, diet, store, creds, ed
 
 function CheckRow({ label, checked, onChange, testid }) {
   return (
-    <label data-testid={testid} className={`flex min-h-14 cursor-pointer items-center gap-4 rounded-2xl border-2 px-4 py-2 text-lg font-bold ${checked ? 'border-brand bg-brand/10' : 'border-line bg-card'}`}>
+    <label data-testid={testid} className={`flex min-h-14 cursor-pointer items-center gap-4 rounded-2xl border-2 px-4 py-2 text-lg font-bold ${checked ? 'border-brand-ink bg-brand/10' : 'border-line bg-card'}`}>
       <input type="checkbox" className="peer sr-only" checked={checked} onChange={(e) => onChange(e.target.checked)} />
-      <span aria-hidden="true" className={`grid h-8 w-8 shrink-0 place-items-center rounded-lg border-2 peer-focus-visible:outline peer-focus-visible:outline-4 peer-focus-visible:outline-brand ${checked ? 'border-brand bg-brand text-on-brand' : 'border-line-strong bg-card'}`}>
+      <span aria-hidden="true" className={`grid h-8 w-8 shrink-0 place-items-center rounded-lg border-2 peer-focus-visible:outline peer-focus-visible:outline-4 peer-focus-visible:outline-brand ${checked ? 'border-brand-ink bg-brand text-on-brand' : 'border-line-strong bg-card'}`}>
         {checked && <CheckIcon size={20} />}
       </span>
       <span>{label}</span>
@@ -142,7 +142,7 @@ function HealthStep({ h, diet, creds, onSave }) {
         <p className="m-0 mt-4 text-lg font-bold" id="diet-sex-l">Sex</p>
         <div className="mt-1 flex flex-wrap gap-2" role="radiogroup" aria-labelledby="diet-sex-l">
           {[['woman', 'Woman'], ['man', 'Man'], ['', 'Prefer not to say']].map(([k, l]) => (
-            <label key={k || 'none'} className={`flex min-h-12 cursor-pointer items-center rounded-2xl border-2 px-4 text-lg font-bold ${sex === k ? 'border-brand bg-brand/10' : 'border-line bg-card'}`}>
+            <label key={k || 'none'} className={`flex min-h-12 cursor-pointer items-center rounded-2xl border-2 px-4 text-lg font-bold ${sex === k ? 'border-brand-ink bg-brand/10' : 'border-line bg-card'}`}>
               <input type="radio" name="diet-sex" className="sr-only" checked={sex === k} onChange={() => setSex(k)} />
               {sex === k && <CheckIcon size={18} />}<span className={sex === k ? 'ml-2' : ''}>{l}</span>
             </label>
@@ -170,9 +170,9 @@ function HealthStep({ h, diet, creds, onSave }) {
           {PLANS.map((p) => {
             const on = plan === p.key
             return (
-              <label key={p.key} data-testid={`plan-${p.key}`} className={`flex min-h-14 cursor-pointer items-center gap-4 rounded-2xl border-2 px-4 py-2 text-lg font-bold ${on ? 'border-brand bg-brand/10' : 'border-line bg-card'}`}>
+              <label key={p.key} data-testid={`plan-${p.key}`} className={`flex min-h-14 cursor-pointer items-center gap-4 rounded-2xl border-2 px-4 py-2 text-lg font-bold ${on ? 'border-brand-ink bg-brand/10' : 'border-line bg-card'}`}>
                 <input type="radio" name="plan" className="peer sr-only" checked={on} onChange={() => setPlan(p.key)} />
-                <span aria-hidden="true" className={`grid h-8 w-8 shrink-0 place-items-center rounded-full border-2 peer-focus-visible:outline peer-focus-visible:outline-4 peer-focus-visible:outline-brand ${on ? 'border-brand bg-brand text-on-brand' : 'border-line-strong bg-card'}`}>
+                <span aria-hidden="true" className={`grid h-8 w-8 shrink-0 place-items-center rounded-full border-2 peer-focus-visible:outline peer-focus-visible:outline-4 peer-focus-visible:outline-brand ${on ? 'border-brand-ink bg-brand text-on-brand' : 'border-line-strong bg-card'}`}>
                   {on && <CheckIcon size={18} />}
                 </span>
                 <span>{p.label}</span>
@@ -312,9 +312,9 @@ function StoreStep({ h, store, onSave, onSkip, onBack }) {
             {list.map((st) => {
               const on = pick?.id === st.id
               return (
-                <label key={st.id} className={`flex min-h-16 cursor-pointer items-center gap-4 rounded-2xl border-2 px-4 py-3 ${on ? 'border-brand bg-brand/10' : 'border-line bg-card'}`}>
+                <label key={st.id} className={`flex min-h-16 cursor-pointer items-center gap-4 rounded-2xl border-2 px-4 py-3 ${on ? 'border-brand-ink bg-brand/10' : 'border-line bg-card'}`}>
                   <input type="radio" name="store" className="peer sr-only" checked={on} onChange={() => setPick(st)} />
-                  <span aria-hidden="true" className={`grid h-8 w-8 shrink-0 place-items-center rounded-full border-2 peer-focus-visible:outline peer-focus-visible:outline-4 peer-focus-visible:outline-brand ${on ? 'border-brand bg-brand text-on-brand' : 'border-line-strong bg-card'}`}>
+                  <span aria-hidden="true" className={`grid h-8 w-8 shrink-0 place-items-center rounded-full border-2 peer-focus-visible:outline peer-focus-visible:outline-4 peer-focus-visible:outline-brand ${on ? 'border-brand-ink bg-brand text-on-brand' : 'border-line-strong bg-card'}`}>
                     {on && <CheckIcon size={18} />}
                   </span>
                   <span className="min-w-0">
@@ -592,7 +592,7 @@ function MealsHome({ settings, setSettings, readOnly, who, creds, toast, meds, r
             New to nutrition labels? Ask your doctor to refer you to a registered dietitian. With Medicare, Part B covers these visits for diabetes or kidney disease when your doctor refers you.
           </p>
           <a href="https://www.medicare.gov/coverage/medical-nutrition-therapy-services" target="_blank" rel="noopener noreferrer"
-            className="mt-3 inline-flex min-h-12 items-center text-lg font-bold text-brand underline underline-offset-4">Medicare’s page about it ↗</a>
+            className="mt-3 inline-flex min-h-12 items-center text-lg font-bold text-brand-ink underline underline-offset-4">Medicare’s page about it ↗</a>
         </Fold>
       </div>
       </Fold>
@@ -600,7 +600,7 @@ function MealsHome({ settings, setSettings, readOnly, who, creds, toast, meds, r
 
       {/* Shop: this week's meals in one list */}
       {(!readOnly || (shared && weekRecipes.length > 0)) && (
-        <div className="mt-6 rounded-3xl border-2 border-brand bg-brand/10 p-5" data-testid="week-list">
+        <div className="mt-6 rounded-3xl border-2 border-brand-ink bg-brand/10 p-5" data-testid="week-list">
           <h2 className="m-0 text-xl font-extrabold">{readOnly ? `${who ? `${who}’s` : 'Their'} shopping list this week` : 'This week’s shopping list'}</h2>
           {weekRecipes.length === 0 ? (
             <p className="m-0 mt-1 text-lg">Pick meals for the week: open a recipe and tap <b>Add to this week’s list</b>. Everything goes on one shopping list.</p>
@@ -769,13 +769,13 @@ function RecipeList({ list, onOpen, badge, isFav, onStar, newWeek, suggestedBy, 
               )}
               <span className="flex w-full items-center gap-3 p-4">
               <span className="min-w-0 flex-1">
-                {tag && <span className="mb-1 block text-base font-extrabold text-brand">{tag}</span>}
+                {tag && <span className="mb-1 block text-base font-extrabold text-brand-ink">{tag}</span>}
                 <span className="block text-xl font-extrabold [overflow-wrap:anywhere]">{r.title}</span>
                 <span className="mt-1 block text-lg text-ink-soft">
                   About {r.sodiumMg} mg sodium{r.carbsG != null && ` · ${r.carbsG} g carbs`} · {r.minutes} min
                 </span>
-                {!onStar && fav && <span className="mt-1 block text-lg font-bold text-[#b45309]">★ Favorite</span>}
-                {suggestedBy?.(r) && <span className="mt-1 block text-lg font-bold text-[#582248]" data-testid="suggested-by">💜 {suggestedBy(r)}</span>}
+                {!onStar && fav && <span className="mt-1 block text-lg font-bold text-star">★ Favorite</span>}
+                {suggestedBy?.(r) && <span className="mt-1 block text-lg font-bold text-sage-ink" data-testid="suggested-by">💜 {suggestedBy(r)}</span>}
               </span>
               <ChevronIcon size={24} />
               </span>
@@ -784,7 +784,7 @@ function RecipeList({ list, onOpen, badge, isFav, onStar, newWeek, suggestedBy, 
               <button type="button" onClick={() => onStar(r)} aria-pressed={fav}
                 aria-label={fav ? `Take ${r.title} out of Favorites` : `Add ${r.title} to Favorites`}
                 className={`flex min-h-12 w-full items-center gap-2 border-0 border-t-2 border-solid px-4 text-left text-lg font-bold ${fav ? 'border-[#f3d08a] bg-[#fff4d6] text-[#8a3d05]' : 'border-line text-ink-soft'}`}>
-                <span aria-hidden="true" className={`text-2xl ${fav ? 'text-[#b45309]' : ''}`}>{fav ? '★' : '☆'}</span>
+                <span aria-hidden="true" className={`text-2xl ${fav ? 'text-star' : ''}`}>{fav ? '★' : '☆'}</span>
                 {fav ? 'Favorite' : starWord}
               </button>
             )}
@@ -866,7 +866,7 @@ function RecipeSheet({ recipe: r, store, note, toast, onClose, fav, onFav, sugge
       )}
       {groupedList(r).map((g) => (
         <div key={g.key} className="mt-3">
-          <h4 className="m-0 text-lg font-extrabold text-brand">{g.label}</h4>
+          <h4 className="m-0 text-lg font-extrabold text-brand-ink">{g.label}</h4>
           <ul className="m-0 mt-1 list-none space-y-2 p-0">
             {g.items.map((i, n) => {
               const have = hasItem(i, itemState)
@@ -898,7 +898,7 @@ function RecipeSheet({ recipe: r, store, note, toast, onClose, fav, onFav, sugge
           </ul>
         </div>
       ))}
-      <div className="mt-4 rounded-2xl border-2 border-brand bg-brand/10 p-4" data-testid="shop-total" role="status">
+      <div className="mt-4 rounded-2xl border-2 border-brand-ink bg-brand/10 p-4" data-testid="shop-total" role="status">
         <p className="m-0 text-xl font-extrabold">
           {buy.length === 0 ? 'You already have everything.' : total === 0 ? `${buy.length === 1 ? '1 item' : `${buy.length} items`} to buy` : `${realPrices ? 'Total' : 'About'} ${money(total)} for ${buy.length === 1 ? '1 item' : `${buy.length} items`}`}
         </p>
@@ -938,7 +938,7 @@ function RecipeSheet({ recipe: r, store, note, toast, onClose, fav, onFav, sugge
             {inWeek ? '✓ On this week’s list. Tap to take it off' : 'Add to this week’s list'}
           </button>
         )}
-        {suggested && <p className="m-0 text-lg font-bold text-[#582248]">💜 {suggested}</p>}
+        {suggested && <p className="m-0 text-lg font-bold text-sage-ink">💜 {suggested}</p>}
         {onFav && (
           <button type="button" className={btnSecondary} aria-pressed={!!fav} onClick={onFav}>
             {fav ? '★ In Favorites. Tap to take it out' : '☆ Add to Favorites'}

@@ -46,7 +46,7 @@ export default function SecondReading({ onLog, onSkip, familyNote }) {
       {ready && (
         <button type="button" className={`${btnPrimary} mt-2`} onClick={onLog}>Log my second reading</button>
       )}
-      <button type="button" onClick={onSkip} className="mt-2 min-h-12 w-full text-lg font-bold text-brand underline underline-offset-4">
+      <button type="button" onClick={onSkip} className="mt-2 min-h-12 w-full text-lg font-bold text-brand-ink underline underline-offset-4">
         Skip for now
       </button>
     </div>
@@ -75,7 +75,7 @@ export function SecondReadingNudge({ last, check, crisis, onLog, onSkip, familyN
   const fromCuff = typeof last.id === 'string' && last.id.startsWith('hk-')
   const close = () => { dismissSecond(last.id); force((n) => n + 1) }
   const skip = () => { onSkip?.(last.id); close() }
-  const box = 'rounded-3xl border-[3px] border-brand bg-card p-5 elev'
+  const box = 'rounded-3xl border-[3px] border-brand-ink bg-card p-5 elev'
 
   if (check.readings.length > 1) {
     return (
@@ -118,11 +118,11 @@ export function SecondReadingNudge({ last, check, crisis, onLog, onSkip, familyN
       <p className="m-0 mt-2 text-base text-ink-soft">The American Heart Association suggests two readings, 1 minute apart. The two are averaged.</p>
       {familyNote && <p className="m-0 mt-1 text-base text-ink-soft">{FAMILY_NOTE}</p>}
       {fromCuff && left === 0 && (
-        <button type="button" onClick={() => onLog(last.session)} className="mt-2 min-h-12 w-full text-lg font-bold text-brand underline underline-offset-4">
+        <button type="button" onClick={() => onLog(last.session)} className="mt-2 min-h-12 w-full text-lg font-bold text-brand-ink underline underline-offset-4">
           Type it in instead
         </button>
       )}
-      <button type="button" onClick={skip} className="mt-1 min-h-12 w-full text-lg font-bold text-brand underline underline-offset-4">
+      <button type="button" onClick={skip} className="mt-1 min-h-12 w-full text-lg font-bold text-brand-ink underline underline-offset-4">
         Skip for now
       </button>
     </section>

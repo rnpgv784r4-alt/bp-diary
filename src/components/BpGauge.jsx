@@ -1,4 +1,5 @@
 import { CATEGORIES, categorize } from '../lib/bpCategories.js'
+import StatusChip from './StatusChip.jsx'
 
 // Gauge segments, left to right, lowest to highest risk.
 const SEGMENTS = [
@@ -81,7 +82,7 @@ export default function BpGauge({ sys, dia }) {
       <figcaption className="-mt-1 flex flex-col items-center text-center">
         {cat ? (
           <>
-            <span className={`rounded-full border-2 px-4 py-1 text-lg font-extrabold ${cat.chip}`}>{cat.label}</span>
+            <StatusChip cat={cat} className="px-4 py-1 text-lg font-extrabold" />
             <span className="mt-1 text-base text-ink-soft">Healthy target: under 120/80</span>
           </>
         ) : (

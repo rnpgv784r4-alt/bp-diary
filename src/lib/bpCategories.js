@@ -8,6 +8,7 @@
 export const CATEGORIES = {
   crisis: {
     label: 'Severe: Act Now',
+    icon: 'alert', // shown with the word and the color, never color alone
     short: 'Severe',
     pdfLabel: 'Severe / Crisis',
     badge: 'bg-white text-cr-bg border-white',
@@ -23,6 +24,7 @@ export const CATEGORIES = {
   },
   stage2: {
     label: 'High: Stage 2',
+    icon: 'up2', // shown with the word and the color, never color alone
     short: 'High 2',
     pdfLabel: 'High - Stage 2',
     badge: 'bg-s2-bg text-s2-ink border-s2-bd',
@@ -38,6 +40,7 @@ export const CATEGORIES = {
   },
   stage1: {
     label: 'High: Stage 1',
+    icon: 'up', // shown with the word and the color, never color alone
     short: 'High 1',
     pdfLabel: 'High - Stage 1',
     badge: 'bg-s1-bg text-s1-ink border-s1-bd',
@@ -52,6 +55,7 @@ export const CATEGORIES = {
   },
   low: {
     label: 'Low',
+    icon: 'down', // shown with the word and the color, never color alone
     short: 'Low',
     pdfLabel: 'Low',
     badge: 'bg-lo-bg text-lo-ink border-lo-bd',
@@ -67,6 +71,7 @@ export const CATEGORIES = {
   },
   elevated: {
     label: 'Elevated',
+    icon: 'up', // shown with the word and the color, never color alone
     short: 'Elevated',
     pdfLabel: 'Elevated',
     badge: 'bg-el-bg text-el-ink border-el-bd',
@@ -81,6 +86,7 @@ export const CATEGORIES = {
   },
   normal: {
     label: 'Normal',
+    icon: 'check', // shown with the word and the color, never color alone
     short: 'Normal',
     pdfLabel: 'Normal',
     badge: 'bg-ok-bg text-ok-ink border-ok-bd',

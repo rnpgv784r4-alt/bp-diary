@@ -14,6 +14,7 @@ import ShareSheet from './components/ShareSheet.jsx'
 import ReadingDetails from './components/ReadingDetails.jsx'
 import Welcome from './components/Welcome.jsx'
 import ReadingForm from './components/ReadingForm.jsx'
+import RestFirst from './components/RestFirst.jsx'
 import { noticeFollowed, turnOffFamilyNotifications } from './lib/push.js'
 import Reminders from './components/Reminders.jsx'
 import Settings from './components/Settings.jsx'
@@ -22,6 +23,8 @@ import EatWell from './components/EatWell.jsx'
 import { mealsShareOf } from './lib/recipes.js'
 import { isShared, sharePassage, sharedOf, toggleShared } from './lib/verseShare.js'
 import Toast from './components/Toast.jsx'
+import Scenery from './components/Scenery.jsx'
+import { SCENES, useScene } from './lib/scene.js'
 import { btnCall, btnPrimary, btnSecondary } from './components/ui.js'
 import { verseForDay } from './data/verses.js'
 import { categorize } from './lib/bpCategories.js'
@@ -53,8 +56,8 @@ import { bestStreak, currentStreak, dayComplete, latestFor } from './lib/streak.
 const TABS = [
   { id: 'today', label: 'Today', Icon: HomeIcon },
   { id: 'history', label: 'History', Icon: ChartIcon },
-  { id: 'doctor', label: 'Doctor', Icon: DoctorIcon },
   { id: 'eat', label: 'Meals', Icon: BowlIcon },
+  { id: 'doctor', label: 'Doctor', Icon: DoctorIcon },
   { id: 'me', label: 'Me', Icon: MeIcon },
 ]
 
@@ -84,6 +87,7 @@ function Diary({ profile, theme, onProfiles, onStopFollowing }) {
     } })
 
   const [tab, setTab] = useState('today')
+  const sceneKey = useScene() // the watercolor painting for this time of day
   const [screen, setScreen] = useState(null) // { type: 'log' | 'result' | 'reminders' | 'blessing', ... }
   const [toastMsg, setToastMsg] = useState('')
   const [now, setNow] = useState(() => new Date())
@@ -294,6 +298,11 @@ function Diary({ profile, theme, onProfiles, onStopFollowing }) {
       lastReading={screen.edit ? null : readings[readings.length - 1]} editing={screen.edit}
       initialTags={screen.rested ? [screen.rested === 2 ? 'rested2' : 'rested'] : undefined}
       onSave={saveReading} onCancel={() => setScreen(null)} />
+  } else if (screen?.type === 'rest') {
+    // Guided reading: rest first (2 minutes, or 5 the AHA way), then the form with "Rested" ticked.
+    const mins = settings.restPlan === 'aha' ? 5 : 2
+    content = <RestFirst session={screen.session} minutes={mins} onCancel={() => setScreen(null)}
+      onReady={() => setScreen({ type: 'log', session: screen.session, rested: mins })} />
   } else if (screen?.type === 'result') {
     const r = screen.reading
     const cat = categorize(r.sys, r.dia)
@@ -383,6 +392,7 @@ function Diary({ profile, theme, onProfiles, onStopFollowing }) {
         dark={theme.dark} readOnly={readOnly} fam={fam} streak={streak}
         verseUnlocked={!!latest.evening && categorize(latest.evening.sys, latest.evening.dia) !== 'crisis'}
         onLog={(s, rested) => setScreen({ type: 'log', session: s, rested })}
+        onBegin={(s) => setScreen({ type: 'rest', session: s })}
         onRestPlan={(restPlan) => { setSettings((s) => ({ ...s, restPlan })); toast(restPlan === 'aha' ? 'AHA way: 5 minutes, two readings' : '2 minutes, one reading') }}
         onEdit={(r) => setScreen({ type: 'log', session: r.session, edit: r })}
         alertsKey={`${KEYS.sync}.alerts`} toast={toast}
@@ -409,12 +419,13 @@ function Diary({ profile, theme, onProfiles, onStopFollowing }) {
 
   return (
     <>
-      <div className="min-h-dvh print:hidden">
+      <div className={`scene-root relative min-h-dvh bg-paper print:hidden scene-${sceneKey} ${SCENES[sceneKey].dark ? 'scene-dark' : ''}`}>
+        <Scenery scene={sceneKey} tall={tab === 'today' && !screen} />
         <Header name={settings.name} onProfiles={onProfiles} dark={theme.dark} onAppearance={() => setSheet({ type: 'appearance' })}
           onShare={tab === 'today' && !screen ? () => setSheet({ type: 'share' }) : undefined}
           onHome={tab === 'today' && !screen ? undefined : () => { setSheet(null); goHome(); window.scrollTo(0, 0) }}
           shared={readOnly} />
-        <main className="mx-auto max-w-xl px-4 pb-[calc(9rem+env(safe-area-inset-bottom))] pt-5">
+        <main className={`relative z-10 mx-auto max-w-xl px-4 pb-[calc(9rem+env(safe-area-inset-bottom))] ${tab === 'today' && !screen ? 'pt-2' : 'main-below-art'}`}>
           {content}
         </main>
 
@@ -427,7 +438,7 @@ function Diary({ profile, theme, onProfiles, onStopFollowing }) {
                 return (
                   <button key={id} type="button" onClick={() => setTab(id)} aria-current={on ? 'page' : undefined}
                     className={`flex min-h-16 flex-col items-center justify-center gap-0.5 rounded-2xl px-1 py-1.5 leading-tight
-                      transition duration-200 ease-out active:scale-95 ${on ? 'bg-sunk font-extrabold text-ink' : 'font-semibold text-ink-soft'}`}>
+                      transition duration-200 ease-out active:scale-95 ${on ? 'bg-sunk font-extrabold text-sage-ink shadow-[inset_0_3px_0_var(--c-accent)]' : 'font-semibold text-ink-soft'}`}>
                     <Icon size={28} stroke={on ? 2.6 : 2} />
                     <span className="nav-label">{label}</span>
                   </button>

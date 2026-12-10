@@ -13,8 +13,8 @@ export default function TipsCard() {
     <details className="group mb-5 rounded-3xl border border-line bg-card elev">
       <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 px-5 py-3 font-extrabold">
         <span>💡 Tips for an accurate reading</span>
-        <span className="text-base text-brand group-open:hidden">Show ▾</span>
-        <span className="hidden text-base text-brand group-open:inline">Hide ▴</span>
+        <span className="text-base text-brand-ink group-open:hidden">Show ▾</span>
+        <span className="hidden text-base text-brand-ink group-open:inline">Hide ▴</span>
       </summary>
       <ul className="m-0 list-disc space-y-2 pb-4 pl-11 pr-5">
         {TIPS.map(([a, b, c], i) => (

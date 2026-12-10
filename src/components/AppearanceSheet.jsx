@@ -17,10 +17,12 @@ export default function AppearanceSheet({ theme, onClose }) {
             <button key={v} type="button" role="radio" aria-checked={on}
               onClick={() => { theme.setPref(v); onClose() }}
               className={`flex min-h-16 w-full items-center gap-3 rounded-2xl border-2 px-4 py-3 text-left transition active:scale-[.98] ${
-                on ? 'border-brand bg-card' : 'border-line bg-card'
+                on ? 'border-brand-ink bg-card' : 'border-line bg-card'
               }`}>
               <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-sunk text-ink" aria-hidden="true">
-                {Icon ? <Icon size={22} /> : <span className="text-xl leading-none">◐</span>}
+                {Icon ? <Icon size={22} /> : (
+                  <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" strokeWidth="2.2" /><path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor" /></svg>
+                )}
               </span>
               <span className="flex-1">
                 <span className="block text-xl font-bold">{label}</span>

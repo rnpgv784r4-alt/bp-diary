@@ -52,7 +52,7 @@ export default function MyDoctors({ settings, setSettings, toast, readOnly, who 
                 </div>
                 {!readOnly && (
                   <button type="button" onClick={() => setEditing(d)} aria-label={`Edit ${d.name || typeLabel(d)}`}
-                    className="-mr-2 -mt-2 flex size-12 shrink-0 items-center justify-center text-brand">
+                    className="-mr-2 -mt-2 flex size-12 shrink-0 items-center justify-center text-brand-ink">
                     <PencilIcon size={24} />
                   </button>
                 )}
@@ -104,7 +104,7 @@ function DoctorSheet({ doctor, isNew, onSave, onRemove, onClose }) {
             {DOCTOR_TYPES.map((t) => (
               <button key={t.id} type="button" aria-pressed={d.type === t.id} onClick={() => setD((x) => ({ ...x, type: t.id }))}
                 className={`min-h-12 rounded-2xl border-2 px-3 py-2 text-left text-lg font-bold ${
-                  d.type === t.id ? 'border-brand bg-brand text-on-brand' : 'border-line bg-paper text-ink'
+                  d.type === t.id ? 'border-brand-ink bg-brand text-on-brand' : 'border-line bg-paper text-ink'
                 }`}>
                 {t.label}
               </button>
@@ -128,7 +128,7 @@ function DoctorSheet({ doctor, isNew, onSave, onRemove, onClose }) {
         </div>
         <button type="submit" className={btnPrimary} disabled={!ok}>{isNew ? 'Add doctor' : 'Save changes'}</button>
         {!isNew && (
-          <button type="button" onClick={() => onRemove(d)} className="min-h-12 w-full text-lg font-bold text-brand underline underline-offset-4">
+          <button type="button" onClick={() => onRemove(d)} className="min-h-12 w-full text-lg font-bold text-brand-ink underline underline-offset-4">
             Remove this doctor
           </button>
         )}

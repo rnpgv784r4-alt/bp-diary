@@ -1,4 +1,5 @@
 import { CATEGORIES, categorize } from '../lib/bpCategories.js'
+import StatusChip from './StatusChip.jsx'
 import { fmtFullDate, fmtTime } from '../lib/dates.js'
 import { tagLabel } from '../lib/summaryText.js'
 import { TrashIcon } from './Icons.jsx'
@@ -24,7 +25,7 @@ export default function ReadingDetails({ reading: r, onClose, onDelete, reaction
         </div>
         <div>
           <dt className="text-lg text-ink-soft">Category</dt>
-          <dd className="m-0 mt-1"><span className={`rounded-full border px-4 py-1 text-xl font-extrabold ${cat.chip}`}>{cat.label}</span></dd>
+          <dd className="m-0 mt-1"><StatusChip cat={cat} size={24} className="px-4 py-1 text-xl font-extrabold" /></dd>
         </div>
         <div>
           <dt className="text-lg text-ink-soft">Pulse</dt>
