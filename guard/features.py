@@ -240,6 +240,7 @@ CHECKS = [
     ('Header: "Shared" tag when viewing a family member', C + 'Header.jsx', '>Shared</span>'),
     ('Music: off until she turns it on, in Me', C + 'Music.jsx', "!== '0'"),
     ('Sheets: swipe down from the top to close', C + 'Sheet.jsx', 'dy > 110'),
+    ('Safety net: an error shows a message, never a white page', 'main.jsx', 'class SafetyNet'),
     ('Nav order: Today, History, Meals, Doctor, Me', 'App.jsx', "label: 'Meals', Icon: BowlIcon },\n  { id: 'doctor'"),
 ]
 

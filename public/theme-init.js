@@ -13,3 +13,23 @@ try {
         var d = p === 'dark' || (p !== 'light' && sky);
         if (d) document.documentElement.classList.add('dark');
       } catch (e) {}
+
+// Safety net: if the app hasn't drawn anything after a few seconds, show what went wrong instead of a white page.
+(function () {
+  var errs = [];
+  window.addEventListener('error', function (e) {
+    errs.push((e.message || (e.target && (e.target.src || e.target.href)) || 'load error') + (e.filename ? ' @ ' + e.filename.split('/').pop() + ':' + e.lineno : ''));
+  }, true);
+  window.addEventListener('unhandledrejection', function (e) { errs.push('promise: ' + (e.reason && (e.reason.message || e.reason))); });
+  setTimeout(function () {
+    var root = document.getElementById('root');
+    if (!root || root.childElementCount) return;
+    var ua = navigator.userAgent.replace(/</g, '');
+    var esc = function (t) { return String(t).replace(/[&<]/g, function (c) { return c === '&' ? '&amp;' : '&lt;'; }); };
+    root.innerHTML = '<div style="padding:2rem 1.25rem;font:20px/1.45 system-ui,sans-serif;color:#2a2a2a;background:#f7f3eb;min-height:100vh">' +
+      '<h1 style="font-size:28px;margin:0 0 .5rem">BP Diary didn\u2019t start</h1>' +
+      '<p style="margin:0 0 1rem">Your readings are safe on this phone. Please close the app completely and open it again.</p>' +
+      '<p style="margin:1.5rem 0 .25rem;font-size:16px">For Lee (take a screenshot):</p>' +
+      '<pre style="white-space:pre-wrap;font-size:13px;background:#fff;padding:12px;border-radius:12px">' + esc(errs.join('\n') || 'No error message') + '\n\n' + esc(ua) + '</pre></div>';
+  }, 6000);
+})();
