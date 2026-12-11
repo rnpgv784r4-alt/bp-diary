@@ -230,7 +230,7 @@ CHECKS = [
     ('Guided reading: I\'m ready turns on after the timer', C + 'RestFirst.jsx', 'disabled={!done}'),
     ('Status chips: color + word + icon', C + 'StatusChip.jsx', 'PATHS[name]'),
     ('History: day groups open and close (newest open)', C + 'HistoryView.jsx', 'function DayGroup'),
-    ('History: zoom dial (3 days to a year)', C + 'HistoryView.jsx', 'Show more days'),
+    ('History: time slider above the graph (3 days to a year)', C + 'HistoryView.jsx', 'aria-label="Time range"'),
     ('History: lowest / average / highest', C + 'HistoryView.jsx', "['Lowest', lowest.sys"),
     ('Chart: points colored by level, normal zones (Lee, Dec 10)', C + 'BpChart.jsx', 'export function topLevel'),
     ('No pulsing: Due now dot is still', C + 'TodayView.jsx', '<span className="size-2.5 rounded-full bg-due"'),

@@ -329,3 +329,12 @@
 /* Chosen tab: indigo icon and word, plus a flat bar above the icon. No bubble. */
 .nav-on { color: var(--c-brand-ink); position: relative; }
 .nav-on::before { content: ''; position: absolute; top: 0; left: 50%; width: 28px; height: 4px; margin-left: -14px; border-radius: 0 0 3px 3px; background: var(--c-brand-ink); }
+
+/* History time slider: thick track, big round thumb in the action color (easy to grab) */
+.zoom-dial { -webkit-appearance: none; appearance: none; height: 2.75rem; background: transparent; cursor: pointer; touch-action: pan-y; }
+.zoom-dial::-webkit-slider-runnable-track { height: .55rem; border-radius: 999px; background: var(--c-line-strong); }
+.zoom-dial::-moz-range-track { height: .55rem; border-radius: 999px; background: var(--c-line-strong); }
+.zoom-dial::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 2.1rem; height: 2.1rem; margin-top: -.78rem;
+  border-radius: 999px; background: var(--c-brand); border: 3px solid var(--c-card); box-shadow: 0 2px 8px rgb(0 0 0 / .3); }
+.zoom-dial::-moz-range-thumb { width: 2.1rem; height: 2.1rem; border-radius: 999px; background: var(--c-brand); border: 3px solid var(--c-card); box-shadow: 0 2px 8px rgb(0 0 0 / .3); }
+.zoom-dial:focus-visible { outline: 3px solid var(--c-accent); outline-offset: 4px; border-radius: 999px; }

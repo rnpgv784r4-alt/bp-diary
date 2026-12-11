@@ -104,31 +104,8 @@ export default function HistoryView({ readings, now, onOpenReading, reactions = 
         <Stars />
       </div>
 
-      {/* Zoom dial: − shows fewer days, + shows more. Same for anyone viewing a shared diary. */}
-      <div className="rounded-2xl bg-card p-3 elev">
-        <div className="flex items-center gap-3">
-          <button type="button" onClick={() => setRangeAt(rangeIndex - 1)} disabled={rangeIndex === 0}
-            aria-label="Show fewer days"
-            className="flex size-[min(3.5rem,15vw)] shrink-0 items-center justify-center rounded-xl border-2 border-line-strong text-3xl font-extrabold text-ink transition active:scale-95 disabled:opacity-35">−</button>
-          <div className="min-w-0 flex-1 text-center">
-            <p className="m-0 text-[min(0.85rem,4vw)] font-bold uppercase tracking-wide text-ink-soft">Showing</p>
-            <p className="m-0 whitespace-nowrap text-[min(1.5rem,7vw)] font-extrabold" aria-live="polite">{range.label}</p>
-          </div>
-          <button type="button" onClick={() => setRangeAt(rangeIndex + 1)} disabled={rangeIndex === RANGES.length - 1}
-            aria-label="Show more days"
-            className="flex size-[min(3.5rem,15vw)] shrink-0 items-center justify-center rounded-xl border-2 border-line-strong text-3xl font-extrabold text-ink transition active:scale-95 disabled:opacity-35">+</button>
-        </div>
-        <input type="range" min="0" max={RANGES.length - 1} step="1" value={rangeIndex}
-          onChange={(e) => setRangeAt(Number(e.target.value))}
-          aria-label="Time range" aria-valuetext={range.label}
-          className="zoom-dial mt-3 w-full" />
-        <div className="mt-1 flex justify-between text-sm font-bold text-ink-soft" aria-hidden="true">
-          <span>3 days</span><span>Month</span><span>Year</span>
-        </div>
-      </div>
-
       <div className="text-center">
-        <h2 className="m-0 text-2xl font-extrabold">{rangeText(start, end)}</h2>
+        <h2 className="m-0 text-2xl font-extrabold" aria-live="polite">{rangeText(start, end)}</h2>
         {list.length > 0 && (
           <>
             <p className="m-0 mt-1 text-base text-ink-soft">
@@ -139,7 +116,7 @@ export default function HistoryView({ readings, now, onOpenReading, reactions = 
             <div className="mt-2 grid grid-cols-3 gap-2">
               {[['Lowest', lowest.sys, lowest.dia], ['Average', checkAvg(list, 'sys'), checkAvg(list, 'dia')], ['Highest', highest.sys, highest.dia]].map(([l, a, b]) => (
                 <div key={l} className="rounded-2xl bg-card px-1 py-2 elev">
-                  <span className="block text-sm font-bold text-ink-soft">{l}</span>
+                  <span className="block whitespace-nowrap text-[min(0.875rem,3.7vw)] font-bold text-ink-soft">{l}</span>
                   <span className="block text-[min(1.5rem,6vw)] font-extrabold tabular-nums">{a}/{b}</span>
                 </div>
               ))}
@@ -148,18 +125,26 @@ export default function HistoryView({ readings, now, onOpenReading, reactions = 
         )}
       </div>
 
+      {/* Time slider, just above the graph: slide left for fewer days, right for more.
+          The dates and the average above change as it moves. Same for anyone viewing a shared diary. */}
+      <div className="px-1">
+        <input type="range" min="0" max={RANGES.length - 1} step="1" value={rangeIndex}
+          onChange={(e) => setRangeAt(Number(e.target.value))}
+          aria-label="Time range" aria-valuetext={range.label}
+          className="zoom-dial w-full" />
+        <div className="mt-1 flex justify-between text-base font-bold text-ink-soft" aria-hidden="true">
+          <span>3 days</span><span>Month</span><span>Year</span>
+        </div>
+      </div>
+
       {list.length === 0 ? (
         <div className="rounded-3xl bg-card p-5 text-lg elev">
-          {readings.length ? 'No readings in this period. Tap + to show more days.' : 'No readings yet. Your readings will appear here after you log them.'}
+          {readings.length ? 'No readings in this period. Slide right to show more days.' : 'No readings yet. Your readings will appear here after you log them.'}
         </div>
       ) : (
         <>
         {/* One clean chart card: chart, one-row legend and the tap-to-inspect strip, all on one screen */}
         <div className="rounded-3xl bg-card px-3 pb-3 pt-2 elev">
-          {aggregated && (
-            <p className="m-0 mb-1 text-base text-ink-soft">Each point is a <b>weekly average</b>. Every reading is listed below.</p>
-          )}
-          {!aggregated && <p className="m-0 mb-1 text-base text-ink-soft">Each point is <b>that day's average</b>.</p>}
           <BpChart points={points} start={start.getTime()} end={end.getTime()}
             selectedKey={selected} onSelect={setSelected} ariaLabel={summary} />
           {/* legend: shape tells top from bottom, color tells how it compares */}
@@ -172,6 +157,10 @@ export default function HistoryView({ readings, now, onOpenReading, reactions = 
             {[['ok', 'Normal'], ['el', 'Elevated'], ['s1', 'High 1'], ['s2', 'High 2']].map(([k, l]) => (
               <span key={k} className="inline-flex items-center gap-1"><span className="inline-block size-3 rounded-full" style={{ background: `var(--c-pt-${k})` }} />{l}</span>
             ))}
+          </p>
+
+          <p className="m-0 mt-1 text-center text-[min(0.875rem,3.9vw)] text-ink-soft">
+            {aggregated ? <>Each point is a <b>weekly average</b>. Every reading is listed below.</> : <>Each point is <b>that day's average</b>.</>}
           </p>
 
           {/* selection details: the day (or week) picked, with each reading to open */}
