@@ -342,3 +342,7 @@
     rgb(var(--intro-scrim) / .5) 72%, rgb(var(--intro-scrim) / 0) 100%);
   -webkit-mask-image: linear-gradient(to right, transparent 0, #000 10%, #000 90%, transparent 100%);
           mask-image: linear-gradient(to right, transparent 0, #000 10%, #000 90%, transparent 100%); }
+
+/* Header after scrolling: frosted see-through glass (not a solid bar), so the sky shows behind it (Lee, Dec 10) */
+.header-glass { background: color-mix(in srgb, var(--c-paper) 55%, transparent);
+  -webkit-backdrop-filter: blur(14px) saturate(1.1); backdrop-filter: blur(14px) saturate(1.1); }

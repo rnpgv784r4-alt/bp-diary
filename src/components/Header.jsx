@@ -19,7 +19,7 @@ function MusicIcon({ playing, size = 26 }) {
 }
 
 export default function Header({ name, onProfiles, dark, onAppearance, onShare, onHome, shared, music }) {
-  // Clear over the painting at the top of the screen; a frosted ivory bar once she scrolls.
+  // Clear over the painting at the top of the screen; once she scrolls, see-through frosted glass so the sky still shows (Lee, Dec 10: no solid ribbon).
   const [scrolled, setScrolled] = useState(false)
   useEffect(() => {
     const on = () => setScrolled(window.scrollY > 12)
@@ -30,7 +30,7 @@ export default function Header({ name, onProfiles, dark, onAppearance, onShare, 
   const onArt = !scrolled
   return (
     <header className={`sticky top-0 z-40 pt-[env(safe-area-inset-top)] transition-colors duration-300 print:hidden ${
-      onArt ? 'bg-transparent' : 'bg-paper shadow-[0_1px_0_var(--c-line)]'}`}>
+      onArt ? 'bg-transparent' : 'header-glass'}`}>
       <div className="mx-auto flex max-w-xl flex-nowrap items-center justify-between gap-x-2 px-4 py-2.5">
         <button type="button" onClick={onProfiles}
           aria-haspopup="dialog"

@@ -254,6 +254,8 @@ CHECKS = [
     ('Night painting: moon only on Today (soft, warm glow); no moon on the other tabs (Lee, Dec 10)', 'lib/scene.js', "short: './scenes/night-nomoon.webp'"),
     ('Today (family view): sync status as a plain line above the reading, no pill', C + 'TodayView.jsx', '<SyncBadge plain status={fam.status} />'),
     ('Header: play symbol until music is actually playing, then speaker (Lee, Dec 10)', C + 'Header.jsx', 'music.playing'),
+    ('Header: frosted see-through glass after scrolling, no solid ribbon (Lee, Dec 10)', C + 'Header.jsx', "'header-glass'"),
+    ('Night: other tabs show sky right up to the top (no flat band)', C + 'Scenery.jsx', 'const dropOf ='),
     ('Sheets: swipe down from the top to close', C + 'Sheet.jsx', 'dy > 110'),
     ('Safety net: an error shows a message, never a white page', 'main.jsx', 'class SafetyNet'),
     ('Meals: organized as full-width rows (This week, My recipes, Your health)', C + 'EatWell.jsx', 'id="meals-week"'),

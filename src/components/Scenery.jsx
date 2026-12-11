@@ -8,6 +8,10 @@ import { SCENES } from '../lib/scene.js'
  * half (CSS only; paused when the app is in the background, still with Reduce Motion).
  * Purely decorative: aria-hidden, and never behind body text.
  */
+/** The "drop" (painting set lower under a flat band of its own sky) only matters where a moon must clear the header.
+ *  The other tabs show no moon at night, so their painting runs right up to the top: sky behind the header (Lee, Dec 10). */
+const dropOf = (k, tall) => (!tall && SCENES[k].short ? null : SCENES[k].drop)
+
 export default function Scenery({ scene, tall }) {
   const [shown, setShown] = useState([scene]) // the old painting stays underneath while the new one fades in
   useEffect(() => {
@@ -18,14 +22,15 @@ export default function Scenery({ scene, tall }) {
 
   return (
     <div aria-hidden="true" className={`scenery ${tall ? 'scenery-tall' : 'scenery-short'} print:hidden`}
-      style={SCENES[scene].drop ? { background: `linear-gradient(${SCENES[scene].sky} 0%, ${SCENES[scene].sky} 30%, transparent 55%)` } : undefined}>
+      style={dropOf(scene, tall) ? { background: `linear-gradient(${SCENES[scene].sky} 0%, ${SCENES[scene].sky} 30%, transparent 55%)` } : undefined}>
       {shown.map((k, i) => {
         const sc = SCENES[k]
-        const cls = `scenery-img ${sc.drop ? 'scenery-drop' : ''} ${shown.length > 1 && i === shown.length - 1 ? 'scenery-in' : ''}`
+        const drop = dropOf(k, tall)
+        const cls = `scenery-img ${drop ? 'scenery-drop' : ''} ${shown.length > 1 && i === shown.length - 1 ? 'scenery-in' : ''}`
         const pos = tall && sc.tall ? [sc.tall.x, sc.tall.y || '50%'] : [sc.x, sc.y || '62%']
         const style = { objectPosition: `${pos[0]} ${pos[1]}`,
           // A painting with a "drop" sits a little lower, under an extension of its own night sky, so the moon clears the header
-          ...(sc.drop ? { top: sc.drop, height: `calc(100% - ${sc.drop})` } : null),
+          ...(drop ? { top: drop, height: `calc(100% - ${drop})` } : null),
           // Today can set the painting's exact size, so the whole moon sits between the title and the card
           ...(tall && sc.tall ? { top: `calc(${sc.tall.top} + env(safe-area-inset-top))`, height: sc.tall.height } : null) }
         if (sc.layers) return <LayeredPainting key={k} layers={sc.layers} moon={tall} cls={cls} style={style} pos={pos} />
