@@ -72,6 +72,8 @@ function LayeredPainting({ layers: L, moon, cls, style, pos }) {
     const px = parseFloat(pos[0]) / 100, py = parseFloat(pos[1]) / 100
     const still = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
     let raf = 0, last = 0
+    const dpr = window.devicePixelRatio || 1
+    const shown = {} // last position written per layer, in whole screen pixels
     const draw = () => {
       const box = els[0][1]
       if (!box) return
@@ -80,8 +82,14 @@ function LayeredPainting({ layers: L, moon, cls, style, pos }) {
       const ox = (cw - L.w * s) * px, oy = (ch - L.h * s) * py
       for (const [name, el] of els) {
         if (!el) continue
+        // Battery (Dec 11): only touch the layer when it has moved at least one whole screen pixel.
+        // The picture on screen is identical; the phone just skips redraws that would change nothing.
+        const x = Math.round((ox + ((CLOUDS.t * SPEED[name]) % L.period) * s) * dpr) / dpr
+        const key = `${x}|${cw}|${ch}`
+        if (shown[name] === key) continue
+        shown[name] = key
         el.style.backgroundSize = `${L.period * s}px ${L.h * s}px`
-        el.style.backgroundPosition = `${ox + ((CLOUDS.t * SPEED[name]) % L.period) * s}px ${oy}px`
+        el.style.backgroundPosition = `${x}px ${oy}px`
       }
     }
     const tick = (now) => {

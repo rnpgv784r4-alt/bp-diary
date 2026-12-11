@@ -132,7 +132,7 @@ export default function DoctorReport({ readings, settings, toast, doctorsSlot })
       {data.empty ? (
         <div className={`${card} mb-4 text-center text-ink-soft`}>No readings in this time range yet.</div>
       ) : (
-        <div className={`${card} mb-4`}>
+        <div className={`${card} card-solid mb-4`}>
           <h2 className="mb-1 text-lg font-extrabold">At a glance</h2>
           <p className="mb-3 text-base text-ink-soft">
             {fmtDate(data.from)} – {fmtDate(data.to)} · {data.list.length} readings

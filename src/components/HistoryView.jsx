@@ -107,7 +107,7 @@ export default function HistoryView({ readings, now, onOpenReading, reactions = 
             {/* Lowest, average and highest at a glance */}
             <div className="mt-2 grid grid-cols-3 gap-2">
               {[['Lowest', lowest.sys, lowest.dia], ['Average', checkAvg(list, 'sys'), checkAvg(list, 'dia')], ['Highest', highest.sys, highest.dia]].map(([l, a, b]) => (
-                <div key={l} className="rounded-2xl bg-card px-1 py-2 elev">
+                <div key={l} className="card-solid rounded-2xl bg-card px-1 py-2 elev">
                   <span className="block whitespace-nowrap text-[min(0.875rem,3.7vw)] font-bold text-ink-soft">{l}</span>
                   <span className="block whitespace-nowrap text-[min(1.5rem,5.2vw)] font-extrabold tabular-nums">{a}/{b}</span>
                 </div>
@@ -136,7 +136,7 @@ export default function HistoryView({ readings, now, onOpenReading, reactions = 
       ) : (
         <>
         {/* One clean chart card: chart, one-row legend and the tap-to-inspect strip, all on one screen */}
-        <div className="rounded-3xl bg-card px-3 pb-3 pt-2 elev">
+        <div className="card-solid rounded-3xl bg-card px-3 pb-3 pt-2 elev">
           <BpChart points={points} start={start.getTime()} end={end.getTime()}
             selectedKey={selected} onSelect={setSelected} ariaLabel={summary} />
           {/* legend: shape tells top from bottom, color tells how it compares */}
@@ -188,7 +188,7 @@ export default function HistoryView({ readings, now, onOpenReading, reactions = 
         </div>
 
         {/* Averages, morning vs evening, target and best streak: their own card under the chart */}
-        <div className="rounded-3xl bg-card p-4 elev">
+        <div className="card-solid rounded-3xl bg-card p-4 elev">
           <p className="m-0 text-lg">
             Average: <b className="tabular-nums">{checkAvg(list, 'sys')}/{checkAvg(list, 'dia')}</b> mmHg from {list.length} {list.length === 1 ? 'reading' : 'readings'}
           </p>
@@ -233,7 +233,7 @@ export default function HistoryView({ readings, now, onOpenReading, reactions = 
                   <li key={r.id}>
                     <button type="button" onClick={() => onOpenReading(r)}
                       aria-label={`${SESSION[r.session]}, ${fmtTime(new Date(r.ts))}: ${r.sys} over ${r.dia}, ${c.label}${r.pulse ? `, pulse ${r.pulse}` : ''}. Show details.`}
-                      className={`block w-full rounded-3xl bg-card p-[min(1.25rem,5vw)] text-left elev transition active:scale-[.99] ${
+                      className={`card-solid block w-full rounded-3xl bg-card p-[min(1.25rem,5vw)] text-left elev transition active:scale-[.99] ${
                         selected === r.id ? 'ring-4 ring-accent/40' : ''
                       }`}>
                       <span className="block">
