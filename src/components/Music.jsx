@@ -5,11 +5,13 @@ const TRACK_KEY = 'bpdiary.musicTrack'
 
 /** The sounds Lee approved (Dec 10). Each file loops until the music is turned off. */
 export const TRACKS = [
-  { id: 'night', name: 'Night calm', note: 'Slow, soft chords', src: './audio/night-calm.mp3' },
   { id: 'mozart', name: 'Mozart Adagio', note: 'Gentle woodwinds', src: './audio/mozart-adagio.mp3' },
+  { id: 'night', name: 'Night calm', note: 'Slow, soft chords', src: './audio/night-calm.mp3' },
   { id: 'birds', name: 'Birds', note: 'Birds singing in a garden', src: './audio/birds.mp3' },
+  { id: 'crickets', name: 'Night crickets', note: 'Crickets on a summer night', src: './audio/crickets.mp3' },
 ]
-const byId = (id) => TRACKS.find((t) => t.id === id) || TRACKS[0]
+const DEFAULT_TRACK = 'mozart' // Lee, Dec 11: the Mozart Serenade plays unless she picks something else
+const byId = (id) => TRACKS.find((t) => t.id === id) || TRACKS.find((t) => t.id === DEFAULT_TRACK)
 
 /**
  * Optional background music, set up from Me.
@@ -26,7 +28,7 @@ export function useMusic() {
   })
   const [playing, setPlaying] = useState(false) // really making sound (iPhones block sound until a tap starts it)
   const [trackId, setTrackId] = useState(() => {
-    try { return byId(localStorage.getItem(TRACK_KEY)).id } catch { return TRACKS[0].id }
+    try { return byId(localStorage.getItem(TRACK_KEY)).id } catch { return DEFAULT_TRACK }
   })
 
   useEffect(() => {
@@ -136,7 +138,7 @@ export function MusicCard({ music }) {
         Music credits: Mozart, Serenade K.375, Adagio, played by the Soni Ventorum Wind Quintet (1978), from the
         Al Goldstein collection, Pandora Music repository. Licensed{' '}
         <a href="https://creativecommons.org/licenses/by-sa/2.0/" target="_blank" rel="noopener noreferrer" className="underline">CC BY-SA 2.0</a>;
-        cleaned and volume-levelled for this app. Garden birds by ezwa (pdsounds.org), public domain.
+        cleaned and volume-levelled for this app. Garden birds by ezwa (pdsounds.org), public domain. Night crickets by Lisa Redfern (SoundBible), public domain.
       </p>
     </section>
   )
