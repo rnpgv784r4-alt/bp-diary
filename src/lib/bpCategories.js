@@ -8,7 +8,7 @@
 export const CATEGORIES = {
   crisis: {
     label: 'Severe: Act Now',
-    plain: 'Follow the steps above now.', tint: 'text-crisis', // Today: one line after the colored word
+    plain: 'Follow the steps above now', tint: 'text-crisis', // Today: one line after the colored word
     icon: 'alert', // shown with the word and the color, never color alone
     short: 'Severe',
     pdfLabel: 'Severe / Crisis',
@@ -25,7 +25,7 @@ export const CATEGORIES = {
   },
   stage2: {
     label: 'High: Stage 2',
-    plain: 'Call your doctor soon.', tint: 'text-s2-ink', // Today: one line after the colored word
+    plain: 'Call your doctor soon', tint: 'text-s2-ink', // Today: one line after the colored word
     icon: 'up2', // shown with the word and the color, never color alone
     short: 'High 2',
     pdfLabel: 'High - Stage 2',
@@ -42,7 +42,7 @@ export const CATEGORIES = {
   },
   stage1: {
     label: 'High: Stage 1',
-    plain: 'Share with your doctor.', tint: 'text-s1-ink', // Today: one line after the colored word
+    plain: 'Share with your doctor', tint: 'text-s1-ink', // Today: one line after the colored word
     icon: 'up', // shown with the word and the color, never color alone
     short: 'High 1',
     pdfLabel: 'High - Stage 1',
@@ -58,7 +58,7 @@ export const CATEGORIES = {
   },
   low: {
     label: 'Low',
-    plain: 'Tell your doctor if dizzy.', tint: 'text-lo-ink', // Today: one line after the colored word
+    plain: 'Tell your doctor if dizzy', tint: 'text-lo-ink', // Today: one line after the colored word
     icon: 'down', // shown with the word and the color, never color alone
     short: 'Low',
     pdfLabel: 'Low',
@@ -91,7 +91,7 @@ export const CATEGORIES = {
   },
   normal: {
     label: 'Normal',
-    plain: 'In the healthy range.', tint: 'text-ok-ink', // Today: one line after the colored word
+    plain: 'In the healthy range', tint: 'text-ok-ink', // Today: one line after the colored word
     icon: 'check', // shown with the word and the color, never color alone
     short: 'Normal',
     pdfLabel: 'Normal',

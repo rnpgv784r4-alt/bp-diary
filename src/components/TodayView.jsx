@@ -162,9 +162,10 @@ export default function TodayView({
                 The word and icon never split; the guidance wraps after them if the text is very large. */}
             <span className="mt-3 block text-lg leading-snug text-ink [text-wrap:balance] max-[360px]:mt-5 max-[360px]:text-[min(1.125rem,5.8vw)]" data-testid="status-line">
               <span className={`inline-flex items-center gap-1 whitespace-nowrap align-[-0.15em] font-extrabold ${cat.tint}`}>
-                <StatusIcon name={cat.icon} size={20} />{cat.label}{cat.plain && <span className="font-normal text-ink-soft" aria-hidden="true">&nbsp;·</span>}
+                <StatusIcon name={cat.icon} size={20} />{cat.label}
               </span>
-              {cat.plain && <> {cat.plain}</>}
+              {/* No dot and no period (Lee, Dec 11): the guidance always sits on its own line under the status word */}
+              {cat.plain && <span className="block">{cat.plain}</span>}
             </span>
           </button>
         ) : (
