@@ -253,6 +253,16 @@
 .scenery-short .scenery-img:not(.scenery-drop) { -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 30%, rgb(0 0 0 / .85) 42%, rgb(0 0 0 / .65) 54%, rgb(0 0 0 / .45) 66%, rgb(0 0 0 / .28) 78%, rgb(0 0 0 / .12) 90%, transparent 100%);
   mask-image: linear-gradient(to bottom, #000 0%, #000 30%, rgb(0 0 0 / .85) 42%, rgb(0 0 0 / .65) 54%, rgb(0 0 0 / .45) 66%, rgb(0 0 0 / .28) 78%, rgb(0 0 0 / .12) 90%, transparent 100%); }
 
+/* Birds (Birds.jsx): small soft silhouettes, only in the open sky between the header and the reading */
+.birds { position: absolute; left: 0; width: 100%; overflow: visible; fill: var(--bird, rgb(58 48 42));
+  stroke: var(--bird, rgb(58 48 42)); stroke-width: .35; stroke-linejoin: round; opacity: .6; }
+.birds-tall { top: calc(12% + env(safe-area-inset-top)); height: 38%; }
+.birds-short { top: calc(26% + env(safe-area-inset-top)); height: 34%; }
+.scene-sunrise { --bird: rgb(86 58 42); }
+.scene-afternoon { --bird: rgb(40 48 60); }
+.scene-evening { --bird: rgb(84 42 26); }
+.scene-early-dusk { --bird: rgb(56 40 58); }
+
 /* Mist: thin, translucent bands drifting slowly left to right over the lower half.
    Each layer is two screens wide with a one-screen repeat, so sliding it one screen loops seamlessly. */
 .mist { position: absolute; left: 0; right: 0; top: 46%; bottom: 0; overflow: hidden; }

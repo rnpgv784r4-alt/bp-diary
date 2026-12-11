@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { SCENES } from '../lib/scene.js'
+import Birds from './Birds.jsx'
 
 
 /**
@@ -41,6 +42,7 @@ export default function Scenery({ scene, tall }) {
         <div className="mist-layer mist-a" />
         <div className="mist-layer mist-b" />
       </div>
+      <Birds key={scene} scene={scene} tall={tall} />
     </div>
   )
 }
@@ -86,11 +88,16 @@ function LayeredPainting({ layers: L, moon, cls, style, pos }) {
     window.addEventListener('resize', onResize)
     return () => { cancelAnimationFrame(raf); window.removeEventListener('resize', onResize) }
   }, [L, pos[0], pos[1]])
-  const strip = (src) => ({ ...style, backgroundImage: `url(${src})`, backgroundRepeat: 'repeat-x' })
+  // Day paintings (Lee, Dec 11): the base holds the sky's colors and sun glow; the cloud strips carry only the clouds'
+  // light and shade and are blended in (overlay), so the clouds move while the glow stays where it was painted.
+  const blend = L.blend ? { mixBlendMode: L.blend } : null
+  const strip = (src) => ({ ...style, ...blend, backgroundImage: `url(${src})`, backgroundRepeat: 'repeat-x' })
   return (
     <>
-      <div ref={far} className={cls} style={strip(L.far)} />
-      {moon && <img src={L.moon} alt="" decoding="async" className={cls} style={style} />}
+      {L.base ? <img src={L.base} alt="" decoding="async" className={cls} style={style} />
+        : <div ref={far} className={cls} style={strip(L.far)} />}
+      {L.base && <div ref={far} className={cls} style={strip(L.far)} />}
+      {moon && L.moon && <img src={L.moon} alt="" decoding="async" className={cls} style={style} />}
       <div ref={mid} className={cls} style={strip(L.mid)} />
       <div ref={near} className={cls} style={strip(L.near)} />
       <img src={L.land} alt="" decoding="async" className={cls} style={style} />

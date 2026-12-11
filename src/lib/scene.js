@@ -7,11 +7,22 @@ import { useEffect, useState } from 'react'
  */
 
 export const SCENES = {
-  sunrise: { src: './scenes/sunrise.webp', x: '20%', dark: false },
-  morning: { src: './scenes/morning.webp', x: '52%', dark: false },
-  afternoon: { src: './scenes/afternoon.webp', x: '62%', dark: false },
-  evening: { src: './scenes/evening.webp', x: '76%', dark: false },   // golden hour, sun low on the right
-  'early-dusk': { src: './scenes/early-dusk.webp', x: '50%', dark: false },
+  // Day paintings with drifting cloud layers (Lee, Dec 11): base = sky colors and glow + land; far/mid/near = the clouds' light and shade
+  sunrise: { src: './scenes/sunrise.webp', x: '20%', dark: false,
+    layers: { w: 1280, h: 720, period: 1160, blend: 'overlay', base: './scenes/sunrise-base.webp', far: './scenes/sunrise-far.webp',
+      mid: './scenes/sunrise-mid.webp', near: './scenes/sunrise-near.webp', land: './scenes/sunrise-land.webp' } },
+  morning: { src: './scenes/morning.webp', x: '52%', dark: false,
+    layers: { w: 1280, h: 720, period: 1160, blend: 'overlay', base: './scenes/morning-base.webp', far: './scenes/morning-far.webp',
+      mid: './scenes/morning-mid.webp', near: './scenes/morning-near.webp', land: './scenes/morning-land.webp' } },
+  afternoon: { src: './scenes/afternoon.webp', x: '62%', dark: false,
+    layers: { w: 1280, h: 720, period: 1160, blend: 'overlay', base: './scenes/afternoon-base.webp', far: './scenes/afternoon-far.webp',
+      mid: './scenes/afternoon-mid.webp', near: './scenes/afternoon-near.webp', land: './scenes/afternoon-land.webp' } },
+  evening: { src: './scenes/evening.webp', x: '76%', dark: false,
+    layers: { w: 1280, h: 720, period: 1160, blend: 'overlay', base: './scenes/evening-base.webp', far: './scenes/evening-far.webp',
+      mid: './scenes/evening-mid.webp', near: './scenes/evening-near.webp', land: './scenes/evening-land.webp' } },  // golden hour, sun low on the right
+  'early-dusk': { src: './scenes/early-dusk.webp', x: '50%', dark: false,
+    layers: { w: 1280, h: 720, period: 1160, blend: 'overlay', base: './scenes/early-dusk-base.webp', far: './scenes/early-dusk-far.webp',
+      mid: './scenes/early-dusk-mid.webp', near: './scenes/early-dusk-near.webp', land: './scenes/early-dusk-land.webp' } },
   'late-dusk': { src: './scenes/late-dusk.webp', x: '76%', dark: true },
   // Today shows the moon (a little brighter than the sky, warm glow); the other tabs use the same sky with no moon (Lee, Dec 10: too busy)
   night: { src: './scenes/night-today.webp', short: './scenes/night-nomoon.webp',
