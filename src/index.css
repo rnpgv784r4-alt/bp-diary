@@ -382,6 +382,12 @@
 .btn-glass.is-due { background: color-mix(in srgb, var(--c-brand) 30%, transparent); border-color: color-mix(in srgb, var(--c-brand) 85%, transparent);
   box-shadow: 0 0 0 4px color-mix(in srgb, var(--c-brand) 16%, transparent), 0 8px 24px -12px color-mix(in srgb, var(--c-brand) 60%, transparent); }
 .dark .btn-glass.is-due, .scene-dark .btn-glass.is-due { background: color-mix(in srgb, var(--c-brand) 34%, rgb(10 18 32 / .3)); border-color: rgb(255 255 255 / .6); }
+/* By day: a clear frosted card with the pine-green ink, not indigo over the gold sky (that read muddy grey, Lee Dec 11) */
+html:not(.dark) .scene-root:not(.scene-dark) .btn-glass { background: color-mix(in srgb, var(--c-card) 80%, transparent);
+  border-color: color-mix(in srgb, var(--c-ink) 40%, transparent); box-shadow: 0 6px 20px -12px rgb(60 50 30 / .45); }
+html:not(.dark) .scene-root:not(.scene-dark) .btn-glass.is-due { background: color-mix(in srgb, var(--c-card) 90%, transparent);
+  border-color: color-mix(in srgb, var(--c-ink) 70%, transparent);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--c-card) 45%, transparent), 0 8px 24px -12px rgb(60 50 30 / .5); }
 .btn-glass:focus-visible { outline: 3px solid var(--c-accent); outline-offset: 3px; }
 
 /* Severe status word as text (Today's one-line status): deep red on light skies, soft red on dark (the chip color is white-on-red, too light for plain text) */

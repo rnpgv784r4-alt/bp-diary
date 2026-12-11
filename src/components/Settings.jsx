@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react'
+import { APP_VERSION } from '../lib/version.js'
 import { VERSES, TRANSLATION, nkjvLink } from '../data/verses.js'
 import { downloadBackup, mergeReadings, readBackupFile } from '../lib/backup.js'
 import { fmtClock } from '../lib/dates.js'
@@ -178,6 +179,7 @@ export default function Settings({ settings, setSettings, readings, setReadings,
         </div>
         <p className="mb-0 mt-3 text-base text-ink-soft">{readings.length} readings saved on this phone.</p>
       </div>
+      <p className="mb-0 text-center text-base text-ink-soft" data-testid="app-version">App version {APP_VERSION}</p>
     </section>
   )
 }
