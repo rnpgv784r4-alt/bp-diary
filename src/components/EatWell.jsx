@@ -714,7 +714,7 @@ function MealsHome({ settings, setSettings, readOnly, who, creds, toast, meds, r
       {!readOnly && <p className="m-0 mt-2 px-1 text-base text-ink-soft">{PER_MEAL} new recipes for each meal every week, made for your health needs. Tap ☆ to keep one in Favorites.</p>}
 
       {/* Your health, and where to get help */}
-      <h2 id="meals-health" className="m-0 mb-2 mt-6 scroll-mt-[calc(6.5rem+env(safe-area-inset-top))] px-1 text-lg font-extrabold text-ink-soft">Your health</h2>
+      <h2 id="meals-health" className="m-0 mb-2 mt-6 scroll-mt-[calc(1rem+env(safe-area-inset-top))] px-1 text-lg font-extrabold text-ink-soft">Your health</h2>
       <Fold id="meals-needs" headingId="meals-needs-h" icon="💚" level={3} className="mb-3"
         title={!readOnly ? 'Recipes here fit your needs' : shared ? `Recipes here fit ${who ? `${who}’s` : 'their'} needs` : `Checked against ${who ? `${who}’s` : 'their'} medicines`}
         summary={needsSummary}>

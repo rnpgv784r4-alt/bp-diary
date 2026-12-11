@@ -160,7 +160,7 @@ export default function DoctorReport({ readings, settings, toast, doctorsSlot })
         </div>
       )}
 
-      <div ref={exportRef} id="doc-export" className="scroll-mt-[calc(6.5rem+env(safe-area-inset-top))] space-y-3">
+      <div ref={exportRef} id="doc-export" className="scroll-mt-[calc(1rem+env(safe-area-inset-top))] space-y-3">
         <button type="button" className={btnPrimary} disabled={data.empty || busy} onClick={pdf}>
           {busy ? 'Making your PDF…' : '📄 Download PDF for Patient Portal'}
         </button>

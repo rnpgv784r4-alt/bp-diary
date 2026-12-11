@@ -254,7 +254,7 @@ CHECKS = [
     ('Night painting: moon only on Today (soft, warm glow); no moon on the other tabs (Lee, Dec 10)', 'lib/scene.js', "short: './scenes/night-nomoon.webp'"),
     ('Today (family view): sync status as a plain line above the reading, no pill', C + 'TodayView.jsx', '<SyncBadge plain status={fam.status} />'),
     ('Header: play symbol until music is actually playing, then speaker (Lee, Dec 10)', C + 'Header.jsx', 'music.playing'),
-    ('Header: frosted see-through glass after scrolling, no solid ribbon (Lee, Dec 10)', C + 'Header.jsx', "'header-glass'"),
+    ('Header: no frosted band; it scrolls away with the page (Lee, Dec 11)', C + 'Header.jsx', '<header className="relative z-40 bg-transparent'),
     ('Night: other tabs show sky right up to the top (no flat band)', C + 'Scenery.jsx', 'const dropOf ='),
     ('Today: main button is sky-tinted glass, brighter when due (Lee, Dec 10)', C + 'TodayView.jsx', "btn-glass ${nextDue ? 'is-due' : ''}"),
     ('Tabs: no visible page titles on History, Doctor, Meals, Me (Lee, Dec 10)', C + 'HistoryView.jsx', '<h1 id="hist-h" tabIndex={-1} className="sr-only">History</h1>'),

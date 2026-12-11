@@ -1,4 +1,3 @@
-import { useEffect, useState } from 'react'
 import { ChevronIcon, HomeIcon, MoonIcon, ShareIcon, SunIcon } from './Icons.jsx'
 
 export const initialOf = (name) => (name?.trim()?.[0] || '?').toUpperCase()
@@ -19,18 +18,11 @@ function MusicIcon({ playing, size = 26 }) {
 }
 
 export default function Header({ name, onProfiles, dark, onAppearance, onShare, onHome, shared, music }) {
-  // Clear over the painting at the top of the screen; once she scrolls, see-through frosted glass so the sky still shows (Lee, Dec 10: no solid ribbon).
-  const [scrolled, setScrolled] = useState(false)
-  useEffect(() => {
-    const on = () => setScrolled(window.scrollY > 12)
-    on()
-    window.addEventListener('scroll', on, { passive: true })
-    return () => window.removeEventListener('scroll', on)
-  }, [])
-  const onArt = !scrolled
+  // Clear over the painting, and it scrolls away with the page: no frosted band at the top (Lee, Dec 11:
+  // "I don't like this frosted glass thing at the top"). Scroll back up (or tap the tab again) to reach it.
+  const onArt = true
   return (
-    <header className={`sticky top-0 z-40 pt-[env(safe-area-inset-top)] transition-colors duration-300 print:hidden ${
-      onArt ? 'bg-transparent' : 'header-glass'}`}>
+    <header className="relative z-40 bg-transparent pt-[env(safe-area-inset-top)] print:hidden">
       <div className="mx-auto flex max-w-xl flex-nowrap items-center justify-between gap-x-2 px-4 py-2.5">
         <button type="button" onClick={onProfiles}
           aria-haspopup="dialog"
