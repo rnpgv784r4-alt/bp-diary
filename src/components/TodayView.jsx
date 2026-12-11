@@ -95,12 +95,15 @@ export default function TodayView({
   // Which reading is next: the morning one until 3 PM, then the evening one (same rule as the form).
   const nextSession = !latestToday.morning && (now.getHours() < 15 || latestToday.evening) ? 'morning'
     : !latestToday.evening ? 'evening' : null
+  // The button brightens once the reading's reminder time has come (morning 8:00, evening 20:00 by default)
+  const nextDue = !!nextSession && now >= timeToday(settings.reminders?.[nextSession] || (nextSession === 'morning' ? '08:00' : '20:00'))
 
   return (
     <section aria-labelledby="today-h" className="space-y-4">
-      {/* On the painting: the app's name, left-aligned with "Latest reading" below it (Lee, Dec 10), in a warm serif */}
-      <div className="px-2 pt-1 text-left">
-        <p className="on-scene scene-title m-0 font-serif text-[min(2.3rem,11.5vw)] font-bold leading-none tracking-tight">BP Diary</p>
+      {/* No visible app name on Today: the painting and the reading speak for themselves (Lee, Dec 10). Screen readers still hear the date. */}
+      {/* Keep the title's space so the reading stays below the moon, with open sky where the name was */}
+      <div className="pt-1">
+        <div aria-hidden="true" className="h-[min(2.3rem,11.5vw)]" />
         <h1 id="today-h" tabIndex={-1} className="sr-only">Today, {fmtFullDate(now)}</h1>
       </div>
 
@@ -150,18 +153,26 @@ export default function TodayView({
           </div>
         )}
 
-        {/* The one main action: rest first, then log the next reading */}
+        {/* The one main action: rest first, then log the next reading.
+            Sky-tinted glass, not a solid slab (Lee, Dec 10): quiet until the reading is due, then it brightens a little. */}
         {!readOnly && (nextSession ? (
           <div className="mt-4 [&>button]:[text-shadow:none]">
-            <button type="button" className={`${btnPrimary} min-h-16 w-full !px-3 text-xl`} data-testid="begin-reading" onClick={() => onBegin(nextSession)}>
-              Begin {SESSION[nextSession].toLowerCase()} reading
+            {nextSession === 'evening' && latestToday.morning && (
+              <p className="m-0 mb-2 flex items-center justify-center gap-1.5 whitespace-nowrap text-base font-semibold text-done" data-testid="session-done">
+                <CheckIcon size={20} /> Morning reading done
+              </p>
+            )}
+            <button type="button" data-testid="begin-reading" onClick={() => onBegin(nextSession)}
+              className={`btn-glass ${nextDue ? 'is-due' : ''} flex min-h-16 w-full items-center justify-center gap-2 rounded-2xl px-2 text-xl font-bold leading-tight transition active:scale-[.98]`}>
+              {nextSession === 'morning' ? <SunSolidIcon size={20} className="shrink-0 text-sun" /> : <MoonSolidIcon size={20} className="shrink-0" />}
+              <span className="min-[360px]:whitespace-nowrap">Begin {SESSION[nextSession].toLowerCase()} reading</span>
             </button>
             <p className="m-0 mt-2 text-center text-lg text-ink-soft">
               {settings.restPlan === 'aha' ? 'Five' : 'Two'} quiet minutes of rest first.
             </p>
           </div>
         ) : (
-          <p className="m-0 mt-4 text-center text-lg text-ink-soft">Both of today&rsquo;s readings are done. Well done.</p>
+          <p className="m-0 mt-4 flex items-center justify-center gap-1.5 text-center text-lg font-semibold text-done"><CheckIcon size={20} /> Both of today&rsquo;s readings are done. Well done.</p>
         ))}
       </div>
 

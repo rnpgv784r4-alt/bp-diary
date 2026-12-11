@@ -224,7 +224,7 @@ CHECKS = [
     # Watercolor redesign (Dec 10, 2026)
     ('Scenery: watercolor painting by time of day', 'lib/scene.js', 'export function sceneAt'),
     ('Scenery: mist drifts, pauses in background and with Reduce Motion', 'index.css', '.app-hidden .mist-layer'),
-    ('Today: BP Diary serif title on the painting', C + 'TodayView.jsx', 'BP Diary</p>'),
+    ('Today: no visible BP Diary title (Lee, Dec 10)', C + 'TodayView.jsx', 'No visible app name on Today'),
     ('Today: Begin morning/evening reading', C + 'TodayView.jsx', 'data-testid="begin-reading"'),
     ('Guided reading: Sit quietly timer, I\'m ready, then the form', 'App.jsx', "type: 'rest'"),
     ('Guided reading: I\'m ready turns on after the timer', C + 'RestFirst.jsx', 'disabled={!done}'),
@@ -256,6 +256,7 @@ CHECKS = [
     ('Header: play symbol until music is actually playing, then speaker (Lee, Dec 10)', C + 'Header.jsx', 'music.playing'),
     ('Header: frosted see-through glass after scrolling, no solid ribbon (Lee, Dec 10)', C + 'Header.jsx', "'header-glass'"),
     ('Night: other tabs show sky right up to the top (no flat band)', C + 'Scenery.jsx', 'const dropOf ='),
+    ('Today: main button is sky-tinted glass, brighter when due (Lee, Dec 10)', C + 'TodayView.jsx', "btn-glass ${nextDue ? 'is-due' : ''}"),
     ('Sheets: swipe down from the top to close', C + 'Sheet.jsx', 'dy > 110'),
     ('Safety net: an error shows a message, never a white page', 'main.jsx', 'class SafetyNet'),
     ('Meals: organized as full-width rows (This week, My recipes, Your health)', C + 'EatWell.jsx', 'id="meals-week"'),

@@ -346,3 +346,14 @@
 /* Header after scrolling: frosted see-through glass (not a solid bar), so the sky shows behind it (Lee, Dec 10) */
 .header-glass { background: color-mix(in srgb, var(--c-paper) 55%, transparent);
   -webkit-backdrop-filter: blur(14px) saturate(1.1); backdrop-filter: blur(14px) saturate(1.1); }
+
+/* Today's main button as sky-tinted glass (Lee, Dec 10: the solid periwinkle slab was too loud).
+   Quiet until the reading is due; then a little brighter with a soft halo. Still 64 px tall and high-contrast text. */
+.btn-glass { color: var(--c-ink); background: color-mix(in srgb, var(--c-brand) 16%, transparent);
+  border: 1.5px solid color-mix(in srgb, var(--c-brand) 55%, transparent);
+  -webkit-backdrop-filter: blur(10px) saturate(1.1); backdrop-filter: blur(10px) saturate(1.1); }
+.dark .btn-glass, .scene-dark .btn-glass { background: color-mix(in srgb, var(--c-brand) 18%, rgb(10 18 32 / .35)); border-color: rgb(255 255 255 / .38); }
+.btn-glass.is-due { background: color-mix(in srgb, var(--c-brand) 30%, transparent); border-color: color-mix(in srgb, var(--c-brand) 85%, transparent);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--c-brand) 16%, transparent), 0 8px 24px -12px color-mix(in srgb, var(--c-brand) 60%, transparent); }
+.dark .btn-glass.is-due, .scene-dark .btn-glass.is-due { background: color-mix(in srgb, var(--c-brand) 34%, rgb(10 18 32 / .3)); border-color: rgb(255 255 255 / .6); }
+.btn-glass:focus-visible { outline: 3px solid var(--c-accent); outline-offset: 3px; }
