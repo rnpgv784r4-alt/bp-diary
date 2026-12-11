@@ -357,3 +357,7 @@
   box-shadow: 0 0 0 4px color-mix(in srgb, var(--c-brand) 16%, transparent), 0 8px 24px -12px color-mix(in srgb, var(--c-brand) 60%, transparent); }
 .dark .btn-glass.is-due, .scene-dark .btn-glass.is-due { background: color-mix(in srgb, var(--c-brand) 34%, rgb(10 18 32 / .3)); border-color: rgb(255 255 255 / .6); }
 .btn-glass:focus-visible { outline: 3px solid var(--c-accent); outline-offset: 3px; }
+
+/* Severe status word as text (Today's one-line status): deep red on light skies, soft red on dark (the chip color is white-on-red, too light for plain text) */
+.text-crisis { color: #a8101f; }
+.dark .text-crisis, .scene-dark .text-crisis { color: #ff9e9e; }

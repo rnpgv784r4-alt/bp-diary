@@ -8,7 +8,7 @@
 export const CATEGORIES = {
   crisis: {
     label: 'Severe: Act Now',
-    plain: 'Very high. Follow the steps above right now.', // one plain line under the status on Today
+    plain: 'Follow the steps above now.', tint: 'text-crisis', // Today: one line after the colored word
     icon: 'alert', // shown with the word and the color, never color alone
     short: 'Severe',
     pdfLabel: 'Severe / Crisis',
@@ -25,7 +25,7 @@ export const CATEGORIES = {
   },
   stage2: {
     label: 'High: Stage 2',
-    plain: 'High. Let your doctor know soon.', // one plain line under the status on Today
+    plain: 'Call your doctor soon.', tint: 'text-s2-ink', // Today: one line after the colored word
     icon: 'up2', // shown with the word and the color, never color alone
     short: 'High 2',
     pdfLabel: 'High - Stage 2',
@@ -42,7 +42,7 @@ export const CATEGORIES = {
   },
   stage1: {
     label: 'High: Stage 1',
-    plain: 'Above normal. Keep logging and share it with your doctor.', // one plain line under the status on Today
+    plain: 'Share with your doctor.', tint: 'text-s1-ink', // Today: one line after the colored word
     icon: 'up', // shown with the word and the color, never color alone
     short: 'High 1',
     pdfLabel: 'High - Stage 1',
@@ -58,7 +58,7 @@ export const CATEGORIES = {
   },
   low: {
     label: 'Low',
-    plain: 'Lower than usual. Tell your doctor if you feel dizzy.', // one plain line under the status on Today
+    plain: 'Tell your doctor if dizzy.', tint: 'text-lo-ink', // Today: one line after the colored word
     icon: 'down', // shown with the word and the color, never color alone
     short: 'Low',
     pdfLabel: 'Low',
@@ -75,7 +75,7 @@ export const CATEGORIES = {
   },
   elevated: {
     label: 'Elevated',
-    plain: 'A little above normal.', // one plain line under the status on Today
+    plain: 'A little high. Keep logging.', tint: 'text-el-ink', // Today: one line after the colored word
     icon: 'up', // shown with the word and the color, never color alone
     short: 'Elevated',
     pdfLabel: 'Elevated',
@@ -91,7 +91,7 @@ export const CATEGORIES = {
   },
   normal: {
     label: 'Normal',
-    plain: 'Your blood pressure is in the normal range.', // one plain line under the status on Today
+    plain: 'In the healthy range.', tint: 'text-ok-ink', // Today: one line after the colored word
     icon: 'check', // shown with the word and the color, never color alone
     short: 'Normal',
     pdfLabel: 'Normal',

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import StatusChip from './StatusChip.jsx'
+import { StatusIcon } from './StatusChip.jsx'
 import { CATEGORIES, categorize } from '../lib/bpCategories.js'
 import { TRANSLATION, nkjvLink } from '../data/verses.js'
 import { sharePassage } from '../lib/verseShare.js'
@@ -139,10 +139,14 @@ export default function TodayView({
             <span className="bp-hero mt-2 block font-serif font-bold leading-none tabular-nums">{last.sys}<span className="font-normal text-ink-soft"> / </span>{last.dia}</span>
             <span className="mt-1 block text-xl font-semibold text-ink-soft">mmHg</span>
             <span className="mx-auto mt-3 block h-0.5 w-4/5 bg-line" aria-hidden="true" />
-            <span className="mt-3 flex justify-center [text-shadow:none]">
-              <StatusChip cat={cat} size={26} className="px-5 py-1.5 text-2xl font-extrabold" />
+            {/* One line: the status word (with its icon) in its own color, then plain guidance in the page color (Lee, Dec 11).
+                The word and icon never split; the guidance wraps after them if the text is very large. */}
+            <span className="mt-3 block text-lg leading-snug text-ink [text-wrap:balance]" data-testid="status-line">
+              <span className={`inline-flex items-center gap-1 whitespace-nowrap align-[-0.15em] font-extrabold ${cat.tint}`}>
+                <StatusIcon name={cat.icon} size={20} />{cat.label}{cat.plain && <span className="font-normal text-ink-soft" aria-hidden="true">&nbsp;·</span>}
+              </span>
+              {cat.plain && <> {cat.plain}</>}
             </span>
-            {cat.plain && <span className="mt-2 block text-lg leading-snug text-ink">{cat.plain}</span>}
           </button>
         ) : (
           <div className="py-2 text-center">

@@ -261,6 +261,7 @@ CHECKS = [
     ('History: lowest/average/highest numbers never wrap', C + 'HistoryView.jsx', 'whitespace-nowrap text-[min(1.5rem,5.2vw)]'),
     ('Music: Mozart Serenade is the default sound (Lee, Dec 11)', C + 'Music.jsx', "const DEFAULT_TRACK = 'mozart'"),
     ('Music: Night crickets sound (Lee, Dec 11)', C + 'Music.jsx', "id: 'crickets'"),
+    ('Today: status word in its color plus guidance on one line (Lee, Dec 11)', C + 'TodayView.jsx', 'data-testid="status-line"'),
     ('Sheets: swipe down from the top to close', C + 'Sheet.jsx', 'dy > 110'),
     ('Safety net: an error shows a message, never a white page', 'main.jsx', 'class SafetyNet'),
     ('Meals: organized as full-width rows (This week, My recipes, Your health)', C + 'EatWell.jsx', 'id="meals-week"'),
