@@ -34,6 +34,10 @@ export default function Scenery({ scene, tall }) {
           ...(drop ? { top: drop, height: `calc(100% - ${drop})` } : null),
           // Today can set the painting's exact size, so the whole moon sits between the title and the card
           ...(tall && sc.tall ? { top: `calc(${sc.tall.top} + env(safe-area-inset-top))`, height: sc.tall.height } : null) }
+        // Other tabs at night: the daytime mountains with a small moon rising behind them, and the night's drifting clouds
+        // behind them (far sky, middle clouds) and in front (front clouds), then valley mist fading into the page (Lee, Dec 11)
+        if (!tall && sc.noMoon) return <LayeredPainting key={k} layers={noMoonLayers(sc)}
+          moon={!!sc.noMoon.moon} cls={cls} style={style} pos={pos} />
         if (sc.layers) return <LayeredPainting key={k} layers={sc.layers} moon={tall} cls={cls} style={style} pos={pos} />
         return <img key={k} src={(!tall && sc.short) || sc.src} alt="" decoding="async" fetchPriority={i === shown.length - 1 ? 'high' : 'low'}
           className={cls} style={style} />
@@ -54,13 +58,19 @@ export default function Scenery({ scene, tall }) {
    Still with Reduce Motion, and paused while the app is in the background. */
 const SPEED = { far: 2.5, mid: 5, near: 10 } // painting pixels per second (the painting is about 1000 px wide)
 
+const CLOUDS = { t: 0, at: 0 } // shared cloud clock (seconds of drift so far, time of the last advance)
+/** The other-tabs night layers, made once per scene, so the painting isn't rebuilt (and the clouds don't jump) on every render. */
+const NO_MOON = new Map()
+const noMoonLayers = (sc) => NO_MOON.get(sc) || NO_MOON.set(sc,
+  { ...sc.layers, moon: sc.noMoon.moon, mountains: sc.noMoon.mountains, land: sc.noMoon.mist }).get(sc)
+
 function LayeredPainting({ layers: L, moon, cls, style, pos }) {
   const far = useRef(null), mid = useRef(null), near = useRef(null)
   useEffect(() => {
     const els = [['far', far.current], ['mid', mid.current], ['near', near.current]]
     const px = parseFloat(pos[0]) / 100, py = parseFloat(pos[1]) / 100
     const still = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
-    let raf = 0, last = 0, elapsed = 0
+    let raf = 0, last = 0
     const draw = () => {
       const box = els[0][1]
       if (!box) return
@@ -70,7 +80,7 @@ function LayeredPainting({ layers: L, moon, cls, style, pos }) {
       for (const [name, el] of els) {
         if (!el) continue
         el.style.backgroundSize = `${L.period * s}px ${L.h * s}px`
-        el.style.backgroundPosition = `${ox + ((elapsed * SPEED[name]) % L.period) * s}px ${oy}px`
+        el.style.backgroundPosition = `${ox + ((CLOUDS.t * SPEED[name]) % L.period) * s}px ${oy}px`
       }
     }
     const tick = (now) => {
@@ -79,7 +89,9 @@ function LayeredPainting({ layers: L, moon, cls, style, pos }) {
       const dt = last ? Math.min(now - last, 100) : 0
       if (dt < 33 && last) return // about 30 frames a second is plenty for clouds
       last = now
-      elapsed += dt / 1000
+      // One shared clock for every painting: changing tabs (Today's big moon → the mountains) never restarts the clouds,
+      // they keep flowing from where they were (Lee, Dec 11). Two paintings cross-fading in the same frame advance it once.
+      if (now > CLOUDS.at) { if (CLOUDS.at) CLOUDS.t += Math.min(now - CLOUDS.at, 100) / 1000; CLOUDS.at = now }
       draw()
     }
     draw()
@@ -99,8 +111,10 @@ function LayeredPainting({ layers: L, moon, cls, style, pos }) {
       {L.base && <div ref={far} className={cls} style={strip(L.far)} />}
       {moon && L.moon && <img src={L.moon} alt="" decoding="async" className={cls} style={style} />}
       <div ref={mid} className={cls} style={strip(L.mid)} />
-      <div ref={near} className={cls} style={strip(L.near)} />
-      <img src={L.land} alt="" decoding="async" className={cls} style={style} />
+      {L.mountains && <img src={L.mountains} alt="" decoding="async" className={cls} style={style} />}
+      {/* With the mountains: the front clouds thinner, so the peaks show through them */}
+      <div ref={near} className={cls} style={L.mountains ? { ...strip(L.near), opacity: 0.55 } : strip(L.near)} />
+      {L.land && <img src={L.land} alt="" decoding="async" className={cls} style={style} />}
     </>
   )
 }
