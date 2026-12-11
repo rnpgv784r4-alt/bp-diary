@@ -38,6 +38,8 @@ function dayAndTime(r) {
   const d = new Date(r.ts)
   return `${fmtDayShort(d)} · ${fmtTime(d)}`
 }
+const isDaytime = (ts) => { const h = new Date(ts).getHours(); return h >= 5 && h < 17 }
+
 /** Today's two readings: sun/moon icon, then a green "Done" or amber "Pending" pill. */
 function NextReading({ latest, readings, reminders, now, readOnly, who, onLog, onEdit }) {
   const allDone = latest.morning && latest.evening
@@ -147,7 +149,9 @@ export default function TodayView({
               <span className="whitespace-nowrap text-lg font-bold text-ink-soft max-[360px]:text-[min(1.125rem,5.6vw)]">Latest reading</span>
               <span className="flex shrink-0 items-center gap-1.5 whitespace-nowrap text-lg font-semibold text-ink-soft max-[360px]:text-[min(1.125rem,5.6vw)]" data-testid="reading-ago">
                 {last.date === dayKey(now) ? fmtTime(new Date(last.ts)) : daysAgo(last, now)}
-                {last.session === 'morning' ? <SunSolidIcon size={20} className="text-sun" /> : <MoonSolidIcon size={20} />}
+                {/* Sun or moon by the clock time the reading was taken, not by which reading it was saved as (Lee, Dec 11):
+                    sun from 5 AM to 4:59 PM, moon otherwise */}
+                {isDaytime(last.ts) ? <SunSolidIcon size={20} className="text-sun" /> : <MoonSolidIcon size={20} />}
               </span>
             </span>
             {last.date !== dayKey(now) && (
