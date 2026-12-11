@@ -553,14 +553,23 @@ function MealsHome({ settings, setSettings, readOnly, who, creds, toast, meds, r
     setOpen(null)
     toast('Recipe removed')
   }
+  const jumpToHealth = () => {
+    // Open the first Your health card if it is closed, then glide down so Your health sits under the header
+    const b = document.querySelector('[data-testid="fold-meals-needs"] button[aria-expanded="false"]')
+    if (b) b.click()
+    const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    requestAnimationFrame(() => document.getElementById('meals-health')?.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' }))
+  }
 
   return (
     <PhotoCtx.Provider value={photosOf(settings)}>
     <section aria-labelledby="eat-h">
       <h1 id="eat-h" tabIndex={-1} className="sr-only">Meals</h1>{/* no visible page title (Lee, Dec 10) */}
-      <p className="intro-sub m-0 mt-1 text-lg">
+      {/* Tap the intro to jump down to Your health, with its first card opened (Lee, Dec 11; same as Doctor) */}
+      <button type="button" onClick={jumpToHealth} className="intro-sub intro-tap m-0 mt-1 block w-full text-lg">
         {plan.key === 'mediterranean' ? 'Mediterranean-style meals, as your doctor recommended, kept low in sodium.' : 'Heart-healthy meals that are low in sodium.'}
-      </p>
+        <span className="mt-1 block font-bold">Tap for insights<ChevronIcon size={20} className="ml-1 inline-block rotate-90 align-[-0.2em]" /></span>
+      </button>
 
       {/* Find a recipe: what most people come here to do */}
       {!readOnly && creds && (
@@ -705,7 +714,7 @@ function MealsHome({ settings, setSettings, readOnly, who, creds, toast, meds, r
       {!readOnly && <p className="m-0 mt-2 px-1 text-base text-ink-soft">{PER_MEAL} new recipes for each meal every week, made for your health needs. Tap ☆ to keep one in Favorites.</p>}
 
       {/* Your health, and where to get help */}
-      <h2 className="m-0 mb-2 mt-6 px-1 text-lg font-extrabold text-ink-soft">Your health</h2>
+      <h2 id="meals-health" className="m-0 mb-2 mt-6 scroll-mt-[calc(6.5rem+env(safe-area-inset-top))] px-1 text-lg font-extrabold text-ink-soft">Your health</h2>
       <Fold id="meals-needs" headingId="meals-needs-h" icon="💚" level={3} className="mb-3"
         title={!readOnly ? 'Recipes here fit your needs' : shared ? `Recipes here fit ${who ? `${who}’s` : 'their'} needs` : `Checked against ${who ? `${who}’s` : 'their'} medicines`}
         summary={needsSummary}>

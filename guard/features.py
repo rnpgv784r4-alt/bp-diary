@@ -292,6 +292,7 @@ CHECKS = [
     ('Today: BP guidance has no period and no dot, on its own line (Lee, Dec 11)', C + 'TodayView.jsx', '{cat.plain && <span className="block">{cat.plain}</span>}'),
     ('BP guidance lines end without a period', 'lib/bpCategories.js', "plain: 'Call your doctor soon',"),
     ('Doctor: tapping the intro jumps to the PDF and opens the MyChart steps (Lee, Dec 11)', C + 'DoctorReport.jsx', 'onClick={jumpToExport}'),
+    ('Meals: tapping the intro ("Tap for insights") jumps to Your health (Lee, Dec 11)', C + 'EatWell.jsx', 'onClick={jumpToHealth}'),
     ('History: date and average share one hist-head wrapper', C + 'HistoryView.jsx', 'className="hist-head"'),
     ('Sheets: swipe down from the top to close', C + 'Sheet.jsx', 'dy > 110'),
     ('Safety net: an error shows a message, never a white page', 'main.jsx', 'class SafetyNet'),
