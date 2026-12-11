@@ -92,6 +92,10 @@ function Diary({ profile, theme, onProfiles, onStopFollowing }) {
   const skyKey = useScene() // the watercolor painting for this time of day
   const pinnedScene = typeof location !== 'undefined' && new URLSearchParams(location.search).has('scene')
   const sceneKey = pinnedScene ? skyKey : sceneForMode(skyKey, theme.pref) // Day/Night picked by hand shows a matching painting
+  // The phone's status bar takes the colour of the sky at the top of the painting, so the sky reaches the top edge (Lee, Dec 11)
+  useEffect(() => {
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', SCENES[sceneKey]?.top || (theme.dark ? '#131e28' : '#f7f3eb'))
+  }, [sceneKey, theme.dark])
   const [screen, setScreen] = useState(null) // { type: 'log' | 'result' | 'reminders' | 'blessing', ... }
   const [toastMsg, setToastMsg] = useState('')
   const [now, setNow] = useState(() => new Date())

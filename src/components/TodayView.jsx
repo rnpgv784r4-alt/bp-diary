@@ -134,7 +134,7 @@ export default function TodayView({
 
       {/* The reading sits right on the painting where it fades out (no box around it):
           the reading, its status in plain words, and the one main button */}
-      <div className="on-fade mt-[clamp(4rem,19svh,10rem)] px-2 pb-2 pt-2" data-testid="reading-card">
+      <div className="on-fade mt-[clamp(4rem,19svh,10rem)] px-2 pb-2 pt-2 max-[360px]:mt-[clamp(4rem,14svh,10rem)]" data-testid="reading-card">
         {/* Family view: sync status as a plain line (no pill) right above the reading (Lee, Dec 10) */}
         {readOnly && <div className="-mb-0.5 flex justify-start"><SyncBadge plain status={fam.status} /></div>}
         {last ? (
@@ -157,10 +157,10 @@ export default function TodayView({
             )}
             <span className="bp-hero mt-2 block font-serif font-bold leading-none tabular-nums">{last.sys}<span className="font-normal text-ink-soft"> / </span>{last.dia}</span>
             {/* No "mmHg" under the reading (Lee, Dec 11): BP is always mmHg; the spoken label still says it */}
-            <span className="mx-auto mt-3 block h-0.5 w-4/5 bg-line" aria-hidden="true" />
+            <span className="reading-rule mx-auto mt-3 block h-0.5 w-4/5 bg-line" aria-hidden="true" />
             {/* One line: the status word (with its icon) in its own color, then plain guidance in the page color (Lee, Dec 11).
                 The word and icon never split; the guidance wraps after them if the text is very large. */}
-            <span className="mt-3 block text-lg leading-snug text-ink [text-wrap:balance] max-[360px]:text-[min(1.125rem,5.8vw)]" data-testid="status-line">
+            <span className="mt-3 block text-lg leading-snug text-ink [text-wrap:balance] max-[360px]:mt-5 max-[360px]:text-[min(1.125rem,5.8vw)]" data-testid="status-line">
               <span className={`inline-flex items-center gap-1 whitespace-nowrap align-[-0.15em] font-extrabold ${cat.tint}`}>
                 <StatusIcon name={cat.icon} size={20} />{cat.label}{cat.plain && <span className="font-normal text-ink-soft" aria-hidden="true">&nbsp;·</span>}
               </span>
@@ -186,9 +186,10 @@ export default function TodayView({
               </p>
             )}
             <button type="button" data-testid="begin-reading" onClick={() => onBegin(nextSession)}
-              className={`btn-glass ${nextDue ? 'is-due' : ''} flex min-h-16 w-full items-center justify-center gap-2 rounded-2xl px-2 text-xl font-bold leading-tight transition active:scale-[.98]`}>
+              className={`btn-glass ${nextDue ? 'is-due' : ''} flex min-h-16 w-full items-center justify-center gap-2 rounded-2xl px-2 text-xl font-bold leading-tight transition active:scale-[.98] max-[360px]:min-h-14 max-[360px]:text-[min(1.25rem,6vw)]`}>
               {nextSession === 'morning' ? <SunSolidIcon size={20} className="shrink-0 text-sun" /> : <MoonSolidIcon size={20} className="shrink-0" />}
-              <span className="min-[360px]:whitespace-nowrap">Begin {SESSION[nextSession].toLowerCase()} reading</span>
+              {/* Small screens with big text: a touch smaller so it stays on one line, the icon beside it (Lee, Dec 11) */}
+              <span className="whitespace-nowrap">Begin {SESSION[nextSession].toLowerCase()} reading</span>
             </button>
             <p className="m-0 mt-2 text-center text-lg text-ink-soft">
               {settings.restPlan === 'aha' ? 'Five' : 'Two'} quiet minutes of rest first.

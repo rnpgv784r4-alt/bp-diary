@@ -22,7 +22,7 @@ export default function Scenery({ scene, tall }) {
   }, [scene])
 
   return (
-    <div aria-hidden="true" className={`scenery ${tall ? 'scenery-tall' : 'scenery-short'} print:hidden`}
+    <div aria-hidden="true" className={`scenery ${tall ? 'scenery-tall' : 'scenery-short'} ${tall && SCENES[scene].sky ? 'scenery-long' : ''} print:hidden`}
       style={dropOf(scene, tall) ? { background: `linear-gradient(${SCENES[scene].sky} 0%, ${SCENES[scene].sky} 30%, transparent 55%)` } : undefined}>
       {shown.map((k, i) => {
         const sc = SCENES[k]
@@ -47,6 +47,7 @@ export default function Scenery({ scene, tall }) {
         <div className="mist-layer mist-b" />
       </div>
       <Birds key={scene} scene={scene} tall={tall} />
+      {tall && SCENES[scene].sky && <div className="scenery-scrim" />}
     </div>
   )
 }
