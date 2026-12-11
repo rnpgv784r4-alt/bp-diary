@@ -429,13 +429,13 @@ function Diary({ profile, theme, onProfiles, onStopFollowing }) {
           onShare={tab === 'today' && !screen ? () => setSheet({ type: 'share' }) : undefined}
           onHome={tab === 'today' && !screen ? undefined : () => { setSheet(null); goHome(); window.scrollTo(0, 0) }}
           shared={readOnly} music={music} />
-        <main className={`relative z-10 mx-auto max-w-xl px-4 pb-[calc(9rem+env(safe-area-inset-bottom))] ${tab === 'today' && !screen ? 'pt-2' : 'main-below-art'}`}>
+        <main className={`relative z-10 mx-auto max-w-xl px-4 pb-[calc(8rem+env(safe-area-inset-bottom)*0.5)] ${tab === 'today' && !screen ? 'pt-2' : 'main-below-art'}`}>
           {content}
         </main>
 
         {!screen && (
           <nav aria-label="Main"
-            className="fixed bottom-0 left-0 right-0 z-50 border-t border-line bg-card/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl print:hidden">
+            className="fixed bottom-0 left-0 right-0 z-50 border-t border-line bg-card/95 pb-[calc(env(safe-area-inset-bottom)*0.5)] backdrop-blur-xl print:hidden">
             <div className="mx-auto grid max-w-xl grid-cols-5 gap-0.5 px-1 pb-1.5 pt-1.5">
               {TABS.map(({ id, label, Icon }) => {
                 const on = tab === id

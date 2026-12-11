@@ -121,7 +121,7 @@ export default function TodayView({
 
       {/* The reading sits right on the painting where it fades out (no box around it):
           the reading, its status in plain words, and the one main button */}
-      <div className="on-fade mt-[clamp(2.5rem,12svh,7rem)] px-2 pb-2 pt-2" data-testid="reading-card">
+      <div className="on-fade mt-[clamp(4rem,19svh,10rem)] px-2 pb-2 pt-2" data-testid="reading-card">
         {/* Family view: sync status as a plain line (no pill) right above the reading (Lee, Dec 10) */}
         {readOnly && <div className="-mb-0.5 flex justify-start"><SyncBadge plain status={fam.status} /></div>}
         {last ? (
