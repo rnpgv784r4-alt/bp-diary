@@ -34,7 +34,7 @@ export const SCENES = {
     layers: { w: 1008, h: 678, period: 748, far: './scenes/night-layer-far.webp', mid: './scenes/night-layer-mid.webp',
       near: './scenes/night-layer-near.webp', land: './scenes/night-layer-land.webp', moon: './scenes/night-layer-moon.webp' },
     x: '84%', dark: true, drop: '18%', sky: '#09172a',
-    tall: { top: '6.4rem', height: '11rem', x: '50%', y: '0%' } },  // on Today: the whole moon shows, beside and below the title, above the card   // open sky, large gentle moon; set lower so the moon clears the title
+    tall: { top: '6.4rem', height: '17rem', x: '50%', y: '100%' } },  // Lee, Dec 11: show the whole painting on Today, the hills under the moon too  // on Today: the whole moon shows, beside and below the title, above the card   // open sky, large gentle moon; set lower so the moon clears the title
 }
 
 const LAT = 38.6 * Math.PI / 180

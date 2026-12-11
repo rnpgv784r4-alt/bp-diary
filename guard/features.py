@@ -277,6 +277,7 @@ CHECKS = [
     ('Night, other tabs: daytime mountains (same height and place as by day) with a rising moon between the drifting cloud layers (Lee, Dec 11)', 'lib/scene.js', "noMoon: { moon: './scenes/night-day-moon.webp'"),
     ('Night, other tabs: moon and mountains drawn between the middle and front clouds', C + 'Scenery.jsx', 'L.mountains && <img'),
     ('Clouds keep flowing across tabs (one shared clock, never restart)', C + 'Scenery.jsx', 'const CLOUDS = { t: 0, at: 0 }'),
+    ('Today at night: the whole painting, hills under the moon, same drifting clouds (Lee, Dec 11)', 'lib/scene.js', "tall: { top: '6.4rem', height: '17rem'"),
     ('Sheets: swipe down from the top to close', C + 'Sheet.jsx', 'dy > 110'),
     ('Safety net: an error shows a message, never a white page', 'main.jsx', 'class SafetyNet'),
     ('Meals: organized as full-width rows (This week, My recipes, Your health)', C + 'EatWell.jsx', 'id="meals-week"'),

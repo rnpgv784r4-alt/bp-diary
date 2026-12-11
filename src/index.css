@@ -250,6 +250,9 @@
 /* A painting set lower (night on Today) also melts softly into its own sky at the top, so there is no seam */
 .scenery-drop { -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 12%, #000 28%, rgb(0 0 0 / .95) 38%, rgb(0 0 0 / .88) 48%, rgb(0 0 0 / .75) 58%, rgb(0 0 0 / .58) 68%, rgb(0 0 0 / .4) 78%, rgb(0 0 0 / .25) 86%, rgb(0 0 0 / .12) 94%, transparent 100%);
   mask-image: linear-gradient(to bottom, transparent 0%, #000 12%, #000 28%, rgb(0 0 0 / .95) 38%, rgb(0 0 0 / .88) 48%, rgb(0 0 0 / .75) 58%, rgb(0 0 0 / .58) 68%, rgb(0 0 0 / .4) 78%, rgb(0 0 0 / .25) 86%, rgb(0 0 0 / .12) 94%, transparent 100%); }
+/* Today at night: the whole painting, moon and hills, melting into the page just above the reading (Lee, Dec 11) */
+.scenery-tall .scenery-drop { -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 10%, #000 80%, rgb(0 0 0 / .6) 90%, transparent 100%);
+  mask-image: linear-gradient(to bottom, transparent 0%, #000 10%, #000 80%, rgb(0 0 0 / .6) 90%, transparent 100%); }
 .scenery-short .scenery-img:not(.scenery-drop) { -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 30%, rgb(0 0 0 / .85) 42%, rgb(0 0 0 / .65) 54%, rgb(0 0 0 / .45) 66%, rgb(0 0 0 / .28) 78%, rgb(0 0 0 / .12) 90%, transparent 100%);
   mask-image: linear-gradient(to bottom, #000 0%, #000 30%, rgb(0 0 0 / .85) 42%, rgb(0 0 0 / .65) 54%, rgb(0 0 0 / .45) 66%, rgb(0 0 0 / .28) 78%, rgb(0 0 0 / .12) 90%, transparent 100%); }
 
