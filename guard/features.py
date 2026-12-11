@@ -311,6 +311,8 @@ CHECKS = [
     ('Health numbers on solid cards (chart, tiles, readings, At a glance)', 'index.css', 'main .card-solid.bg-card {'),
     ('Increase Contrast / Reduce Transparency: solid cards', 'index.css', '@media (prefers-contrast: more), (prefers-reduced-transparency: reduce) {'),
     ('Clouds: skip redraws under one screen pixel (battery)', C + 'Scenery.jsx', 'if (shown[name] === key) continue'),
+    ('Other tabs: taller painting so the fade runs further down (Lee, Dec 11)', 'index.css', '.scenery-short { height: calc(clamp(20rem, 62svh, 31rem)'),
+    ('Day paintings on other tabs: one smooth veil to the page color, no per-layer fades', C + 'Scenery.jsx', '<div className="scenery-veil" />'),
     ('Evening Blessing gets the scene from App', 'App.jsx', 'scene={sceneKey}'),
     ('History: date and average share one hist-head wrapper', C + 'HistoryView.jsx', 'className="hist-head"'),
     ('Sheets: swipe down from the top to close', C + 'Sheet.jsx', 'dy > 110'),

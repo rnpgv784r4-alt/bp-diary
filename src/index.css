@@ -241,7 +241,14 @@
 .scenery-long { height: calc(clamp(30rem, 84svh, 50rem) + env(safe-area-inset-top)); } /* Today at night: a longer runway for the fade */
 /* Small screens with big text: the night painting sits a little higher, so the moon stays clear of the reading (Lee, Dec 11) */
 @media (max-width: 360px) { .scenery-long .scenery-drop { top: calc(4.4rem + env(safe-area-inset-top)) !important; } }
-.scenery-short { height: calc(clamp(13rem, 36svh, 18rem) + env(safe-area-inset-top)); } /* runs on under the page's first cards */
+.scenery-short { height: calc(clamp(20rem, 62svh, 31rem) + env(safe-area-inset-top)); } /* runs on under the page's first cards; taller so the fade runs further down (Lee, Dec 11) */
+/* Day paintings on the other tabs (Lee, Dec 11: "the day fade still ends too abruptly"). Each layer used to carry its own
+   fade, so the stacked layers (painting, land, clouds) added up and stayed dark until the very end, then dropped off.
+   Now the layers are left whole and ONE page-colored veil on top eases them out (smootherstep), reaching the page color
+   exactly at the bottom: no edge. Night (painting with a sky drop) keeps its own fade. */
+.scenery-dayfade .scenery-img, .scenery-dayfade .mist { -webkit-mask-image: none !important; mask-image: none !important; }
+.scenery-dayfade .scenery-veil { position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(to bottom, transparent 0%, transparent 30%, color-mix(in srgb, var(--c-paper) 1%, transparent) 35.8%, color-mix(in srgb, var(--c-paper) 4%, transparent) 41.7%, color-mix(in srgb, var(--c-paper) 10%, transparent) 47.5%, color-mix(in srgb, var(--c-paper) 21%, transparent) 53.3%, color-mix(in srgb, var(--c-paper) 35%, transparent) 59.2%, color-mix(in srgb, var(--c-paper) 50%, transparent) 65.0%, color-mix(in srgb, var(--c-paper) 65%, transparent) 70.8%, color-mix(in srgb, var(--c-paper) 79%, transparent) 76.7%, color-mix(in srgb, var(--c-paper) 90%, transparent) 82.5%, color-mix(in srgb, var(--c-paper) 96%, transparent) 88.3%, color-mix(in srgb, var(--c-paper) 99%, transparent) 94.2%, var(--c-paper) 100%); }
 .scenery-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .scenery-in { animation: scene-in 2.4s ease both; }
 @keyframes scene-in { from { opacity: 0; } to { opacity: 1; } }
