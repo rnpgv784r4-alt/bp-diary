@@ -21,7 +21,7 @@ export function useTheme() {
 
   useEffect(() => {
     document.documentElement.classList.toggle('dark', dark)
-    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#131e28' : '#f7f3eb')
+    // The status-bar colour (theme-color) is set in App.jsx from the painting's sky; setting it here too overwrote it (Dec 11)
   }, [dark])
 
   return { dark, pref, setPref, toggle: () => setPref(dark ? 'light' : 'dark') }

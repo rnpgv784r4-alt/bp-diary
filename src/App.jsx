@@ -94,7 +94,12 @@ function Diary({ profile, theme, onProfiles, onStopFollowing }) {
   const sceneKey = pinnedScene ? skyKey : sceneForMode(skyKey, theme.pref) // Day/Night picked by hand shows a matching painting
   // The phone's status bar takes the colour of the sky at the top of the painting, so the sky reaches the top edge (Lee, Dec 11)
   useEffect(() => {
-    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', SCENES[sceneKey]?.top || (theme.dark ? '#131e28' : '#f7f3eb'))
+    const top = SCENES[sceneKey]?.top || (theme.dark ? '#131e28' : '#f7f3eb')
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', top)
+    // Newer iPhones paint the status bar from the page's own background instead, so give the page that colour too
+    // (the app's screens cover it everywhere else, so nothing else changes)
+    document.documentElement.style.backgroundColor = top
+    document.body.style.backgroundColor = top
   }, [sceneKey, theme.dark])
   const [screen, setScreen] = useState(null) // { type: 'log' | 'result' | 'reminders' | 'blessing', ... }
   const [toastMsg, setToastMsg] = useState('')

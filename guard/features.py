@@ -283,6 +283,7 @@ CHECKS = [
     ('Today at night: soft feathered top edge of the painting, no seam', 'index.css', 'rgb(0 0 0 / .12) 4%, rgb(0 0 0 / .4) 9%'),
     ('Small screens: main button on one line, more room above the status', C + 'TodayView.jsx', 'max-[360px]:text-[min(1.25rem,6vw)]'),
     ('Status bar takes the sky colour at the top of the painting (Lee, Dec 11)', 'App.jsx', "SCENES[sceneKey]?.top"),
+    ('Status bar: the page background is the sky colour too (newer iPhones use it)', 'App.jsx', 'document.body.style.backgroundColor = top'),
     ('Sheets: swipe down from the top to close', C + 'Sheet.jsx', 'dy > 110'),
     ('Safety net: an error shows a message, never a white page', 'main.jsx', 'class SafetyNet'),
     ('Meals: organized as full-width rows (This week, My recipes, Your health)', C + 'EatWell.jsx', 'id="meals-week"'),
