@@ -25,7 +25,7 @@ import { mealsShareOf } from './lib/recipes.js'
 import { isShared, sharePassage, sharedOf, toggleShared } from './lib/verseShare.js'
 import Toast from './components/Toast.jsx'
 import Scenery from './components/Scenery.jsx'
-import { SCENES, useScene } from './lib/scene.js'
+import { SCENES, sceneForMode, useScene } from './lib/scene.js'
 import { btnCall, btnPrimary, btnSecondary } from './components/ui.js'
 import { verseForDay } from './data/verses.js'
 import { categorize } from './lib/bpCategories.js'
@@ -89,7 +89,9 @@ function Diary({ profile, theme, onProfiles, onStopFollowing }) {
     } })
 
   const [tab, setTab] = useState('today')
-  const sceneKey = useScene() // the watercolor painting for this time of day
+  const skyKey = useScene() // the watercolor painting for this time of day
+  const pinnedScene = typeof location !== 'undefined' && new URLSearchParams(location.search).has('scene')
+  const sceneKey = pinnedScene ? skyKey : sceneForMode(skyKey, theme.pref) // Day/Night picked by hand shows a matching painting
   const [screen, setScreen] = useState(null) // { type: 'log' | 'result' | 'reminders' | 'blessing', ... }
   const [toastMsg, setToastMsg] = useState('')
   const [now, setNow] = useState(() => new Date())

@@ -52,6 +52,14 @@ export function sceneAt(date = new Date()) {
   return 'night'
 }
 
+/** Day or Night chosen by hand wins over the clock (Lee, Dec 11): Day at night shows the sunrise painting,
+ *  Night in daytime shows the night sky. Automatic (and a ?scene= preview) keeps the clock's painting. */
+export function sceneForMode(key, pref) {
+  if (pref === 'light' && SCENES[key]?.dark) return 'sunrise'
+  if (pref === 'dark' && !SCENES[key]?.dark) return 'night'
+  return key
+}
+
 /** The current scene, checked every minute and whenever the app comes back to the screen. */
 export function useScene() {
   // Preview any scene with ?scene=night (sunrise, morning, afternoon, evening, early-dusk, late-dusk, night).

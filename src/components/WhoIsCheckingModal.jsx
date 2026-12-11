@@ -85,7 +85,7 @@ function ProfileGroup({ title, list, currentId, onSwitch, onRemove, canRemove })
                   on ? 'border-accent bg-sunk' : 'border-line bg-card'
                 }`}>
                 <span className={`flex size-11 shrink-0 items-center justify-center rounded-full text-xl font-extrabold ${
-                  on ? 'bg-brand text-on-brand' : shared ? 'bg-sunk text-sage-ink' : 'bg-sunk text-ink'
+                  on ? 'avatar' : shared ? 'bg-sunk text-sage-ink' : 'bg-sunk text-ink'
                 }`}>{initialOf(p.name)}</span>
                 <span className="min-w-0 flex-1">
                   <span className="block text-xl font-bold">{p.name || 'New person'}</span>

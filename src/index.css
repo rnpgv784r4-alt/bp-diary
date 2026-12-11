@@ -16,8 +16,8 @@
   --c-paper: #f7f3eb;       /* page (warm ivory) */
   --c-card: #fffdf8;        /* panels */
   --c-sunk: #eaeee3;        /* soft sage fills, chips, active tab */
-  --c-ink: #2a211b;         /* warm espresso: one text color for every light sky (13.9:1 on ivory) */
-  --c-ink-soft: #4d4239;    /* helper text and times (8.6:1 on ivory) */
+  --c-ink: #2f4a3a;         /* deep pine green: one text color for every light sky, softer than black, at home with the gold and blue paintings (Lee, Dec 11; 7.9–9.2:1 on the light papers) */
+  --c-ink-soft: #3d5646;    /* helper text and times, a touch lighter (6.6–7.6:1 on the light papers) */
   --c-line: #e6dece;        /* panel edges */
   --c-line-strong: #8a8170; /* control borders (≥3:1) */
   --c-brand: #3b4a7a;       /* slate indigo: the one action color (button, chosen pill, chosen tab). White 8.6:1 */
@@ -279,7 +279,7 @@
 @media (prefers-reduced-motion: reduce) { .mist-layer { animation: none !important; } }
 
 /* Words that sit on the painting: a soft halo keeps them readable on any part of it */
-.on-scene { color: #2a211b; text-shadow: 0 0 14px rgb(255 253 248 / .95), 0 0 4px rgb(255 253 248 / .8); }
+.on-scene { color: var(--c-ink); text-shadow: 0 0 14px rgb(255 253 248 / .95), 0 0 4px rgb(255 253 248 / .8); }
 .scene-dark .on-scene { color: #fff; text-shadow: 0 1px 14px rgb(10 18 28 / .75), 0 0 4px rgb(10 18 28 / .6); }
 /* Words on the softer, faded lower part of the painting: page ink with a page-colored halo */
 .on-fade { color: var(--c-ink); text-shadow: 0 0 18px var(--c-paper), 0 0 6px var(--c-paper), 0 0 2px var(--c-paper); }
@@ -361,3 +361,7 @@
 /* Severe status word as text (Today's one-line status): deep red on light skies, soft red on dark (the chip color is white-on-red, too light for plain text) */
 .text-crisis { color: #a8101f; }
 .dark .text-crisis, .scene-dark .text-crisis { color: #ff9e9e; }
+
+/* Name circle: the same deep pine green as the day text (Lee, Dec 11); periwinkle at night as before */
+.avatar { background: var(--c-brand); color: var(--c-on-brand); }
+html:not(.dark) .avatar { background: var(--c-ink); color: #fff; }

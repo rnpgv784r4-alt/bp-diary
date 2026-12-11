@@ -35,10 +35,8 @@ export default function Header({ name, onProfiles, dark, onAppearance, onShare, 
         <button type="button" onClick={onProfiles}
           aria-haspopup="dialog"
           aria-label={`${shared ? `Viewing ${name || 'family member'}, shared with you` : name || 'Me'}. Switch person.`}
-          className="flex min-h-12 min-w-[5.5rem] flex-1 basis-0 items-center gap-1.5 rounded-full py-1 pl-1 pr-1 text-ink transition active:scale-[.97] active:bg-sunk">
-          <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-brand max-[360px]:hidden text-lg font-extrabold text-on-brand" aria-hidden="true">
-            {initialOf(name)}
-          </span>
+          className="flex min-h-12 min-w-[5.5rem] flex-1 basis-0 items-center gap-1.5 rounded-full py-1 pl-2 pr-1 text-ink transition active:scale-[.97] active:bg-sunk">
+          {/* No initial circle: just the name and the arrow (Lee, Dec 11) */}
           {/* Name on top, "Shared" as a small line under it, so the name never gets cut off */}
           <span className="flex min-w-0 flex-col items-start leading-tight">
             <span className={`max-w-full truncate text-lg font-extrabold ${onArt ? 'on-scene' : ''}`}>{name || 'Me'}</span>
