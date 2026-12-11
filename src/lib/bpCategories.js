@@ -75,7 +75,7 @@ export const CATEGORIES = {
   },
   elevated: {
     label: 'Elevated',
-    plain: 'A little high.', tint: 'text-el-ink', // Today: one line after the colored word
+    plain: 'A little high', tint: 'text-el-ink', // Today: one line after the colored word
     icon: 'up', // shown with the word and the color, never color alone
     short: 'Elevated',
     pdfLabel: 'Elevated',

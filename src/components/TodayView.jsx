@@ -137,11 +137,11 @@ export default function TodayView({
             </span>
             {last.date !== dayKey(now) && <span className="mt-1 block text-lg text-ink-soft">{whenLabel(last, now)}</span>}
             <span className="bp-hero mt-2 block font-serif font-bold leading-none tabular-nums">{last.sys}<span className="font-normal text-ink-soft"> / </span>{last.dia}</span>
-            <span className="mt-1 block text-xl font-semibold text-ink-soft">mmHg</span>
+            {/* No "mmHg" under the reading (Lee, Dec 11): BP is always mmHg; the spoken label still says it */}
             <span className="mx-auto mt-3 block h-0.5 w-4/5 bg-line" aria-hidden="true" />
             {/* One line: the status word (with its icon) in its own color, then plain guidance in the page color (Lee, Dec 11).
                 The word and icon never split; the guidance wraps after them if the text is very large. */}
-            <span className="mt-3 block text-lg leading-snug text-ink [text-wrap:balance]" data-testid="status-line">
+            <span className="mt-3 block text-lg leading-snug text-ink [text-wrap:balance] max-[360px]:text-[min(1.125rem,5.8vw)]" data-testid="status-line">
               <span className={`inline-flex items-center gap-1 whitespace-nowrap align-[-0.15em] font-extrabold ${cat.tint}`}>
                 <StatusIcon name={cat.icon} size={20} />{cat.label}{cat.plain && <span className="font-normal text-ink-soft" aria-hidden="true">&nbsp;·</span>}
               </span>
