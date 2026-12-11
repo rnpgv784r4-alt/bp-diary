@@ -288,6 +288,7 @@ CHECKS = [
     ('Me: shows the app version at the bottom', C + 'Settings.jsx', 'App version {APP_VERSION}'),
     ('Morning, evening, early dusk: intro paragraph on a see-through plaque (Lee, Dec 11)', 'index.css', 'html:not(.dark) :is(.scene-morning, .scene-evening, .scene-early-dusk) .intro-sub::before'),
     ('Morning: History date and average on a see-through plaque (Lee, Dec 11)', 'index.css', 'html:not(.dark) .scene-morning .hist-head::before'),
+    ('Today night: moon is whole (oval of full opacity added to the top fade) (Lee, Dec 11)', 'index.css', '.scenery-long .scenery-drop { -webkit-mask-image: radial-gradient('),
     ('History: date and average share one hist-head wrapper', C + 'HistoryView.jsx', 'className="hist-head"'),
     ('Sheets: swipe down from the top to close', C + 'Sheet.jsx', 'dy > 110'),
     ('Safety net: an error shows a message, never a white page', 'main.jsx', 'class SafetyNet'),
