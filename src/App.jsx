@@ -466,6 +466,7 @@ function Diary({ profile, theme, onProfiles, onStopFollowing }) {
 
       {screen?.type === 'blessing' && (
         <EveningBlessing
+          scene={sceneKey}
           verse={verse}
           streak={streak}
           dayDone={screen.dayDone}
