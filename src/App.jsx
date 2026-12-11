@@ -230,9 +230,9 @@ function Diary({ profile, theme, onProfiles, onStopFollowing }) {
     // A second reading a few minutes after the first belongs to the same morning or evening check.
     const last = readings.reduce((a, r) => (!a || r.ts > a.ts ? r : a), null)
     if (last && Date.now() - Date.parse(last.ts) < 10 * 60 * 1000) return last.session
-    if (latest.morning && !latest.evening) return 'evening'
-    if (!latest.morning && latest.evening) return 'morning'
-    return new Date().getHours() < 15 ? 'morning' : 'evening'
+    // After 3 PM it's always the evening reading, so a night reading is never filed as "Morning" (Lee, Dec 11).
+    if (new Date().getHours() >= 15) return 'evening'
+    return latest.morning && !latest.evening ? 'evening' : 'morning'
   }
 
   function saveReading({ session, sys, dia, pulse, tags }) {

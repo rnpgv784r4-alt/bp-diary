@@ -3,7 +3,7 @@ import { StatusIcon } from './StatusChip.jsx'
 import { CATEGORIES, categorize } from '../lib/bpCategories.js'
 import { TRANSLATION, nkjvLink } from '../data/verses.js'
 import { sharePassage } from '../lib/verseShare.js'
-import { addDays, dayKey, fmtClock, fmtDayShort, fmtFullDate, fmtTime, timeToday } from '../lib/dates.js'
+import { addDays, dayKey, fmtClock, fmtDayShort, fmtFullDate, fmtTime, keyToDate, timeToday } from '../lib/dates.js'
 import { tagLabel } from '../lib/summaryText.js'
 import { checkOf } from '../lib/checks.js'
 import { SecondReadingNudge, SevereNow } from './SecondReading.jsx'
@@ -18,7 +18,7 @@ import { btnPrimary, btnSecondary } from './ui.js'
 
 const SESSION = { morning: 'Morning', evening: 'Evening' }
 
-/** "Morning · 8:05 AM", or "Yesterday, Tue, Dec 1 · Evening · 8:05 PM" when it isn't from today. */
+/** "Morning · 8:05 AM", or "Yesterday, Tue, Dec 1 · Evening · 8:05 PM" when it isn't from today (spoken label). */
 function whenLabel(r, now) {
   const d = new Date(r.ts)
   const base = `${SESSION[r.session]} · ${fmtTime(d)}`
@@ -27,6 +27,17 @@ function whenLabel(r, now) {
   return `${fmtDayShort(d)} · ${base}`
 }
 
+/** Another day's reading, right of "Latest reading": "Yesterday", "3 days ago" (Lee, Dec 11). */
+function daysAgo(r, now) {
+  const n = Math.round((keyToDate(dayKey(now)) - keyToDate(r.date)) / 864e5)
+  return n === 1 ? 'Yesterday' : `${n} days ago`
+}
+
+/** The line under it: day, date and time on ONE line, "Thu, Dec 10 · 9:49 PM" (Lee, Dec 11). */
+function dayAndTime(r) {
+  const d = new Date(r.ts)
+  return `${fmtDayShort(d)} · ${fmtTime(d)}`
+}
 /** Today's two readings: sun/moon icon, then a green "Done" or amber "Pending" pill. */
 function NextReading({ latest, readings, reminders, now, readOnly, who, onLog, onEdit }) {
   const allDone = latest.morning && latest.evening
@@ -93,8 +104,10 @@ export default function TodayView({
   const cat = last && CATEGORIES[categorize(last.sys, last.dia)]
   const notes = (last?.tags || []).map(tagLabel)
   // Which reading is next: the morning one until 3 PM, then the evening one (same rule as the form).
-  const nextSession = !latestToday.morning && (now.getHours() < 15 || latestToday.evening) ? 'morning'
-    : !latestToday.evening ? 'evening' : null
+  // After 3 PM a missed morning is not offered again, so a night reading is never filed as "Morning" (Lee, Dec 11).
+  const nextSession = now.getHours() < 15
+    ? (!latestToday.morning ? 'morning' : !latestToday.evening ? 'evening' : null)
+    : (!latestToday.evening ? 'evening' : null)
   // The button brightens once the reading's reminder time has come (morning 8:00, evening 20:00 by default)
   const nextDue = !!nextSession && now >= timeToday(settings.reminders?.[nextSession] || (nextSession === 'morning' ? '08:00' : '20:00'))
 
@@ -128,14 +141,20 @@ export default function TodayView({
           <button type="button" onClick={() => onOpenReading(last)} data-testid="latest-reading"
             aria-label={`Latest reading: ${last.sys} over ${last.dia} millimeters of mercury, ${cat.label}, ${whenLabel(last, now)}. Show details.`}
             className="block w-full rounded-3xl text-center transition active:scale-[.99]">
-            <span className="flex items-center justify-between gap-3 text-left">
-              <span className="whitespace-nowrap text-lg font-bold text-ink-soft">Latest reading</span>
-              <span className="flex shrink-0 items-center gap-1.5 whitespace-nowrap text-lg font-semibold text-ink-soft">
-                {fmtTime(new Date(last.ts))}
+            {/* Top row: "Latest reading", and on the right the time (today) or how long ago (another day: "Yesterday").
+                Another day also gets one line under it with the day, date and time (Lee, Dec 11). */}
+            <span className="flex items-center justify-between gap-3 text-left max-[360px]:gap-2">
+              <span className="whitespace-nowrap text-lg font-bold text-ink-soft max-[360px]:text-[min(1.125rem,5.6vw)]">Latest reading</span>
+              <span className="flex shrink-0 items-center gap-1.5 whitespace-nowrap text-lg font-semibold text-ink-soft max-[360px]:text-[min(1.125rem,5.6vw)]" data-testid="reading-ago">
+                {last.date === dayKey(now) ? fmtTime(new Date(last.ts)) : daysAgo(last, now)}
                 {last.session === 'morning' ? <SunSolidIcon size={20} className="text-sun" /> : <MoonSolidIcon size={20} />}
               </span>
             </span>
-            {last.date !== dayKey(now) && <span className="mt-1 block text-lg text-ink-soft">{whenLabel(last, now)}</span>}
+            {last.date !== dayKey(now) && (
+              <span className="mt-1 block whitespace-nowrap text-center text-lg text-ink-soft max-[360px]:text-[min(1.125rem,5.8vw)]" data-testid="reading-when">
+                {dayAndTime(last, now)}
+              </span>
+            )}
             <span className="bp-hero mt-2 block font-serif font-bold leading-none tabular-nums">{last.sys}<span className="font-normal text-ink-soft"> / </span>{last.dia}</span>
             {/* No "mmHg" under the reading (Lee, Dec 11): BP is always mmHg; the spoken label still says it */}
             <span className="mx-auto mt-3 block h-0.5 w-4/5 bg-line" aria-hidden="true" />
@@ -176,7 +195,7 @@ export default function TodayView({
             </p>
           </div>
         ) : (
-          <p className="m-0 mt-4 flex items-center justify-center gap-1.5 text-center text-lg font-semibold text-done"><CheckIcon size={20} /> Both of today&rsquo;s readings are done. Well done.</p>
+          <p className="m-0 mt-4 flex items-center justify-center gap-1.5 text-center text-lg font-semibold text-done"><CheckIcon size={20} /> {latestToday.morning ? <>Both of today&rsquo;s readings are done. Well done.</> : <>Evening reading done.</>}</p>
         ))}
       </div>
 
