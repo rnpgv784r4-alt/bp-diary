@@ -14,7 +14,11 @@ export const SCENES = {
   'early-dusk': { src: './scenes/early-dusk.webp', x: '50%', dark: false },
   'late-dusk': { src: './scenes/late-dusk.webp', x: '76%', dark: true },
   // Today shows the moon (a little brighter than the sky, warm glow); the other tabs use the same sky with no moon (Lee, Dec 10: too busy)
-  night: { src: './scenes/night-today.webp', short: './scenes/night-nomoon.webp', x: '84%', dark: true, drop: '18%', sky: '#09172a',
+  night: { src: './scenes/night-today.webp', short: './scenes/night-nomoon.webp',
+    // Layers so the painted clouds drift (far sky, middle clouds, front clouds), with fixed mountains and moon. Strips repeat every 748 px.
+    layers: { w: 1008, h: 678, period: 748, far: './scenes/night-layer-far.webp', mid: './scenes/night-layer-mid.webp',
+      near: './scenes/night-layer-near.webp', land: './scenes/night-layer-land.webp', moon: './scenes/night-layer-moon.webp' },
+    x: '84%', dark: true, drop: '18%', sky: '#09172a',
     tall: { top: '6.4rem', height: '11rem', x: '50%', y: '0%' } },  // on Today: the whole moon shows, beside and below the title, above the card   // open sky, large gentle moon; set lower so the moon clears the title
 }
 

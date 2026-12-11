@@ -270,36 +270,13 @@
 .scene-dark .mist-a { opacity: .28; }
 .scene-dark .mist-b { opacity: .2; }
 @keyframes mist-drift { from { transform: translateX(0); } to { transform: translateX(50%); } }
-/* Clouds: soft wisps drifting slowly across the sky, on every scene (Lee, Dec 10: "I want to see them move").
-   They sit over the painted cloud band (not the plain sky by the header), one screen every 43–70 seconds.
-   Same seamless loop as the mist. Warm by day; cool moonlit blue-gray at dusk and night (no filters: cheap on iPhone). */
-.clouds { --cloud: 255 250 238; position: absolute; left: 0; right: 0; top: 16%; height: 56%; overflow: hidden;
- }
-/* No mask on .clouds: on iPhone (WebKit) a masked parent can freeze a moving child, so the soft edges live in the gradients. */
-.scene-dark .clouds { --cloud: 206 218 236; }
-.cloud-layer { position: absolute; top: 0; bottom: 0; left: -100%; width: 200%; background-repeat: repeat-x; background-size: 50% 100%;
-  -webkit-backface-visibility: hidden; backface-visibility: hidden; transform: translate3d(0, 0, 0);
-  will-change: transform; animation: cloud-drift 43s linear infinite; }
-@keyframes cloud-drift { from { transform: translate3d(0, 0, 0); } to { transform: translate3d(50%, 0, 0); } }
-.cloud-a { opacity: .55;
-  background-image:
-    radial-gradient(ellipse 30% 10% at 20% 34%, rgb(var(--cloud) / .8), transparent 70%),
-    radial-gradient(ellipse 18% 7% at 30% 40%, rgb(var(--cloud) / .6), transparent 70%),
-    radial-gradient(ellipse 26% 9% at 72% 22%, rgb(var(--cloud) / .7), transparent 70%),
-    radial-gradient(ellipse 22% 8% at 82% 60%, rgb(var(--cloud) / .5), transparent 70%); }
-.cloud-b { opacity: .42; animation-duration: 70s;
-  background-image:
-    radial-gradient(ellipse 36% 11% at 46% 56%, rgb(var(--cloud) / .65), transparent 72%),
-    radial-gradient(ellipse 20% 7% at 90% 30%, rgb(var(--cloud) / .55), transparent 70%),
-    radial-gradient(ellipse 24% 8% at 8% 72%, rgb(var(--cloud) / .45), transparent 70%); }
-.scene-dark .cloud-a { opacity: .42; }
-.scene-dark .cloud-b { opacity: .32; }
+/* Clouds: the painted clouds themselves drift, in layers (see LayeredPainting in Scenery.jsx). */
 /* A touch more low fog on the water in the early light */
 .scene-sunrise .mist-a, .scene-morning .mist-a, .scene-afternoon .mist-a { opacity: .6; }
 
 /* Resting: no drift while the app is in the background, and none with Reduce Motion */
-.app-hidden .mist-layer, .app-hidden .cloud-layer { animation-play-state: paused; }
-@media (prefers-reduced-motion: reduce) { .mist-layer, .cloud-layer { animation: none !important; } }
+.app-hidden .mist-layer { animation-play-state: paused; }
+@media (prefers-reduced-motion: reduce) { .mist-layer { animation: none !important; } }
 
 /* Words that sit on the painting: a soft halo keeps them readable on any part of it */
 .on-scene { color: #2a211b; text-shadow: 0 0 14px rgb(255 253 248 / .95), 0 0 4px rgb(255 253 248 / .8); }

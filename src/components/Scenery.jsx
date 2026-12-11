@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { SCENES } from '../lib/scene.js'
 
 
@@ -19,24 +19,76 @@ export default function Scenery({ scene, tall }) {
   return (
     <div aria-hidden="true" className={`scenery ${tall ? 'scenery-tall' : 'scenery-short'} print:hidden`}
       style={SCENES[scene].drop ? { background: `linear-gradient(${SCENES[scene].sky} 0%, ${SCENES[scene].sky} 30%, transparent 55%)` } : undefined}>
-      {shown.map((k, i) => (
-        <img key={k} src={(!tall && SCENES[k].short) || SCENES[k].src} alt="" decoding="async" fetchPriority={i === shown.length - 1 ? 'high' : 'low'}
-          className={`scenery-img ${SCENES[k].drop ? 'scenery-drop' : ''} ${shown.length > 1 && i === shown.length - 1 ? 'scenery-in' : ''}`}
-          style={{ objectPosition: `${SCENES[k].x} ${SCENES[k].y || '62%'}`,
-            // A painting with a "drop" sits a little lower, under an extension of its own night sky, so the moon clears the header
-            ...(SCENES[k].drop ? { top: SCENES[k].drop, height: `calc(100% - ${SCENES[k].drop})` } : null),
-            // Today can set the painting's exact size, so the whole moon sits between the title and the card
-            ...(tall && SCENES[k].tall ? { top: `calc(${SCENES[k].tall.top} + env(safe-area-inset-top))`, height: SCENES[k].tall.height, objectPosition: `${SCENES[k].tall.x} ${SCENES[k].tall.y || "50%"}` } : null) }} />
-      ))}
-      {/* Slow cloud wisps on every sky: warm by day, moonlit blue-gray at dusk and night (Lee, Dec 10) */}
-      <div className="clouds">
-        <div className="cloud-layer cloud-a" />
-        <div className="cloud-layer cloud-b" />
-      </div>
+      {shown.map((k, i) => {
+        const sc = SCENES[k]
+        const cls = `scenery-img ${sc.drop ? 'scenery-drop' : ''} ${shown.length > 1 && i === shown.length - 1 ? 'scenery-in' : ''}`
+        const pos = tall && sc.tall ? [sc.tall.x, sc.tall.y || '50%'] : [sc.x, sc.y || '62%']
+        const style = { objectPosition: `${pos[0]} ${pos[1]}`,
+          // A painting with a "drop" sits a little lower, under an extension of its own night sky, so the moon clears the header
+          ...(sc.drop ? { top: sc.drop, height: `calc(100% - ${sc.drop})` } : null),
+          // Today can set the painting's exact size, so the whole moon sits between the title and the card
+          ...(tall && sc.tall ? { top: `calc(${sc.tall.top} + env(safe-area-inset-top))`, height: sc.tall.height } : null) }
+        if (sc.layers) return <LayeredPainting key={k} layers={sc.layers} moon={tall} cls={cls} style={style} pos={pos} />
+        return <img key={k} src={(!tall && sc.short) || sc.src} alt="" decoding="async" fetchPriority={i === shown.length - 1 ? 'high' : 'low'}
+          className={cls} style={style} />
+      })}
       <div className="mist">
         <div className="mist-layer mist-a" />
         <div className="mist-layer mist-b" />
       </div>
     </div>
+  )
+}
+
+/* Painting split into layers (Lee, Dec 10: "animate the clouds in the picture", with depth):
+   far sky (stars and haze) → moon (Today only, fixed) → middle clouds → front cloud banks → mountains (fixed).
+   Each cloud layer is a seamless strip that slides left to right, the nearer ones a little faster.
+   Moved by JavaScript (background-position, ~30 frames a second) so it also works inside the painting's fade on iPhone.
+   Still with Reduce Motion, and paused while the app is in the background. */
+const SPEED = { far: 2.5, mid: 5, near: 10 } // painting pixels per second (the painting is about 1000 px wide)
+
+function LayeredPainting({ layers: L, moon, cls, style, pos }) {
+  const far = useRef(null), mid = useRef(null), near = useRef(null)
+  useEffect(() => {
+    const els = [['far', far.current], ['mid', mid.current], ['near', near.current]]
+    const px = parseFloat(pos[0]) / 100, py = parseFloat(pos[1]) / 100
+    const still = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    let raf = 0, last = 0, elapsed = 0
+    const draw = () => {
+      const box = els[0][1]
+      if (!box) return
+      const cw = box.clientWidth, ch = box.clientHeight
+      const s = Math.max(cw / L.w, ch / L.h) // the same "cover" fit as the mountains and moon images
+      const ox = (cw - L.w * s) * px, oy = (ch - L.h * s) * py
+      for (const [name, el] of els) {
+        if (!el) continue
+        el.style.backgroundSize = `${L.period * s}px ${L.h * s}px`
+        el.style.backgroundPosition = `${ox + ((elapsed * SPEED[name]) % L.period) * s}px ${oy}px`
+      }
+    }
+    const tick = (now) => {
+      raf = requestAnimationFrame(tick)
+      if (document.hidden) { last = now; return }
+      const dt = last ? Math.min(now - last, 100) : 0
+      if (dt < 33 && last) return // about 30 frames a second is plenty for clouds
+      last = now
+      elapsed += dt / 1000
+      draw()
+    }
+    draw()
+    if (!still) raf = requestAnimationFrame(tick)
+    const onResize = () => draw()
+    window.addEventListener('resize', onResize)
+    return () => { cancelAnimationFrame(raf); window.removeEventListener('resize', onResize) }
+  }, [L, pos[0], pos[1]])
+  const strip = (src) => ({ ...style, backgroundImage: `url(${src})`, backgroundRepeat: 'repeat-x' })
+  return (
+    <>
+      <div ref={far} className={cls} style={strip(L.far)} />
+      {moon && <img src={L.moon} alt="" decoding="async" className={cls} style={style} />}
+      <div ref={mid} className={cls} style={strip(L.mid)} />
+      <div ref={near} className={cls} style={strip(L.near)} />
+      <img src={L.land} alt="" decoding="async" className={cls} style={style} />
+    </>
   )
 }
