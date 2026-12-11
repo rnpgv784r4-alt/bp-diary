@@ -92,13 +92,18 @@ export default function HistoryView({ readings, now, onOpenReading, reactions = 
       <h1 id="hist-h" tabIndex={-1} className="sr-only">History</h1>
 
       <div className="text-center">
-        <h2 className="intro-ink m-0 text-2xl font-extrabold" aria-live="polite">{rangeText(start, end)}</h2>
-        {list.length > 0 && (
-          <>
+        {/* Date and average together, so the morning painting can put one plaque behind both (Lee, Dec 11) */}
+        <div className="hist-head">
+          <h2 className="intro-ink m-0 text-2xl font-extrabold" aria-live="polite">{rangeText(start, end)}</h2>
+          {list.length > 0 && (
             <p className="intro-ink m-0 mt-1 text-base text-ink-soft">
               {AVG_WORD[rangeId]} Average:{' '}
               <span className="whitespace-nowrap"><b className="tabular-nums text-ink">{checkAvg(list, 'sys')} / {checkAvg(list, 'dia')}</b> mmHg</span>
             </p>
+          )}
+        </div>
+        {list.length > 0 && (
+          <>
             {/* Lowest, average and highest at a glance */}
             <div className="mt-2 grid grid-cols-3 gap-2">
               {[['Lowest', lowest.sys, lowest.dia], ['Average', checkAvg(list, 'sys'), checkAvg(list, 'dia')], ['Highest', highest.sys, highest.dia]].map(([l, a, b]) => (
