@@ -45,7 +45,7 @@ function NextReading({ latest, readings, reminders, now, readOnly, who, onLog, o
   return (
     <section aria-labelledby="next-h" className="rounded-3xl bg-card p-5 elev">
       <h2 id="next-h" className={allDone ? 'm-0 mb-3 text-2xl font-extrabold' : 'sr-only'}>
-        {allDone ? 'Both readings done today' : 'Today’s readings'}
+        {allDone ? 'Both of today’s readings are complete' : 'Today’s readings'}
       </h2>
       <ul className="m-0 list-none space-y-4 p-0">
         {['morning', 'evening'].map((s) => {
@@ -197,7 +197,7 @@ export default function TodayView({
             </p>
           </div>
         ) : (
-          <p className="m-0 mt-4 flex items-center justify-center gap-1.5 text-center text-lg font-semibold text-done"><CheckIcon size={20} /> {latestToday.morning ? <>Both of today&rsquo;s readings are done. Well done.</> : <>Evening reading done.</>}</p>
+          <p className="m-0 mt-4 flex items-center justify-center gap-1.5 text-center text-lg font-semibold text-done"><CheckIcon size={20} /> {latestToday.morning ? <>Both of today&rsquo;s readings are complete. Well done!</> : <>Evening reading done.</>}</p>
         ))}
       </div>
 

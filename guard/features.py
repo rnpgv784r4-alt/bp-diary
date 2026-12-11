@@ -297,6 +297,8 @@ CHECKS = [
     ('Evening Blessing: a dove flies past the blessing (Lee, Dec 11)', C + 'EveningBlessing.jsx', '<Dove />'),
     ('Evening Blessing: the painting stays put while scrolling', 'index.css', '.bless .scenery { position: fixed; }'),
     ('Evening Blessing: see-through card (Lee, Dec 11)', 'index.css', '.bless-card { background: color-mix(in srgb, var(--c-card) 62%, transparent);'),
+    ('Both readings: "Both of today’s readings are complete. Well done!" (Lee, Dec 11)', C + 'TodayView.jsx', 'Both of today&rsquo;s readings are complete. Well done!'),
+    ('Blessing: same both-readings sentence', C + 'EveningBlessing.jsx', "'Both of today’s readings are complete. Well done!'"),
     ('Evening Blessing gets the scene from App', 'App.jsx', 'scene={sceneKey}'),
     ('History: date and average share one hist-head wrapper', C + 'HistoryView.jsx', 'className="hist-head"'),
     ('Sheets: swipe down from the top to close', C + 'Sheet.jsx', 'dy > 110'),
