@@ -100,7 +100,7 @@ export default function TodayView({
     <section aria-labelledby="today-h" className="space-y-4">
       {/* On the painting: the app's name, centered, in a warm serif */}
       <div className="pt-1 text-center">
-        <p className="on-scene m-0 font-serif text-[min(2.9rem,14vw)] font-bold leading-none tracking-tight">BP Diary</p>
+        <p className="on-scene scene-title m-0 font-serif text-[min(2.3rem,11.5vw)] font-bold leading-none tracking-tight">BP Diary</p>
         <h1 id="today-h" tabIndex={-1} className="sr-only">Today, {fmtFullDate(now)}</h1>
       </div>
 

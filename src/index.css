@@ -16,22 +16,25 @@
   --c-paper: #f7f3eb;       /* page (warm ivory) */
   --c-card: #fffdf8;        /* panels */
   --c-sunk: #eaeee3;        /* soft sage fills, chips, active tab */
-  --c-ink: #2a2a2a;         /* soft charcoal (13.4:1 on ivory) */
-  --c-ink-soft: #46413b;    /* secondary text: dark warm gray (9.1:1 on ivory) */
+  --c-ink: #2a211b;         /* warm espresso: one text color for every light sky (13.9:1 on ivory) */
+  --c-ink-soft: #4d4239;    /* helper text and times (8.6:1 on ivory) */
   --c-line: #e6dece;        /* panel edges */
   --c-line-strong: #8a8170; /* control borders (≥3:1) */
-  --c-brand: #c46a4a;       /* terracotta actions; labels are large and bold (white 3.8:1, AA for large text) */
+  --c-brand: #3b4a7a;       /* slate indigo: the one action color (button, chosen pill, chosen tab). White 8.6:1 */
   --c-on-brand: #ffffff;
-  --c-brand-ink: #a9533a;   /* terracotta words and outlines on ivory (4.8:1) */
+  --c-brand-ink: #3b4a7a;   /* indigo words and outlines (7.6:1 on ivory) */
   --c-accent: #5f735e;      /* sage: focus, active tab, selected */
   --c-sage-ink: #4a5c49;    /* sage text (6.5:1) */
   --c-field: #ffffff;
   --c-field-line: #8a8170;
   --c-heart: #a3123f;
   --c-shadow: 60 48 30;
-  --c-chart-top: #3e5a45;     /* systolic line: deep sage, circles */
-  --c-chart-bottom: #9a4a2c;  /* diastolic line: terracotta brown, squares */
-  --c-chart-grid: #e6dece;
+  --c-chart-top: #0d7068;     /* systolic: deep teal, solid circles, 2px line (5.8:1 on cards) */
+  --c-chart-bottom: #a84d28;  /* diastolic: warm coral-brown, open squares, 1.5px line (5.4:1) */
+  --c-chart-grid: rgb(42 33 27 / .09);
+  --c-chart-band: rgb(63 166 107 / .14);   /* where each number should be (top 90–120, bottom 60–80) */
+  /* chart point colors by level: normal, elevated, high 1, high 2, severe, low */
+  --c-pt-ok: #3d9a62; --c-pt-el: #d9a520; --c-pt-s1: #e07b30; --c-pt-s2: #d0435a; --c-pt-cr: #9c0f1e; --c-pt-lo: #3f82c9;
 
   --c-done: #1d7a45;  --c-done-ink: #14532d;  --c-done-bg: #dcf3e3;
   --c-due: #b76e00;   --c-due-ink: #4a2c00;   --c-due-bg: #ffd27a;   /* amber, used sparingly */
@@ -54,22 +57,24 @@
   --c-paper: #131e28;       /* deep soft navy, not black (matches the night painting) */
   --c-card: #1b2a35;        /* night card: navy with a hint of teal */
   --c-sunk: #233541;
-  --c-ink: #f7f1e8;         /* warm cream: 15:1 on the page, 13:1 on cards */
-  --c-ink-soft: #e0d6c8;    /* 12:1 on the page, 10.5:1 on cards */
+  --c-ink: #fbf8f2;         /* one soft off-white for every dark sky (16:1) */
+  --c-ink-soft: #d9d3c8;    /* helper text (9.9:1 on cards) */
   --c-line: #31444f;
   --c-line-strong: #8fa3a8;
-  --c-brand: #2f6b66;       /* muted teal button, white label 6.1:1 */
-  --c-on-brand: #ffffff;
-  --c-brand-ink: #9fd6cc;
+  --c-brand: #aab4f2;       /* periwinkle: the action color at night, dark label 8.4:1, 8.7:1 against the sky */
+  --c-on-brand: #161b38;
+  --c-brand-ink: #aab4f2;
   --c-accent: #8fbf9e;
   --c-sage-ink: #b9d4bd;
   --c-field: #16232d;
   --c-field-line: #8fa3a8;
   --c-heart: #ff9db5;
   --c-shadow: 0 0 0;
-  --c-chart-top: #a9dcb8;
-  --c-chart-bottom: #f2a98a;
-  --c-chart-grid: #31444f;
+  --c-chart-top: #4fd1c5;     /* soft mint-teal (7.9:1 on night cards) */
+  --c-chart-bottom: #f6ad8f;  /* warm peach (7.9:1) */
+  --c-chart-grid: rgb(255 255 255 / .08);
+  --c-chart-band: rgb(110 210 150 / .12);
+  --c-pt-ok: #6fd39a; --c-pt-el: #f2cf5b; --c-pt-s1: #f5a05f; --c-pt-s2: #f27c8f; --c-pt-cr: #ff5d6e; --c-pt-lo: #7fb6f0;
   --c-done: #4cc27a;  --c-done-ink: #a6e8bd;  --c-done-bg: #1c3d2e;
   --c-due: #f0b44c;   --c-due-ink: #ffdc94;   --c-due-bg: #4a3710;
   --c-ok-bg: #183a30;  --c-ok-ink: #8fe0b0;  --c-ok-bd: #3f7f62;
@@ -84,13 +89,13 @@
 .dark .glass { background: color-mix(in srgb, var(--c-card) 90%, transparent); } /* firmer card at night */
 
 /* Day: the page takes the painting's own tone, so cards and buttons belong to the scene */
-.scene-sunrise    { --c-paper: #f6ead8; --c-card: #fff8ee; --c-sunk: #f2e4cf; --c-line: #ead8bf; --c-brand: #c0623f; --c-brand-ink: #9c4a2c; }
-.scene-morning    { --c-paper: #f7f0e0; --c-card: #fffbf2; --c-sunk: #efe9d6; --c-line: #e7dcc4; --c-brand: #c46a4a; --c-brand-ink: #a9533a; }
-.scene-afternoon  { --c-paper: #edf1f3; --c-card: #fbfcfd; --c-sunk: #e2e9ed; --c-line: #d4dee3; --c-brand: #c46a4a; --c-brand-ink: #a9533a; }
-.scene-evening    { --c-paper: #f6e6d3; --c-card: #fff6eb; --c-sunk: #f1dfca; --c-line: #e8d2ba; --c-brand: #bc5b3a; --c-brand-ink: #98452a; }
-.scene-early-dusk { --c-paper: #f1e7ee; --c-card: #fcf7fa; --c-sunk: #ebe0ea; --c-line: #e0d2de; --c-brand: #a8566c; --c-brand-ink: #8a4256; }
-.scene-late-dusk  { --c-paper: #ebe4f0; --c-card: #faf6fc; --c-sunk: #e5dcec; --c-line: #d9cde3; --c-brand: #8f4f72; --c-brand-ink: #7a405f; }
-.scene-night      { --c-paper: #e6ecee; --c-card: #f7fafa; --c-sunk: #dfe7e8; --c-line: #d2dcde; --c-brand: #3c7069; --c-brand-ink: #2f5c56; }
+.scene-sunrise    { --c-paper: #f6ead8; --c-card: #fff8ee; --c-sunk: #f2e4cf; --c-line: #ead8bf; --c-brand: #3b4a7a; --c-brand-ink: #3b4a7a; }
+.scene-morning    { --c-paper: #f7f0e0; --c-card: #fffbf2; --c-sunk: #efe9d6; --c-line: #e7dcc4; --c-brand: #3b4a7a; --c-brand-ink: #3b4a7a; }
+.scene-afternoon  { --c-paper: #edf1f3; --c-card: #fbfcfd; --c-sunk: #e2e9ed; --c-line: #d4dee3; --c-brand: #3b4a7a; --c-brand-ink: #3b4a7a; }
+.scene-evening    { --c-paper: #f6e6d3; --c-card: #fff6eb; --c-sunk: #f1dfca; --c-line: #e8d2ba; --c-brand: #3b4a7a; --c-brand-ink: #3b4a7a; }
+.scene-early-dusk { --c-paper: #f1e7ee; --c-card: #fcf7fa; --c-sunk: #ebe0ea; --c-line: #e0d2de; --c-brand: #3b4a7a; --c-brand-ink: #3b4a7a; }
+.scene-late-dusk  { --c-paper: #ebe4f0; --c-card: #faf6fc; --c-sunk: #e5dcec; --c-line: #d9cde3; --c-brand: #3b4a7a; --c-brand-ink: #3b4a7a; }
+.scene-night      { --c-paper: #e6ecee; --c-card: #f7fafa; --c-sunk: #dfe7e8; --c-line: #d2dcde; --c-brand: #3b4a7a; --c-brand-ink: #3b4a7a; }
 .scene-late-dusk .glass, .scene-night .glass { background: color-mix(in srgb, var(--c-card) 90%, transparent); }
 
 @theme inline {
@@ -288,7 +293,7 @@
 @media (prefers-reduced-motion: reduce) { .mist-layer, .cloud-layer { animation: none !important; } }
 
 /* Words that sit on the painting: a soft halo keeps them readable on any part of it */
-.on-scene { color: #2a2a2a; text-shadow: 0 0 14px rgb(255 253 248 / .95), 0 0 4px rgb(255 253 248 / .8); }
+.on-scene { color: #2a211b; text-shadow: 0 0 14px rgb(255 253 248 / .95), 0 0 4px rgb(255 253 248 / .8); }
 .scene-dark .on-scene { color: #fff; text-shadow: 0 1px 14px rgb(10 18 28 / .75), 0 0 4px rgb(10 18 28 / .6); }
 /* Words on the softer, faded lower part of the painting: page ink with a page-colored halo */
 .on-fade { color: var(--c-ink); text-shadow: 0 0 18px var(--c-paper), 0 0 6px var(--c-paper), 0 0 2px var(--c-paper); }
@@ -298,8 +303,9 @@
 .main-below-art { padding-top: max(1.25rem, calc(clamp(9.5rem, 24svh, 12.5rem) - 5.4rem)); }
 
 /* Header pills on the painting take a tint from it: warm glass by day, lavender at dusk, deep blue-green at night */
-.scene-pill { background: var(--pill-bg); color: var(--pill-ink); box-shadow: inset 0 0 0 1.5px var(--pill-line), 0 2px 10px -4px rgb(0 0 0 / .25);
-  -webkit-backdrop-filter: blur(10px) saturate(1.2); backdrop-filter: blur(10px) saturate(1.2); }
+/* No bubbles around the icons (Lee, Dec 10): plain icon and word in the painting's ink, with a soft glow so they read on the sky */
+.scene-pill { background: transparent; color: var(--pill-ink); box-shadow: none;
+  filter: drop-shadow(0 0 6px var(--pill-bg)) drop-shadow(0 0 2px var(--pill-bg)); }
 .scene-sunrise    { --pill-bg: rgb(255 238 208 / .78); --pill-ink: #5b3a1e; --pill-line: rgb(255 250 238 / .85); }
 .scene-morning    { --pill-bg: rgb(250 243 226 / .78); --pill-ink: #4a3f2c; --pill-line: rgb(255 253 246 / .85); }
 .scene-afternoon  { --pill-bg: rgb(236 244 250 / .8);  --pill-ink: #2f4352; --pill-line: rgb(250 253 255 / .85); }
@@ -307,3 +313,19 @@
 .scene-early-dusk { --pill-bg: rgb(240 229 246 / .78); --pill-ink: #3d2d52; --pill-line: rgb(252 246 255 / .8); }
 .scene-late-dusk  { --pill-bg: rgb(74 52 104 / .55);   --pill-ink: #fbf6ff; --pill-line: rgb(230 214 250 / .45); }
 .scene-night      { --pill-bg: rgb(18 40 50 / .55);    --pill-ink: #f4efe4; --pill-line: rgb(200 220 225 / .35); }
+
+/* The "BP Diary" title uses the one espresso text color by day, off-white on dark skies (binary text system, Dec 10) */
+
+/* The main button: solid indigo with a faint light edge, so it never melts into the sky. Periwinkle at night. */
+.btn-main { box-shadow: inset 0 0 0 1.5px rgb(255 255 255 / .25), 0 10px 24px -14px rgb(31 38 70 / .55); }
+.dark .btn-main { box-shadow: inset 0 0 0 1.5px rgb(255 255 255 / .35), 0 10px 24px -12px rgb(0 0 0 / .7); }
+
+/* Soft scrim behind the reading on the painting: no edge, no box. Two groups only:
+   light skies get ivory, dark skies get navy. Early dusk (the hazy lavender) gets a stronger one. */
+.on-fade { background: radial-gradient(closest-side at 50% 50%, rgb(250 245 236 / .72) 0%, rgb(250 245 236 / .55) 65%, rgb(250 245 236 / 0) 100%); }
+.scene-early-dusk .on-fade { background: radial-gradient(closest-side at 50% 50%, rgb(250 245 236 / .85) 0%, rgb(250 245 236 / .68) 65%, rgb(250 245 236 / 0) 100%); }
+.dark .on-fade, .scene-dark .on-fade { background: radial-gradient(closest-side at 50% 50%, rgb(10 18 32 / .6) 0%, rgb(10 18 32 / .42) 65%, rgb(10 18 32 / 0) 100%); }
+
+/* Chosen tab: indigo icon and word, plus a flat bar above the icon. No bubble. */
+.nav-on { color: var(--c-brand-ink); position: relative; }
+.nav-on::before { content: ''; position: absolute; top: 0; left: 50%; width: 28px; height: 4px; margin-left: -14px; border-radius: 0 0 3px 3px; background: var(--c-brand-ink); }

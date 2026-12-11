@@ -6,7 +6,7 @@ const press = 'transition duration-150 ease-out active:scale-[.97] disabled:opac
 const base =
   'flex w-full min-h-14 items-center justify-center gap-2 rounded-2xl px-5 py-3 text-lg font-bold no-underline ' + press
 
-export const btnPrimary = `${base} bg-brand text-on-brand elev hover:opacity-95`
+export const btnPrimary = `${base} btn-main bg-brand text-on-brand elev hover:opacity-95`
 export const btnSecondary = `${base} border-2 border-line-strong bg-card text-ink`
 export const btnDanger = `${base} bg-cr-bg text-white`
 export const btnCall = `${base} bg-[#15803d] text-white`

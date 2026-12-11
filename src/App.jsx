@@ -57,8 +57,8 @@ import { bestStreak, currentStreak, dayComplete, latestFor } from './lib/streak.
 const TABS = [
   { id: 'today', label: 'Today', Icon: HomeIcon },
   { id: 'history', label: 'History', Icon: ChartIcon },
-  { id: 'eat', label: 'Meals', Icon: BowlIcon },
   { id: 'doctor', label: 'Doctor', Icon: DoctorIcon },
+  { id: 'eat', label: 'Meals', Icon: BowlIcon },
   { id: 'me', label: 'Me', Icon: MeIcon },
 ]
 
@@ -442,7 +442,7 @@ function Diary({ profile, theme, onProfiles, onStopFollowing }) {
                 return (
                   <button key={id} type="button" onClick={() => setTab(id)} aria-current={on ? 'page' : undefined}
                     className={`flex min-h-16 flex-col items-center justify-center gap-0.5 rounded-2xl px-1 py-1.5 leading-tight
-                      transition duration-200 ease-out active:scale-95 ${on ? 'bg-sunk font-extrabold text-sage-ink shadow-[inset_0_3px_0_var(--c-accent)]' : 'font-semibold text-ink-soft'}`}>
+                      transition duration-200 ease-out active:scale-95 ${on ? 'nav-on font-extrabold' : 'font-semibold text-ink-soft'}`}>
                     <Icon size={28} stroke={on ? 2.6 : 2} />
                     <span className="nav-label">{label}</span>
                   </button>

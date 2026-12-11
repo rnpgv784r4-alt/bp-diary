@@ -19,7 +19,7 @@ export default function Header({ name, onProfiles, dark, onAppearance, onShare, 
   const onArt = !scrolled
   return (
     <header className={`sticky top-0 z-40 pt-[env(safe-area-inset-top)] transition-colors duration-300 print:hidden ${
-      onArt ? 'bg-transparent' : 'bg-paper/95 shadow-[0_1px_0_var(--c-line)] backdrop-blur-md'}`}>
+      onArt ? 'bg-transparent' : 'bg-paper shadow-[0_1px_0_var(--c-line)]'}`}>
       <div className="mx-auto flex max-w-xl flex-nowrap items-center justify-between gap-x-2 px-4 py-2.5">
         <button type="button" onClick={onProfiles}
           aria-haspopup="dialog"
@@ -28,16 +28,19 @@ export default function Header({ name, onProfiles, dark, onAppearance, onShare, 
           <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-brand max-[360px]:hidden text-lg font-extrabold text-on-brand" aria-hidden="true">
             {initialOf(name)}
           </span>
-          <span className={`truncate text-lg font-extrabold ${onArt ? 'on-scene' : ''}`}>{name || 'Me'}</span>
-          {shared && <span className="shrink-0 rounded-full bg-sunk px-2 py-0.5 text-sm font-bold text-sage-ink">Shared</span>}
+          {/* Name on top, "Shared" as a small line under it, so the name never gets cut off */}
+          <span className="flex min-w-0 flex-col items-start leading-tight">
+            <span className={`max-w-full truncate text-lg font-extrabold ${onArt ? 'on-scene' : ''}`}>{name || 'Me'}</span>
+            {shared && <span className={`text-sm font-bold text-brand-ink ${onArt ? 'scene-pill' : ''}`}>Shared</span>}
+          </span>
           <ChevronIcon size={16} className={`rotate-90 ${onArt ? 'on-scene' : 'text-ink-soft'}`} />
         </button>
 
         <div className="ml-auto flex shrink-0 flex-nowrap items-center justify-end gap-1">
           <button type="button" onClick={onAppearance} aria-haspopup="dialog"
             aria-label={`${dark ? 'Night' : 'Day'} mode. Change appearance.`}
-            className={`flex min-h-11 min-w-0 max-w-full items-center gap-1 rounded-full px-3 py-1 text-left text-[0.8rem] font-bold transition active:scale-[.97] ${
-              onArt ? 'scene-pill' : 'bg-sunk text-ink'
+            className={`flex min-h-11 min-w-0 max-w-full items-center gap-1 rounded-full px-2 py-1 text-left text-base font-bold transition active:scale-[.97] ${
+              onArt ? 'scene-pill' : 'text-ink'
             }`}>
             {dark ? <MoonIcon size={16} /> : <SunIcon size={18} />}
             <span className="max-[360px]:sr-only">{dark ? 'Night' : 'Day'}</span>

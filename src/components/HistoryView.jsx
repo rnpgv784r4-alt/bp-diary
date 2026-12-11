@@ -2,21 +2,26 @@ import { EMOJI, ReactionChips } from './Reactions.jsx'
 import StatusChip from './StatusChip.jsx'
 import { useMemo, useState } from 'react'
 import { CATEGORIES, categorize } from '../lib/bpCategories.js'
-import { addDays, dayKey, fmtFullDate, fmtMonthDay, fmtTime, keyToDate, startOfDay } from '../lib/dates.js'
+import { addDays, fmtFullDate, fmtMonthDay, fmtTime, keyToDate, startOfDay } from '../lib/dates.js'
 import { tagLabel } from '../lib/summaryText.js'
 import BpChart, { BottomMark, TopMark } from './BpChart.jsx'
 import { ChevronIcon, MoonSolidIcon, SunSolidIcon } from './Icons.jsx'
 import { bestStreak } from '../lib/streak.js'
 import { checkAvg } from '../lib/checks.js'
 
+/** Stops on the zoom dial: slide or tap − / + to show fewer or more days. */
 const RANGES = [
+  { id: 'd3', label: '3 days', days: 3 },
   { id: 'week', label: '7 days', days: 7 },
+  { id: 'd14', label: '2 weeks', days: 14 },
   { id: 'month', label: 'Month', days: 30 },
+  { id: 'd90', label: '3 months', days: 90 },
+  { id: 'd180', label: '6 months', days: 180 },
   { id: 'year', label: 'Year', days: 365 },
 ]
+const AVG_WORD = { d3: '3-day', week: 'Weekly', d14: '2-week', month: 'Monthly', d90: '3-month', d180: '6-month', year: 'Yearly' }
 const DAY = 86400000
 const SESSION = { morning: 'Morning', evening: 'Evening' }
-const avg = (l, f) => Math.round(l.reduce((a, r) => a + r[f], 0) / l.length)
 
 function rangeText(start, end) {
   const sameYear = start.getFullYear() === end.getFullYear()
@@ -53,24 +58,31 @@ export default function HistoryView({ readings, now, onOpenReading, reactions = 
     [readings, start.getTime(), end.getTime()], // eslint-disable-line react-hooks/exhaustive-deps
   )
 
-  // Year view with lots of readings: plot weekly averages so the lines stay readable.
-  const aggregated = rangeId === 'year' && list.length > 60
+  // One point per day (up to 3 months), or per week beyond that, so the chart stays readable
+  // at any zoom. Each point is the average of that day's checks (two readings a minute apart count once).
+  const aggregated = range.days > 90
   const points = useMemo(() => {
-    if (!aggregated) return list.map((r) => ({ key: r.id, t: Date.parse(r.ts), sys: r.sys, dia: r.dia, reading: r }))
     const buckets = new Map()
     for (const r of list) {
-      const i = Math.floor((Date.parse(r.ts) - start.getTime()) / (7 * DAY))
+      const i = aggregated ? Math.floor((Date.parse(r.ts) - start.getTime()) / (7 * DAY)) : r.date
       if (!buckets.has(i)) buckets.set(i, [])
       buckets.get(i).push(r)
     }
-    return [...buckets.entries()].sort((a, b) => a[0] - b[0]).map(([i, rs]) => {
-      const from = new Date(start.getTime() + i * 7 * DAY)
-      const to = new Date(Math.min(from.getTime() + 6 * DAY, end.getTime()))
-      return { key: `w${i}`, t: from.getTime() + 3.5 * DAY, sys: avg(rs, 'sys'), dia: avg(rs, 'dia'), n: rs.length, from, to }
-    })
+    return [...buckets.entries()].map(([i, rs]) => {
+      const from = aggregated ? new Date(start.getTime() + i * 7 * DAY) : keyToDate(i)
+      const to = aggregated ? new Date(Math.min(from.getTime() + 6 * DAY, end.getTime())) : from
+      return {
+        key: aggregated ? `w${i}` : `d${i}`, t: from.getTime() + (aggregated ? 3.5 : 0.5) * DAY,
+        sys: checkAvg(rs, 'sys'), dia: checkAvg(rs, 'dia'), n: rs.length, from, to, readings: rs,
+      }
+    }).sort((a, b) => a.t - b.t)
   }, [list, aggregated]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  const gapMs = aggregated ? 10 * DAY : 30 * 3600000 // a missing day (or week) breaks the line
+  // Lowest and highest reading in view (by the top number)
+  const lowest = list.reduce((m, r) => (!m || r.sys < m.sys ? r : m), null)
+  const highest = list.reduce((m, r) => (!m || r.sys > m.sys ? r : m), null)
+  const rangeIndex = RANGES.findIndex((r) => r.id === rangeId)
+  const setRangeAt = (i) => { const r = RANGES[Math.max(0, Math.min(RANGES.length - 1, i))]; setRangeId(r.id); setSelected(null) }
   const sel = points.find((p) => p.key === selected)
 
   // Log: grouped by full date, newest first
@@ -88,64 +100,115 @@ export default function HistoryView({ readings, now, onOpenReading, reactions = 
   return (
     <section aria-labelledby="hist-h" className="space-y-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <h1 id="hist-h" tabIndex={-1} className="page-title m-0 min-w-0 font-extrabold leading-none tracking-tight">History</h1>
+        <h1 id="hist-h" tabIndex={-1} className="m-0 min-w-0 text-2xl font-extrabold">History</h1>
         <Stars />
       </div>
 
-      <div role="tablist" aria-label="Time range" className="grid grid-cols-[repeat(auto-fit,minmax(min(4.5rem,100%),1fr))] gap-1 rounded-2xl bg-card p-1.5 elev">
-        {RANGES.map((r) => (
-          <button key={r.id} type="button" role="tab" aria-selected={rangeId === r.id}
-            onClick={() => { setRangeId(r.id); setSelected(null) }}
-            className={`min-h-14 rounded-xl px-2 text-lg transition active:scale-[.97] ${
-              rangeId === r.id ? 'bg-brand font-extrabold text-on-brand' : 'font-semibold text-ink'
-            }`}>
-            {r.label}
-          </button>
-        ))}
+      {/* Zoom dial: − shows fewer days, + shows more. Same for anyone viewing a shared diary. */}
+      <div className="rounded-2xl bg-card p-3 elev">
+        <div className="flex items-center gap-3">
+          <button type="button" onClick={() => setRangeAt(rangeIndex - 1)} disabled={rangeIndex === 0}
+            aria-label="Show fewer days"
+            className="flex size-[min(3.5rem,15vw)] shrink-0 items-center justify-center rounded-xl border-2 border-line-strong text-3xl font-extrabold text-ink transition active:scale-95 disabled:opacity-35">−</button>
+          <div className="min-w-0 flex-1 text-center">
+            <p className="m-0 text-[min(0.85rem,4vw)] font-bold uppercase tracking-wide text-ink-soft">Showing</p>
+            <p className="m-0 whitespace-nowrap text-[min(1.5rem,7vw)] font-extrabold" aria-live="polite">{range.label}</p>
+          </div>
+          <button type="button" onClick={() => setRangeAt(rangeIndex + 1)} disabled={rangeIndex === RANGES.length - 1}
+            aria-label="Show more days"
+            className="flex size-[min(3.5rem,15vw)] shrink-0 items-center justify-center rounded-xl border-2 border-line-strong text-3xl font-extrabold text-ink transition active:scale-95 disabled:opacity-35">+</button>
+        </div>
+        <input type="range" min="0" max={RANGES.length - 1} step="1" value={rangeIndex}
+          onChange={(e) => setRangeAt(Number(e.target.value))}
+          aria-label="Time range" aria-valuetext={range.label}
+          className="zoom-dial mt-3 w-full" />
+        <div className="mt-1 flex justify-between text-sm font-bold text-ink-soft" aria-hidden="true">
+          <span>3 days</span><span>Month</span><span>Year</span>
+        </div>
       </div>
 
-      <h2 className="m-0 text-2xl font-extrabold">{rangeText(start, end)}</h2>
+      <div className="text-center">
+        <h2 className="m-0 text-2xl font-extrabold">{rangeText(start, end)}</h2>
+        {list.length > 0 && (
+          <>
+            <p className="m-0 mt-1 text-base text-ink-soft">
+              {AVG_WORD[rangeId]} Average:{' '}
+              <span className="whitespace-nowrap"><b className="tabular-nums text-ink">{checkAvg(list, 'sys')} / {checkAvg(list, 'dia')}</b> mmHg</span>
+            </p>
+            {/* Lowest, average and highest at a glance */}
+            <div className="mt-2 grid grid-cols-3 gap-2">
+              {[['Lowest', lowest.sys, lowest.dia], ['Average', checkAvg(list, 'sys'), checkAvg(list, 'dia')], ['Highest', highest.sys, highest.dia]].map(([l, a, b]) => (
+                <div key={l} className="rounded-2xl bg-card px-1 py-2 elev">
+                  <span className="block text-sm font-bold text-ink-soft">{l}</span>
+                  <span className="block text-[min(1.5rem,6vw)] font-extrabold tabular-nums">{a}/{b}</span>
+                </div>
+              ))}
+            </div>
+          </>
+        )}
+      </div>
 
       {list.length === 0 ? (
         <div className="rounded-3xl bg-card p-5 text-lg elev">
-          {readings.length ? 'No readings in this period. Try Month or Year.' : 'No readings yet. Your readings will appear here after you log them.'}
+          {readings.length ? 'No readings in this period. Tap + to show more days.' : 'No readings yet. Your readings will appear here after you log them.'}
         </div>
       ) : (
-        <div className="rounded-3xl bg-card p-4 elev">
-          <p className="m-0 mb-2 flex flex-wrap gap-x-5 gap-y-1 text-lg font-bold">
-            <span className="inline-flex max-w-full items-center gap-2 text-[var(--c-chart-top)]"><TopMark /><span className="min-w-0">Top number (systolic)</span></span>
-            <span className="inline-flex max-w-full items-center gap-2 text-[var(--c-chart-bottom)]"><BottomMark /><span className="min-w-0">Bottom number (diastolic)</span></span>
-          </p>
+        <>
+        {/* One clean chart card: chart, one-row legend and the tap-to-inspect strip, all on one screen */}
+        <div className="rounded-3xl bg-card px-3 pb-3 pt-2 elev">
           {aggregated && (
-            <p className="m-0 mb-2 text-base text-ink-soft">Each point is a <b>weekly average</b>. Every reading is listed below.</p>
+            <p className="m-0 mb-1 text-base text-ink-soft">Each point is a <b>weekly average</b>. Every reading is listed below.</p>
           )}
-          <BpChart points={points} start={start.getTime()} end={end.getTime()} gapMs={gapMs}
+          {!aggregated && <p className="m-0 mb-1 text-base text-ink-soft">Each point is <b>that day's average</b>.</p>}
+          <BpChart points={points} start={start.getTime()} end={end.getTime()}
             selectedKey={selected} onSelect={setSelected} ariaLabel={summary} />
+          {/* legend: shape tells top from bottom, color tells how it compares */}
+          <p className="m-0 mt-1 flex flex-nowrap items-center justify-center gap-x-4 whitespace-nowrap text-[min(0.8rem,3.9vw)] font-bold text-ink">
+            <span className="inline-flex items-center gap-1.5"><TopMark size={13} />Top number</span>
+            <span className="inline-flex items-center gap-1.5"><BottomMark size={13} />Bottom number</span>
+          </p>
+          <p className="m-0 mt-1 flex flex-wrap items-center justify-center gap-x-3 gap-y-0.5 text-[min(0.8rem,3.9vw)] font-bold text-ink-soft">
+            <span className="inline-flex items-center gap-1"><span className="inline-block h-3 w-5 rounded-sm border border-line bg-[var(--c-chart-band)]" />Normal zone</span>
+            {[['ok', 'Normal'], ['el', 'Elevated'], ['s1', 'High 1'], ['s2', 'High 2']].map(([k, l]) => (
+              <span key={k} className="inline-flex items-center gap-1"><span className="inline-block size-3 rounded-full" style={{ background: `var(--c-pt-${k})` }} />{l}</span>
+            ))}
+          </p>
 
-          {/* selection details */}
-          <div className="mt-2 min-h-14 rounded-2xl bg-paper/60 px-4 py-3" aria-live="polite">
+          {/* selection details: the day (or week) picked, with each reading to open */}
+          <div className="mt-2 min-h-11 rounded-2xl bg-paper/60 px-3 py-2" aria-live="polite">
             {sel ? (
-              sel.reading ? (
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <p className="m-0 text-lg">
-                    <b>{fmtFullDate(new Date(sel.t))}</b>, {fmtTime(new Date(sel.t))}<br />
-                    <span className="text-2xl font-extrabold tabular-nums">{sel.sys}/{sel.dia}</span> mmHg
-                    {sel.reading.pulse ? <> · Pulse <b>{sel.reading.pulse}</b> bpm</> : ' · Pulse not recorded'}
-                  </p>
-                  <button type="button" onClick={() => onOpenReading(sel.reading)}
-                    className="min-h-12 rounded-xl bg-brand px-4 text-lg font-bold text-on-brand">Details</button>
-                </div>
-              ) : (
+              <>
                 <p className="m-0 text-lg">
-                  <b>{fmtMonthDay(sel.from)} – {fmtMonthDay(sel.to)}</b>: weekly average{' '}
-                  <span className="text-2xl font-extrabold tabular-nums">{sel.sys}/{sel.dia}</span> mmHg ({sel.n} {sel.n === 1 ? 'reading' : 'readings'})
+                  <b>{aggregated
+                    ? `${fmtMonthDay(sel.from)} – ${fmtMonthDay(sel.to)}`
+                    : sel.from.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })}</b>
+                  {' — '}<span className="text-xl font-extrabold tabular-nums">{sel.sys} / {sel.dia}</span> mmHg
+                  {sel.n > 1 && <span className="text-base text-ink-soft"> · average of {sel.n} readings</span>}
                 </p>
-              )
+                {!aggregated && (
+                  <ul className="m-0 mt-1 list-none space-y-1 p-0">
+                    {sel.readings.map((r) => (
+                      <li key={r.id}>
+                        <button type="button" onClick={() => onOpenReading(r)}
+                          className="flex min-h-11 w-full items-center justify-between gap-2 rounded-xl px-2 text-left text-lg active:bg-sunk">
+                          <span>{fmtTime(new Date(r.ts))} · <b className="tabular-nums">{r.sys}/{r.dia}</b>
+                            <span className="text-base text-ink-soft">{r.pulse ? ` · Pulse ${r.pulse}` : ' · Pulse not recorded'}</span></span>
+                          <span className="shrink-0 text-base font-bold text-brand-ink">Details</span>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </>
             ) : (
-              <p className="m-0 text-lg text-ink-soft">Tap a point to see that reading.</p>
+              <p className="m-0 py-1 text-base text-ink-soft">Tap a point to see detailed stats and time.</p>
             )}
           </div>
-          <p className="m-0 mt-3 text-lg">
+        </div>
+
+        {/* Averages, morning vs evening, target and best streak: their own card under the chart */}
+        <div className="rounded-3xl bg-card p-4 elev">
+          <p className="m-0 text-lg">
             Average: <b className="tabular-nums">{checkAvg(list, 'sys')}/{checkAvg(list, 'dia')}</b> mmHg from {list.length} {list.length === 1 ? 'reading' : 'readings'}
           </p>
           {/* Morning vs evening averages, target and best streak (restored from the first version) */}
@@ -169,6 +232,7 @@ export default function HistoryView({ readings, now, onOpenReading, reactions = 
             Target: under {target?.sys ?? 120}/{target?.dia ?? 80} · Best streak: {best} {best === 1 ? 'day' : 'days'}
           </p>
         </div>
+        </>
       )}
 
       {/* The dated log (same readings as the chart) */}

@@ -230,6 +230,9 @@ CHECKS = [
     ('Guided reading: I\'m ready turns on after the timer', C + 'RestFirst.jsx', 'disabled={!done}'),
     ('Status chips: color + word + icon', C + 'StatusChip.jsx', 'PATHS[name]'),
     ('History: day groups open and close (newest open)', C + 'HistoryView.jsx', 'function DayGroup'),
+    ('History: zoom dial (3 days to a year)', C + 'HistoryView.jsx', 'Show more days'),
+    ('History: lowest / average / highest', C + 'HistoryView.jsx', "['Lowest', lowest.sys"),
+    ('Chart: points colored by level, normal zones (Lee, Dec 10)', C + 'BpChart.jsx', 'export function topLevel'),
     ('No pulsing: Due now dot is still', C + 'TodayView.jsx', '<span className="size-2.5 rounded-full bg-due"'),
     ('Scenery: slow cloud wisps in daytime skies only', C + 'Scenery.jsx', "new Set(['sunrise', 'morning', 'afternoon', 'evening'])"),
     ('Scenery: clouds stop with Reduce Motion', 'index.css', '.mist-layer, .cloud-layer { animation: none'),
@@ -243,7 +246,7 @@ CHECKS = [
     ('Safety net: an error shows a message, never a white page', 'main.jsx', 'class SafetyNet'),
     ('Meals: organized as full-width rows (This week, My recipes, Your health)', C + 'EatWell.jsx', 'id="meals-week"'),
     ('Folds: optional icon on each row', C + 'Fold.jsx', '{icon && <span'),
-    ('Nav order: Today, History, Meals, Doctor, Me', 'App.jsx', "label: 'Meals', Icon: BowlIcon },\n  { id: 'doctor'"),
+    ('Nav order: Today, History, Doctor, Meals, Me (Lee, Dec 10)', 'App.jsx', "label: 'Doctor', Icon: DoctorIcon },\n  { id: 'eat'"),
 ]
 
 fails = 0
