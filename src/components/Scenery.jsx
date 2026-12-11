@@ -20,7 +20,7 @@ export default function Scenery({ scene, tall }) {
     <div aria-hidden="true" className={`scenery ${tall ? 'scenery-tall' : 'scenery-short'} print:hidden`}
       style={SCENES[scene].drop ? { background: `linear-gradient(${SCENES[scene].sky} 0%, ${SCENES[scene].sky} 30%, transparent 55%)` } : undefined}>
       {shown.map((k, i) => (
-        <img key={k} src={SCENES[k].src} alt="" decoding="async" fetchPriority={i === shown.length - 1 ? 'high' : 'low'}
+        <img key={k} src={(!tall && SCENES[k].short) || SCENES[k].src} alt="" decoding="async" fetchPriority={i === shown.length - 1 ? 'high' : 'low'}
           className={`scenery-img ${SCENES[k].drop ? 'scenery-drop' : ''} ${shown.length > 1 && i === shown.length - 1 ? 'scenery-in' : ''}`}
           style={{ objectPosition: `${SCENES[k].x} ${SCENES[k].y || '62%'}`,
             // A painting with a "drop" sits a little lower, under an extension of its own night sky, so the moon clears the header

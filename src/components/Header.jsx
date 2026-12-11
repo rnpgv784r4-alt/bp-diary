@@ -7,14 +7,13 @@ export const initialOf = (name) => (name?.trim()?.[0] || '?').toUpperCase()
  * Name on the left (opens the family profile switcher; a "Shared" tag when viewing a family member),
  * the current appearance on the right as a labeled control ("Day mode" / "Night mode").
  */
-/** Speaker with sound waves (music playing) or with an X (music off). */
-function SpeakerIcon({ off, size = 26 }) {
+/** Play triangle (nothing sounding yet: iPhones won't start music on their own) or a speaker with sound waves (playing). */
+function MusicIcon({ playing, size = 26 }) {
   return (
     <svg aria-hidden="true" viewBox="0 0 24 24" width={size} height={size} fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" fill="currentColor" fillOpacity=".18" />
-      {off
-        ? <path d="M16 9.5l5 5M21 9.5l-5 5" />
-        : <><path d="M15.5 9.2a4 4 0 0 1 0 5.6" /><path d="M18.3 6.6a7.6 7.6 0 0 1 0 10.8" /></>}
+      {playing
+        ? <><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" fill="currentColor" fillOpacity=".18" /><path d="M15.5 9.2a4 4 0 0 1 0 5.6" /><path d="M18.3 6.6a7.6 7.6 0 0 1 0 10.8" /></>
+        : <path d="M8 5.5v13l10.5-6.5z" fill="currentColor" fillOpacity=".25" />}
     </svg>
   )
 }
@@ -50,16 +49,13 @@ export default function Header({ name, onProfiles, dark, onAppearance, onShare, 
 
         <div className="ml-auto flex shrink-0 flex-nowrap items-center justify-end gap-1">
           {/* Quick mute for the background music, right next to the name (Lee, Dec 10). Only when the music files are on the site. */}
-          {music?.available && (() => {
-            const playing = !music.muted
-            return (
-              <button type="button" onClick={music.toggle} aria-pressed={playing} data-testid="music-mute"
-                aria-label={playing ? 'Music is on. Tap to mute.' : 'Music is off. Tap to play.'}
-                className={`flex size-11 shrink-0 items-center justify-center rounded-full transition active:scale-[.92] active:bg-sunk ${onArt ? 'scene-pill' : 'text-ink'}`}>
-                <SpeakerIcon off={!playing} />
-              </button>
-            )
-          })()}
+          {music?.available && (
+            <button type="button" onClick={music.toggle} aria-pressed={music.playing} data-testid="music-mute"
+              aria-label={music.playing ? 'Music is playing. Tap to mute.' : 'Play music.'}
+              className={`flex size-11 shrink-0 items-center justify-center rounded-full transition active:scale-[.92] active:bg-sunk ${onArt ? 'scene-pill' : 'text-ink'}`}>
+              <MusicIcon playing={music.playing} />
+            </button>
+          )}
           <button type="button" onClick={onAppearance} aria-haspopup="dialog"
             aria-label={`${dark ? 'Night' : 'Day'} mode. Change appearance.`}
             className={`flex min-h-11 min-w-11 max-w-full items-center justify-center gap-1 rounded-full px-2 py-1 text-left text-base font-bold transition active:scale-[.97] ${

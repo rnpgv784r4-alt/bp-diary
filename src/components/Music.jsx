@@ -24,6 +24,7 @@ export function useMusic() {
   const [muted, setMuted] = useState(() => {
     try { return localStorage.getItem(MUTE_KEY) !== '0' } catch { return true } // off unless she turned it on
   })
+  const [playing, setPlaying] = useState(false) // really making sound (iPhones block sound until a tap starts it)
   const [trackId, setTrackId] = useState(() => {
     try { return byId(localStorage.getItem(TRACK_KEY)).id } catch { return TRACKS[0].id }
   })
@@ -42,6 +43,9 @@ export function useMusic() {
       audio.current.loop = true
       audio.current.preload = 'none'
       audio.current.volume = 0.3 // iPhones ignore this; the files themselves are mixed quietly
+      audio.current.addEventListener('playing', () => setPlaying(true))
+      audio.current.addEventListener('pause', () => setPlaying(false))
+      audio.current.addEventListener('ended', () => setPlaying(false))
     }
     return audio.current
   }
@@ -64,12 +68,19 @@ export function useMusic() {
 
   const remember = (key, value) => { try { localStorage.setItem(key, value) } catch { /* private mode */ } }
 
-  const toggle = () => {
-    const next = !muted
-    if (!next && available) { const a = player(); load(a, trackId); a.play().catch(() => {}) } // inside the tap
-    remember(MUTE_KEY, next ? '1' : '0')
-    setMuted(next)
+  /** Start the picked sound (called right inside the tap, so iPhones allow it). */
+  const play = () => {
+    if (available) { const a = player(); load(a, trackId); a.play().catch(() => {}) }
+    remember(MUTE_KEY, '0')
+    setMuted(false)
   }
+  const mute = () => {
+    audio.current?.pause()
+    remember(MUTE_KEY, '1')
+    setMuted(true)
+  }
+  /** One button: play when nothing is sounding (even if it was left "on" but the phone blocked it), mute when it is. */
+  const toggle = () => (playing ? mute() : play())
 
   /** Picking a sound starts it. */
   const choose = (id) => {
@@ -80,12 +91,12 @@ export function useMusic() {
     setMuted(false)
   }
 
-  return { muted, toggle, available, trackId, choose }
+  return { muted, playing, toggle, play, mute, available, trackId, choose }
 }
 
 /** Me tab: big rows to pick a sound, one big switch, and the music credits. */
 export function MusicCard({ music }) {
-  const on = !music.muted && music.available
+  const on = music.playing && music.available
   return (
     <section aria-labelledby="music-h" className="mb-6 rounded-3xl bg-card p-5 elev">
       <h2 id="music-h" className="m-0 text-xl font-extrabold">Background music</h2>

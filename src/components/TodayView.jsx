@@ -98,17 +98,11 @@ export default function TodayView({
 
   return (
     <section aria-labelledby="today-h" className="space-y-4">
-      {/* On the painting: the app's name, centered, in a warm serif */}
-      <div className="pt-1 text-center">
+      {/* On the painting: the app's name, left-aligned with "Latest reading" below it (Lee, Dec 10), in a warm serif */}
+      <div className="px-2 pt-1 text-left">
         <p className="on-scene scene-title m-0 font-serif text-[min(2.3rem,11.5vw)] font-bold leading-none tracking-tight">BP Diary</p>
         <h1 id="today-h" tabIndex={-1} className="sr-only">Today, {fmtFullDate(now)}</h1>
       </div>
-
-      {readOnly && (
-        <div className="flex flex-wrap items-center gap-2">
-          <SyncBadge status={fam.status} />
-        </div>
-      )}
 
       {/* Right after a reading (typed or from the cuff): get ready for the second one, then the average */}
       {!readOnly && settings.secondReading !== false && last && (
@@ -125,12 +119,14 @@ export default function TodayView({
       {/* The reading sits right on the painting where it fades out (no box around it):
           the reading, its status in plain words, and the one main button */}
       <div className="on-fade mt-[clamp(2.5rem,12svh,7rem)] px-2 pb-2 pt-2" data-testid="reading-card">
+        {/* Family view: sync status as a plain line (no pill) right above the reading (Lee, Dec 10) */}
+        {readOnly && <div className="-mb-0.5 flex justify-start"><SyncBadge plain status={fam.status} /></div>}
         {last ? (
           <button type="button" onClick={() => onOpenReading(last)} data-testid="latest-reading"
             aria-label={`Latest reading: ${last.sys} over ${last.dia} millimeters of mercury, ${cat.label}, ${whenLabel(last, now)}. Show details.`}
             className="block w-full rounded-3xl text-center transition active:scale-[.99]">
             <span className="flex items-center justify-between gap-3 text-left">
-              <span className="text-lg font-bold text-ink-soft">Latest reading</span>
+              <span className="whitespace-nowrap text-lg font-bold text-ink-soft">Latest reading</span>
               <span className="flex shrink-0 items-center gap-1.5 whitespace-nowrap text-lg font-semibold text-ink-soft">
                 {fmtTime(new Date(last.ts))}
                 {last.session === 'morning' ? <SunSolidIcon size={20} className="text-sun" /> : <MoonSolidIcon size={20} />}
