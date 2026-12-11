@@ -354,6 +354,8 @@
 .zoom-dial::-moz-range-thumb { width: 2.1rem; height: 2.1rem; border-radius: 999px; background: var(--c-brand); border: 3px solid var(--c-card); box-shadow: 0 2px 8px rgb(0 0 0 / .3); }
 .zoom-dial:focus-visible { outline: 3px solid var(--c-accent); outline-offset: 4px; border-radius: 999px; }
 
+/* An intro paragraph that is also a button (Doctor: jumps to the PDF and MyChart steps). Looks exactly like the paragraph. */
+.intro-tap { font: inherit; color: inherit; text-align: left; background: none; border: 0; padding: 0; margin-top: 0; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 /* See-through frosted plaque behind intro text where the painting is busiest behind the words (Lee, Dec 11):
    morning (trees and water), evening and early dusk (sunlit shoreline and ridges) for the Doctor and Meals intros,
    and the History date and average on the morning painting (dark treeline). Other paintings stay plaque-free. */
