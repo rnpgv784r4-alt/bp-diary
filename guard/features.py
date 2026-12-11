@@ -274,7 +274,7 @@ CHECKS = [
     ('Day paintings: clouds drift in 3 layers over a still sky glow (Lee, Dec 11)', 'lib/scene.js', "blend: 'overlay', base: './scenes/afternoon-base.webp'"),
     ('Day paintings: birds fly, different every pass (Lee, Dec 11)', C + 'Birds.jsx', 'Every pass is different'),
     ('Birds: none with Reduce Motion', C + 'Birds.jsx', 'prefers-reduced-motion'),
-    ('Night, other tabs: daytime mountains with a rising moon between the drifting cloud layers (Lee, Dec 11)', 'lib/scene.js', "noMoon: { moon: './scenes/night-valley-moon.webp'"),
+    ('Night, other tabs: daytime mountains (same height and place as by day) with a rising moon between the drifting cloud layers (Lee, Dec 11)', 'lib/scene.js', "noMoon: { moon: './scenes/night-day-moon.webp'"),
     ('Night, other tabs: moon and mountains drawn between the middle and front clouds', C + 'Scenery.jsx', 'L.mountains && <img'),
     ('Clouds keep flowing across tabs (one shared clock, never restart)', C + 'Scenery.jsx', 'const CLOUDS = { t: 0, at: 0 }'),
     ('Sheets: swipe down from the top to close', C + 'Sheet.jsx', 'dy > 110'),

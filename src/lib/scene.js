@@ -26,9 +26,10 @@ export const SCENES = {
   'late-dusk': { src: './scenes/late-dusk.webp', x: '76%', dark: true },
   // Today shows the moon (a little brighter than the sky, warm glow); the other tabs use the same sky with no moon (Lee, Dec 10: too busy)
   night: { src: './scenes/night-today.webp', short: './scenes/night-nomoon.webp',
-    // Other tabs: the daytime mountains at night with a small, soft moon rising in the saddle (it backlights the far ridges),
+    // Other tabs: the daytime mountains at night, same height and place as by day (day frame, sunrise position 20% 62%),
+    // a soft moon rising behind the far ridges and lighting the ridges the sun lights by day,
     // between the drifting cloud layers (far sky and middle clouds behind, front clouds ahead), valley mist fading into the page (Lee, Dec 11)
-    noMoon: { moon: './scenes/night-valley-moon.webp', mountains: './scenes/night-valley-mountains.webp', mist: './scenes/night-valley-mist.webp' },
+    noMoon: { moon: './scenes/night-day-moon.webp', mountains: './scenes/night-day-mountains.webp', mist: './scenes/night-day-mist.webp', pos: '20% 62%' },
     // Layers so the painted clouds drift (far sky, middle clouds, front clouds), with fixed mountains and moon. Strips repeat every 748 px.
     layers: { w: 1008, h: 678, period: 748, far: './scenes/night-layer-far.webp', mid: './scenes/night-layer-mid.webp',
       near: './scenes/night-layer-near.webp', land: './scenes/night-layer-land.webp', moon: './scenes/night-layer-moon.webp' },

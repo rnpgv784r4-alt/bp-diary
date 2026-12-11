@@ -62,7 +62,7 @@ const CLOUDS = { t: 0, at: 0 } // shared cloud clock (seconds of drift so far, t
 /** The other-tabs night layers, made once per scene, so the painting isn't rebuilt (and the clouds don't jump) on every render. */
 const NO_MOON = new Map()
 const noMoonLayers = (sc) => NO_MOON.get(sc) || NO_MOON.set(sc,
-  { ...sc.layers, moon: sc.noMoon.moon, mountains: sc.noMoon.mountains, land: sc.noMoon.mist }).get(sc)
+  { ...sc.layers, moon: sc.noMoon.moon, mountains: sc.noMoon.mountains, land: sc.noMoon.mist, imgPos: sc.noMoon.pos }).get(sc)
 
 function LayeredPainting({ layers: L, moon, cls, style, pos }) {
   const far = useRef(null), mid = useRef(null), near = useRef(null)
@@ -104,17 +104,20 @@ function LayeredPainting({ layers: L, moon, cls, style, pos }) {
   // light and shade and are blended in (overlay), so the clouds move while the glow stays where it was painted.
   const blend = L.blend ? { mixBlendMode: L.blend } : null
   const strip = (src) => ({ ...style, ...blend, backgroundImage: `url(${src})`, backgroundRepeat: 'repeat-x' })
+  // The still pictures (moon, mountains, mist) can sit in their own frame: the night mountains use the day painting's
+  // frame and position, so they stand exactly as tall and in the same place as by day (Lee, Dec 11)
+  const still = L.imgPos ? { ...style, objectPosition: L.imgPos } : style
   return (
     <>
       {L.base ? <img src={L.base} alt="" decoding="async" className={cls} style={style} />
         : <div ref={far} className={cls} style={strip(L.far)} />}
       {L.base && <div ref={far} className={cls} style={strip(L.far)} />}
-      {moon && L.moon && <img src={L.moon} alt="" decoding="async" className={cls} style={style} />}
+      {moon && L.moon && <img src={L.moon} alt="" decoding="async" className={cls} style={still} />}
       <div ref={mid} className={cls} style={strip(L.mid)} />
-      {L.mountains && <img src={L.mountains} alt="" decoding="async" className={cls} style={style} />}
+      {L.mountains && <img src={L.mountains} alt="" decoding="async" className={cls} style={still} />}
       {/* With the mountains: the front clouds thinner, so the peaks show through them */}
       <div ref={near} className={cls} style={L.mountains ? { ...strip(L.near), opacity: 0.55 } : strip(L.near)} />
-      {L.land && <img src={L.land} alt="" decoding="async" className={cls} style={style} />}
+      {L.land && <img src={L.land} alt="" decoding="async" className={cls} style={still} />}
     </>
   )
 }
