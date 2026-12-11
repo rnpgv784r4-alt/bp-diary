@@ -557,7 +557,7 @@ function MealsHome({ settings, setSettings, readOnly, who, creds, toast, meds, r
   return (
     <PhotoCtx.Provider value={photosOf(settings)}>
     <section aria-labelledby="eat-h">
-      <h1 id="eat-h" tabIndex={-1} className="intro-title m-0 text-2xl font-extrabold">Meals</h1>
+      <h1 id="eat-h" tabIndex={-1} className="sr-only">Meals</h1>{/* no visible page title (Lee, Dec 10) */}
       <p className="intro-sub m-0 mt-1 text-lg">
         {plan.key === 'mediterranean' ? 'Mediterranean-style meals, as your doctor recommended, kept low in sodium.' : 'Heart-healthy meals that are low in sodium.'}
       </p>

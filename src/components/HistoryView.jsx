@@ -30,17 +30,6 @@ function rangeText(start, end) {
   return `${a} – ${b}`
 }
 
-function Stars() {
-  // Night only: a few static, decorative stars, kept clear of text and the graph
-  return (
-    <svg aria-hidden="true" width="72" height="44" viewBox="0 0 72 44" className="hidden shrink-0 dark:block">
-      {[[14, 26, 3.2], [40, 10, 4], [62, 30, 2.6]].map(([x, y, r]) => (
-        <path key={x} fill="#fff6d8" d={`M${x} ${y - r * 2} L${x + r * .5} ${y - r * .5} L${x + r * 2} ${y} L${x + r * .5} ${y + r * .5} L${x} ${y + r * 2} L${x - r * .5} ${y + r * .5} L${x - r * 2} ${y} L${x - r * .5} ${y - r * .5} Z`} />
-      ))}
-    </svg>
-  )
-}
-
 export default function HistoryView({ readings, now, onOpenReading, reactions = {}, myReactions = {}, target }) {
   const best = useMemo(() => bestStreak(readings), [readings])
   const [rangeId, setRangeId] = useState('week')
@@ -99,10 +88,8 @@ export default function HistoryView({ readings, now, onOpenReading, reactions = 
 
   return (
     <section aria-labelledby="hist-h" className="space-y-4">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <h1 id="hist-h" tabIndex={-1} className="intro-title m-0 min-w-0 text-2xl font-extrabold">History</h1>
-        <Stars />
-      </div>
+      {/* No visible page title: the tab bar already says where she is (Lee, Dec 10). Screen readers still hear it. */}
+      <h1 id="hist-h" tabIndex={-1} className="sr-only">History</h1>
 
       <div className="text-center">
         <h2 className="intro-ink m-0 text-2xl font-extrabold" aria-live="polite">{rangeText(start, end)}</h2>
@@ -117,7 +104,7 @@ export default function HistoryView({ readings, now, onOpenReading, reactions = 
               {[['Lowest', lowest.sys, lowest.dia], ['Average', checkAvg(list, 'sys'), checkAvg(list, 'dia')], ['Highest', highest.sys, highest.dia]].map(([l, a, b]) => (
                 <div key={l} className="rounded-2xl bg-card px-1 py-2 elev">
                   <span className="block whitespace-nowrap text-[min(0.875rem,3.7vw)] font-bold text-ink-soft">{l}</span>
-                  <span className="block text-[min(1.5rem,6vw)] font-extrabold tabular-nums">{a}/{b}</span>
+                  <span className="block whitespace-nowrap text-[min(1.5rem,5.2vw)] font-extrabold tabular-nums">{a}/{b}</span>
                 </div>
               ))}
             </div>

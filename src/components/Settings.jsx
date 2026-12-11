@@ -62,7 +62,7 @@ export default function Settings({ settings, setSettings, readings, setReadings,
 
   return (
     <section aria-labelledby="me-h">
-      <h1 id="me-h" tabIndex={-1} className="mb-4 text-2xl font-extrabold">Me</h1>
+      <h1 id="me-h" tabIndex={-1} className="sr-only">Me</h1>{/* no visible page title (Lee, Dec 10) */}
       {topSlot}
 
       {theme && <Appearance theme={theme} />}

@@ -257,6 +257,8 @@ CHECKS = [
     ('Header: frosted see-through glass after scrolling, no solid ribbon (Lee, Dec 10)', C + 'Header.jsx', "'header-glass'"),
     ('Night: other tabs show sky right up to the top (no flat band)', C + 'Scenery.jsx', 'const dropOf ='),
     ('Today: main button is sky-tinted glass, brighter when due (Lee, Dec 10)', C + 'TodayView.jsx', "btn-glass ${nextDue ? 'is-due' : ''}"),
+    ('Tabs: no visible page titles on History, Doctor, Meals, Me (Lee, Dec 10)', C + 'HistoryView.jsx', '<h1 id="hist-h" tabIndex={-1} className="sr-only">History</h1>'),
+    ('History: lowest/average/highest numbers never wrap', C + 'HistoryView.jsx', 'whitespace-nowrap text-[min(1.5rem,5.2vw)]'),
     ('Sheets: swipe down from the top to close', C + 'Sheet.jsx', 'dy > 110'),
     ('Safety net: an error shows a message, never a white page', 'main.jsx', 'class SafetyNet'),
     ('Meals: organized as full-width rows (This week, My recipes, Your health)', C + 'EatWell.jsx', 'id="meals-week"'),

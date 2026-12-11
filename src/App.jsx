@@ -371,7 +371,7 @@ function Diary({ profile, theme, onProfiles, onStopFollowing }) {
   } else if (tab === 'me' && readOnly) {
     content = (
       <section aria-labelledby="me-h">
-        <h1 id="me-h" tabIndex={-1} className="mb-4 text-2xl font-extrabold">{settings.name || 'Family member'}</h1>
+        <h1 id="me-h" tabIndex={-1} className="sr-only">{settings.name || 'Family member'}</h1>
         <FamilySharing fam={fam} name={settings.name} toast={toast} onStopFollowing={onStopFollowing} />
         <Appearance theme={theme} />
         <MusicCard music={music} />

@@ -100,7 +100,7 @@ export default function DoctorReport({ readings, settings, toast, doctorsSlot })
 
   return (
     <section aria-labelledby="doc-h">
-      <h1 id="doc-h" tabIndex={-1} className="intro-title mb-1 text-2xl font-extrabold">Doctor Report</h1>
+      <h1 id="doc-h" tabIndex={-1} className="sr-only">Doctor Report</h1>{/* no visible page title (Lee, Dec 10) */}
       <p className="intro-sub mb-4">A clean report to upload to MyChart or another patient portal, or to bring to your visit.</p>
       {doctorsSlot}
 
