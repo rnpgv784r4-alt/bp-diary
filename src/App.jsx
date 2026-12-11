@@ -428,7 +428,7 @@ function Diary({ profile, theme, onProfiles, onStopFollowing }) {
         <Header name={settings.name} onProfiles={onProfiles} dark={theme.dark} onAppearance={() => setSheet({ type: 'appearance' })}
           onShare={tab === 'today' && !screen ? () => setSheet({ type: 'share' }) : undefined}
           onHome={tab === 'today' && !screen ? undefined : () => { setSheet(null); goHome(); window.scrollTo(0, 0) }}
-          shared={readOnly} />
+          shared={readOnly} music={music} />
         <main className={`relative z-10 mx-auto max-w-xl px-4 pb-[calc(9rem+env(safe-area-inset-bottom))] ${tab === 'today' && !screen ? 'pt-2' : 'main-below-art'}`}>
           {content}
         </main>

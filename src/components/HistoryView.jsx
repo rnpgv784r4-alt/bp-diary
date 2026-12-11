@@ -100,15 +100,15 @@ export default function HistoryView({ readings, now, onOpenReading, reactions = 
   return (
     <section aria-labelledby="hist-h" className="space-y-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <h1 id="hist-h" tabIndex={-1} className="m-0 min-w-0 text-2xl font-extrabold">History</h1>
+        <h1 id="hist-h" tabIndex={-1} className="intro-title m-0 min-w-0 text-2xl font-extrabold">History</h1>
         <Stars />
       </div>
 
       <div className="text-center">
-        <h2 className="m-0 text-2xl font-extrabold" aria-live="polite">{rangeText(start, end)}</h2>
+        <h2 className="intro-ink m-0 text-2xl font-extrabold" aria-live="polite">{rangeText(start, end)}</h2>
         {list.length > 0 && (
           <>
-            <p className="m-0 mt-1 text-base text-ink-soft">
+            <p className="intro-ink m-0 mt-1 text-base text-ink-soft">
               {AVG_WORD[rangeId]} Average:{' '}
               <span className="whitespace-nowrap"><b className="tabular-nums text-ink">{checkAvg(list, 'sys')} / {checkAvg(list, 'dia')}</b> mmHg</span>
             </p>

@@ -62,7 +62,7 @@ function MealsSetup({ settings, setSettings, meds, rules, diet, store, creds, ed
 
   return (
     <section aria-labelledby="setup-h">
-      <p className="m-0 text-lg font-bold text-ink-soft">{editing ? 'Change Meals settings' : 'Set up Meals'} · Step {step + 1} of 3</p>
+      <p className="intro-ink m-0 text-lg font-bold text-ink-soft">{editing ? 'Change Meals settings' : 'Set up Meals'} · Step {step + 1} of 3</p>
       <div className="mb-4 mt-2 flex gap-2" aria-hidden="true">
         {STEPS.map((k, i) => <span key={k} className={`h-2 flex-1 rounded-full ${i <= step ? 'bg-brand' : 'bg-line'}`} />)}
       </div>
@@ -128,8 +128,8 @@ function HealthStep({ h, diet, creds, onSave }) {
 
   return (
     <>
-      <h1 ref={h} id="setup-h" tabIndex={-1} className="m-0 text-2xl font-extrabold">Your health needs</h1>
-      <p className="m-0 mt-1 text-lg">So every recipe fits you, tell us in your own words, or check the boxes below.</p>
+      <h1 ref={h} id="setup-h" tabIndex={-1} className="intro-title m-0 text-2xl font-extrabold">Your health needs</h1>
+      <p className="intro-sub m-0 mt-1 text-lg">So every recipe fits you, tell us in your own words, or check the boxes below.</p>
 
       <fieldset className="m-0 mt-5 rounded-3xl border-2 border-line bg-card p-5" data-testid="about-you">
         <legend className="sr-only">About you</legend>
@@ -222,8 +222,8 @@ function HealthStep({ h, diet, creds, onSave }) {
 function MedsStep({ h, meds, rules, onDoctor, onNext, onBack }) {
   return (
     <>
-      <h1 ref={h} id="setup-h" tabIndex={-1} className="m-0 text-2xl font-extrabold">Your medicines</h1>
-      <p className="m-0 mt-1 text-lg">Some foods don’t mix with some medicines. Every recipe is checked against the medicines saved in My medications on the Doctor tab.</p>
+      <h1 ref={h} id="setup-h" tabIndex={-1} className="intro-title m-0 text-2xl font-extrabold">Your medicines</h1>
+      <p className="intro-sub m-0 mt-1 text-lg">Some foods don’t mix with some medicines. Every recipe is checked against the medicines saved in My medications on the Doctor tab.</p>
       {meds.length > 0 ? (
         <>
           <ul className="m-0 mt-4 space-y-1 pl-6 text-xl font-bold" data-testid="setup-meds">
@@ -288,8 +288,8 @@ function StoreStep({ h, store, onSave, onSkip, onBack }) {
 
   return (
     <>
-      <h1 ref={h} id="setup-h" tabIndex={-1} className="m-0 text-2xl font-extrabold">Your grocery store</h1>
-      <p className="m-0 mt-1 text-lg">Pick the store you shop at, and shopping lists will be made for it.</p>
+      <h1 ref={h} id="setup-h" tabIndex={-1} className="intro-title m-0 text-2xl font-extrabold">Your grocery store</h1>
+      <p className="intro-sub m-0 mt-1 text-lg">Pick the store you shop at, and shopping lists will be made for it.</p>
       {store && <p className="m-0 mt-2 text-lg">Now: <span className="font-extrabold">{store.name}</span>{store.address && `, ${store.address}`}</p>}
 
       <div className="mt-5 space-y-3">
@@ -557,8 +557,8 @@ function MealsHome({ settings, setSettings, readOnly, who, creds, toast, meds, r
   return (
     <PhotoCtx.Provider value={photosOf(settings)}>
     <section aria-labelledby="eat-h">
-      <h1 id="eat-h" tabIndex={-1} className="m-0 text-2xl font-extrabold">Meals</h1>
-      <p className="m-0 mt-1 text-lg">
+      <h1 id="eat-h" tabIndex={-1} className="intro-title m-0 text-2xl font-extrabold">Meals</h1>
+      <p className="intro-sub m-0 mt-1 text-lg">
         {plan.key === 'mediterranean' ? 'Mediterranean-style meals, as your doctor recommended, kept low in sodium.' : 'Heart-healthy meals that are low in sodium.'}
       </p>
 

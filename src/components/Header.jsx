@@ -7,7 +7,19 @@ export const initialOf = (name) => (name?.trim()?.[0] || '?').toUpperCase()
  * Name on the left (opens the family profile switcher; a "Shared" tag when viewing a family member),
  * the current appearance on the right as a labeled control ("Day mode" / "Night mode").
  */
-export default function Header({ name, onProfiles, dark, onAppearance, onShare, onHome, shared }) {
+/** Speaker with sound waves (music playing) or with an X (music off). */
+function SpeakerIcon({ off, size = 26 }) {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 24 24" width={size} height={size} fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" fill="currentColor" fillOpacity=".18" />
+      {off
+        ? <path d="M16 9.5l5 5M21 9.5l-5 5" />
+        : <><path d="M15.5 9.2a4 4 0 0 1 0 5.6" /><path d="M18.3 6.6a7.6 7.6 0 0 1 0 10.8" /></>}
+    </svg>
+  )
+}
+
+export default function Header({ name, onProfiles, dark, onAppearance, onShare, onHome, shared, music }) {
   // Clear over the painting at the top of the screen; a frosted ivory bar once she scrolls.
   const [scrolled, setScrolled] = useState(false)
   useEffect(() => {
@@ -37,13 +49,25 @@ export default function Header({ name, onProfiles, dark, onAppearance, onShare, 
         </button>
 
         <div className="ml-auto flex shrink-0 flex-nowrap items-center justify-end gap-1">
+          {/* Quick mute for the background music, right next to the name (Lee, Dec 10). Only when the music files are on the site. */}
+          {music?.available && (() => {
+            const playing = !music.muted
+            return (
+              <button type="button" onClick={music.toggle} aria-pressed={playing} data-testid="music-mute"
+                aria-label={playing ? 'Music is on. Tap to mute.' : 'Music is off. Tap to play.'}
+                className={`flex size-11 shrink-0 items-center justify-center rounded-full transition active:scale-[.92] active:bg-sunk ${onArt ? 'scene-pill' : 'text-ink'}`}>
+                <SpeakerIcon off={!playing} />
+              </button>
+            )
+          })()}
           <button type="button" onClick={onAppearance} aria-haspopup="dialog"
             aria-label={`${dark ? 'Night' : 'Day'} mode. Change appearance.`}
-            className={`flex min-h-11 min-w-0 max-w-full items-center gap-1 rounded-full px-2 py-1 text-left text-base font-bold transition active:scale-[.97] ${
+            className={`flex min-h-11 min-w-11 max-w-full items-center justify-center gap-1 rounded-full px-2 py-1 text-left text-base font-bold transition active:scale-[.97] ${
               onArt ? 'scene-pill' : 'text-ink'
             }`}>
-            {dark ? <MoonIcon size={16} /> : <SunIcon size={18} />}
-            <span className="max-[360px]:sr-only">{dark ? 'Night' : 'Day'}</span>
+            {dark ? <MoonIcon size={20} /> : <SunIcon size={22} />}
+            {/* With the mute button there, the word hides on phone-width screens so the name never gets cut off; the moon/sun stays */}
+            <span className={music?.available ? 'max-[440px]:sr-only' : 'max-[360px]:sr-only'}>{dark ? 'Night' : 'Day'}</span>
           </button>
           {onHome && (
             <button type="button" onClick={onHome} aria-label="Go to the home screen (Today)"

@@ -270,24 +270,28 @@
 .scene-dark .mist-a { opacity: .28; }
 .scene-dark .mist-b { opacity: .2; }
 @keyframes mist-drift { from { transform: translateX(0); } to { transform: translateX(50%); } }
-/* Clouds: thin wisps drifting slowly across the upper sky, on every scene (Lee, Dec 10: "subtle, but I want to see it").
-   Same seamless loop as the mist: one screen every 43–70 seconds (Lee asked for 3x faster). */
-.clouds { position: absolute; left: 0; right: 0; top: 0; height: 42%; overflow: hidden;
-  -webkit-mask-image: linear-gradient(to bottom, #000 55%, transparent 100%); mask-image: linear-gradient(to bottom, #000 55%, transparent 100%); }
+/* Clouds: soft wisps drifting slowly across the sky, on every scene (Lee, Dec 10: "I want to see them move").
+   They sit over the painted cloud band (not the plain sky by the header), one screen every 43–70 seconds.
+   Same seamless loop as the mist. Warm by day; cool moonlit blue-gray at dusk and night (no filters: cheap on iPhone). */
+.clouds { --cloud: 255 250 238; position: absolute; left: 0; right: 0; top: 16%; height: 56%; overflow: hidden;
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 18%, #000 70%, transparent 100%);
+          mask-image: linear-gradient(to bottom, transparent 0%, #000 18%, #000 70%, transparent 100%); }
+.scene-dark .clouds { --cloud: 206 218 236; }
 .cloud-layer { position: absolute; top: 0; bottom: 0; left: -100%; width: 200%; background-repeat: repeat-x; background-size: 50% 100%;
   will-change: transform; animation: mist-drift 43s linear infinite; }
-.cloud-a { opacity: .42;
+.cloud-a { opacity: .55;
   background-image:
-    radial-gradient(ellipse 30% 9% at 22% 30%, rgba(255,250,238,.75), transparent 70%),
-    radial-gradient(ellipse 20% 7% at 30% 36%, rgba(255,250,238,.55), transparent 70%),
-    radial-gradient(ellipse 26% 8% at 74% 18%, rgba(255,248,232,.6), transparent 70%); }
-.cloud-b { opacity: .3; animation-duration: 70s;
+    radial-gradient(ellipse 30% 10% at 20% 34%, rgb(var(--cloud) / .8), transparent 70%),
+    radial-gradient(ellipse 18% 7% at 30% 40%, rgb(var(--cloud) / .6), transparent 70%),
+    radial-gradient(ellipse 26% 9% at 72% 22%, rgb(var(--cloud) / .7), transparent 70%),
+    radial-gradient(ellipse 22% 8% at 82% 60%, rgb(var(--cloud) / .5), transparent 70%); }
+.cloud-b { opacity: .42; animation-duration: 70s;
   background-image:
-    radial-gradient(ellipse 36% 10% at 48% 52%, rgba(255,252,244,.6), transparent 72%),
-    radial-gradient(ellipse 18% 6% at 90% 44%, rgba(255,246,230,.5), transparent 70%); }
-/* Dusk and night: the same wisps, cool and moonlit, a little fainter */
-.scene-dark .cloud-a { opacity: .26; filter: hue-rotate(185deg) saturate(.35) brightness(.82); }
-.scene-dark .cloud-b { opacity: .19; filter: hue-rotate(185deg) saturate(.35) brightness(.82); }
+    radial-gradient(ellipse 36% 11% at 46% 56%, rgb(var(--cloud) / .65), transparent 72%),
+    radial-gradient(ellipse 20% 7% at 90% 30%, rgb(var(--cloud) / .55), transparent 70%),
+    radial-gradient(ellipse 24% 8% at 8% 72%, rgb(var(--cloud) / .45), transparent 70%); }
+.scene-dark .cloud-a { opacity: .42; }
+.scene-dark .cloud-b { opacity: .32; }
 /* A touch more low fog on the water in the early light */
 .scene-sunrise .mist-a, .scene-morning .mist-a, .scene-afternoon .mist-a { opacity: .6; }
 
@@ -342,13 +346,17 @@
 .zoom-dial::-moz-range-thumb { width: 2.1rem; height: 2.1rem; border-radius: 999px; background: var(--c-brand); border: 3px solid var(--c-card); box-shadow: 0 2px 8px rgb(0 0 0 / .3); }
 .zoom-dial:focus-visible { outline: 3px solid var(--c-accent); outline-offset: 4px; border-radius: 999px; }
 
-/* Page intro on the painting, "Option A" (Lee, Dec 10): on dark skies the subtitle gets a cool mist color,
+/* Page intro on the painting, "Option A" (Lee, Dec 10; Meals and History added the same night).
+   .intro-sub = mist subtitle + scrim; .intro-ink = the same mist color and lift, no scrim (History date and average lines): on dark skies the subtitle gets a cool mist color,
    a faint lift, and a soft navy scrim that fades in just below the title and mutes the mountain ridge
    only behind the words. No edge, no box. The title keeps the primary off-white. */
 :root { --intro-title-ink: #fbf8f2; --intro-sub-ink: #d8e0e8; --intro-scrim: 10 18 32; }
 .scene-dark .intro-title, .dark .intro-title { color: var(--intro-title-ink); }
 .scene-dark .intro-sub, .dark .intro-sub { position: relative; isolation: isolate; color: var(--intro-sub-ink);
   text-shadow: 0 1px 2px rgb(6 12 24 / .55), 0 0 10px rgb(6 12 24 / .35); }
+.scene-dark .intro-ink, .dark .intro-ink { color: var(--intro-sub-ink);
+  text-shadow: 0 1px 2px rgb(6 12 24 / .55), 0 0 10px rgb(6 12 24 / .35); }
+.scene-dark .intro-ink b, .dark .intro-ink b { color: inherit; }
 .scene-dark .intro-sub::before, .dark .intro-sub::before { content: ''; position: absolute; z-index: -1; pointer-events: none;
   inset: -0.35rem -1rem -0.9rem;
   background: linear-gradient(to bottom, rgb(var(--intro-scrim) / 0) 0%, rgb(var(--intro-scrim) / .5) 28%,
