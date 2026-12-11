@@ -31,8 +31,9 @@ export const SCENES = {
     // a soft moon rising behind the far ridges and lighting the ridges the sun lights by day,
     // between the drifting cloud layers (far sky and middle clouds behind, front clouds ahead), valley mist fading into the page (Lee, Dec 11)
     noMoon: { moon: './scenes/night-day-moon.webp', mountains: './scenes/night-day-mountains.webp', mist: './scenes/night-day-mist.webp', pos: '20% 62%' },
+    // (mid layer: the 3 painted stars were cut out so nothing drifts across the moon, Lee Dec 11)
     // Layers so the painted clouds drift (far sky, middle clouds, front clouds), with fixed mountains and moon. Strips repeat every 748 px.
-    layers: { w: 1008, h: 678, period: 748, far: './scenes/night-layer-far.webp', mid: './scenes/night-layer-mid.webp',
+    layers: { w: 1008, h: 678, period: 748, far: './scenes/night-layer-far.webp', mid: './scenes/night-layer-mid-nostars.webp',
       near: './scenes/night-layer-near.webp', land: './scenes/night-layer-land.webp', moon: './scenes/night-layer-moon.webp' },
     x: '84%', dark: true, drop: '18%', sky: '#09172a',
     tall: { top: '6.4rem', height: '17rem', x: '50%', y: '100%' } },  // Lee, Dec 11: show the whole painting on Today, the hills under the moon too  // on Today: the whole moon shows, beside and below the title, above the card   // open sky, large gentle moon; set lower so the moon clears the title

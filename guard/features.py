@@ -300,6 +300,7 @@ CHECKS = [
     ('Both readings: "Both of today’s readings are complete. Well done!" (Lee, Dec 11)', C + 'TodayView.jsx', 'Both of today&rsquo;s readings are complete. Well done!'),
     ('Blessing: same both-readings sentence', C + 'EveningBlessing.jsx', "'Both of today’s readings are complete. Well done!'"),
     ('Latest reading: sun or moon by the clock time it was taken (Lee, Dec 11)', C + 'TodayView.jsx', '{isDaytime(last.ts) ? <SunSolidIcon'),
+    ('Night: no stars drift across the moon (mid cloud layer without stars) (Lee, Dec 11)', 'lib/scene.js', "mid: './scenes/night-layer-mid-nostars.webp'"),
     ('Evening Blessing gets the scene from App', 'App.jsx', 'scene={sceneKey}'),
     ('History: date and average share one hist-head wrapper', C + 'HistoryView.jsx', 'className="hist-head"'),
     ('Sheets: swipe down from the top to close', C + 'Sheet.jsx', 'dy > 110'),
