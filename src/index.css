@@ -274,11 +274,13 @@
    They sit over the painted cloud band (not the plain sky by the header), one screen every 43–70 seconds.
    Same seamless loop as the mist. Warm by day; cool moonlit blue-gray at dusk and night (no filters: cheap on iPhone). */
 .clouds { --cloud: 255 250 238; position: absolute; left: 0; right: 0; top: 16%; height: 56%; overflow: hidden;
-  -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 18%, #000 70%, transparent 100%);
-          mask-image: linear-gradient(to bottom, transparent 0%, #000 18%, #000 70%, transparent 100%); }
+ }
+/* No mask on .clouds: on iPhone (WebKit) a masked parent can freeze a moving child, so the soft edges live in the gradients. */
 .scene-dark .clouds { --cloud: 206 218 236; }
 .cloud-layer { position: absolute; top: 0; bottom: 0; left: -100%; width: 200%; background-repeat: repeat-x; background-size: 50% 100%;
-  will-change: transform; animation: mist-drift 43s linear infinite; }
+  -webkit-backface-visibility: hidden; backface-visibility: hidden; transform: translate3d(0, 0, 0);
+  will-change: transform; animation: cloud-drift 43s linear infinite; }
+@keyframes cloud-drift { from { transform: translate3d(0, 0, 0); } to { transform: translate3d(50%, 0, 0); } }
 .cloud-a { opacity: .55;
   background-image:
     radial-gradient(ellipse 30% 10% at 20% 34%, rgb(var(--cloud) / .8), transparent 70%),
