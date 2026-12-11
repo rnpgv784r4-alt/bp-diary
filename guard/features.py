@@ -234,7 +234,7 @@ CHECKS = [
     ('History: lowest / average / highest', C + 'HistoryView.jsx', "['Lowest', lowest.sys"),
     ('Chart: points colored by level, normal zones (Lee, Dec 10)', C + 'BpChart.jsx', 'export function topLevel'),
     ('No pulsing: Due now dot is still', C + 'TodayView.jsx', '<span className="size-2.5 rounded-full bg-due"'),
-    ('Scenery: slow cloud wisps in daytime skies only', C + 'Scenery.jsx', "new Set(['sunrise', 'morning', 'afternoon', 'evening'])"),
+    ('Scenery: slow cloud wisps on every sky, moonlit at night (Lee, Dec 10)', C + 'Scenery.jsx', '<div className="clouds">'),
     ('Scenery: clouds stop with Reduce Motion', 'index.css', '.mist-layer, .cloud-layer { animation: none'),
     ('Scenery: afternoon painting', 'lib/scene.js', "return 'afternoon'"),
     ('Today: one tinted reading card, status, one button; the rest in a "More for today" fold', C + 'TodayView.jsx', 'title="More for today"'),

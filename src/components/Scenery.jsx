@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react'
 import { SCENES } from '../lib/scene.js'
 
-const CLOUDY = new Set(['sunrise', 'morning', 'afternoon', 'evening'])
 
 /**
  * The watercolor lake-and-mountains painting at the top of every screen, fading into the page.
@@ -29,13 +28,11 @@ export default function Scenery({ scene, tall }) {
             // Today can set the painting's exact size, so the whole moon sits between the title and the card
             ...(tall && SCENES[k].tall ? { top: `calc(${SCENES[k].tall.top} + env(safe-area-inset-top))`, height: SCENES[k].tall.height, objectPosition: `${SCENES[k].tall.x} ${SCENES[k].tall.y || "50%"}` } : null) }} />
       ))}
-      {/* Slow cloud wisps only where the painting has a daytime sky (sunrise, morning, afternoon, evening) */}
-      {CLOUDY.has(scene) && (
-        <div className="clouds">
-          <div className="cloud-layer cloud-a" />
-          <div className="cloud-layer cloud-b" />
-        </div>
-      )}
+      {/* Slow cloud wisps on every sky: warm by day, moonlit blue-gray at dusk and night (Lee, Dec 10) */}
+      <div className="clouds">
+        <div className="cloud-layer cloud-a" />
+        <div className="cloud-layer cloud-b" />
+      </div>
       <div className="mist">
         <div className="mist-layer mist-a" />
         <div className="mist-layer mist-b" />
