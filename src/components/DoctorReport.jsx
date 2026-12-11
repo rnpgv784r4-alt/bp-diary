@@ -100,8 +100,8 @@ export default function DoctorReport({ readings, settings, toast, doctorsSlot })
 
   return (
     <section aria-labelledby="doc-h">
-      <h1 id="doc-h" tabIndex={-1} className="mb-1 text-2xl font-extrabold">Doctor Report</h1>
-      <p className="mb-4">A clean report to upload to MyChart or another patient portal, or to bring to your visit.</p>
+      <h1 id="doc-h" tabIndex={-1} className="intro-title mb-1 text-2xl font-extrabold">Doctor Report</h1>
+      <p className="intro-sub mb-4">A clean report to upload to MyChart or another patient portal, or to bring to your visit.</p>
       {doctorsSlot}
 
       <div role="group" aria-label="Which readings to include" className="mb-4 grid grid-cols-2 gap-3">

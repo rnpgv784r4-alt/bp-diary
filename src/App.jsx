@@ -66,7 +66,7 @@ const newId = () => (crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${
 
 /** One person's diary. Remounted (fresh state) whenever the family member changes. */
 function Diary({ profile, theme, onProfiles, onStopFollowing }) {
-  const music = useMusic(theme.dark)
+  const music = useMusic()
   const profileId = profile.id
   const readOnly = profile.kind === 'follow' // following a family member: view only
   const KEYS = useMemo(() => keysFor(profileId), [profileId])

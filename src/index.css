@@ -338,3 +338,17 @@
   border-radius: 999px; background: var(--c-brand); border: 3px solid var(--c-card); box-shadow: 0 2px 8px rgb(0 0 0 / .3); }
 .zoom-dial::-moz-range-thumb { width: 2.1rem; height: 2.1rem; border-radius: 999px; background: var(--c-brand); border: 3px solid var(--c-card); box-shadow: 0 2px 8px rgb(0 0 0 / .3); }
 .zoom-dial:focus-visible { outline: 3px solid var(--c-accent); outline-offset: 4px; border-radius: 999px; }
+
+/* Page intro on the painting, "Option A" (Lee, Dec 10): on dark skies the subtitle gets a cool mist color,
+   a faint lift, and a soft navy scrim that fades in just below the title and mutes the mountain ridge
+   only behind the words. No edge, no box. The title keeps the primary off-white. */
+:root { --intro-title-ink: #fbf8f2; --intro-sub-ink: #d8e0e8; --intro-scrim: 10 18 32; }
+.scene-dark .intro-title, .dark .intro-title { color: var(--intro-title-ink); }
+.scene-dark .intro-sub, .dark .intro-sub { position: relative; isolation: isolate; color: var(--intro-sub-ink);
+  text-shadow: 0 1px 2px rgb(6 12 24 / .55), 0 0 10px rgb(6 12 24 / .35); }
+.scene-dark .intro-sub::before, .dark .intro-sub::before { content: ''; position: absolute; z-index: -1; pointer-events: none;
+  inset: -0.35rem -1rem -0.9rem;
+  background: linear-gradient(to bottom, rgb(var(--intro-scrim) / 0) 0%, rgb(var(--intro-scrim) / .5) 28%,
+    rgb(var(--intro-scrim) / .5) 72%, rgb(var(--intro-scrim) / 0) 100%);
+  -webkit-mask-image: linear-gradient(to right, transparent 0, #000 10%, #000 90%, transparent 100%);
+          mask-image: linear-gradient(to right, transparent 0, #000 10%, #000 90%, transparent 100%); }
