@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import CrisisActions from './components/CrisisActions.jsx'
+import RescueMed, { RecheckCard, RecheckResult, activeRecheck } from './components/RescueMed.jsx'
+import { rescueMedsFor } from './lib/meds.js'
 import SecondReading, { dismissSecond } from './components/SecondReading.jsx'
 import { checkOf } from './lib/checks.js'
 import DoctorReport from './components/DoctorReport.jsx'
@@ -73,6 +75,8 @@ function Diary({ profile, theme, onProfiles, onStopFollowing }) {
   const [readings, setReadings] = useStoredState(KEYS.readings, [])
   const [settings, setSettingsRaw] = useStoredState(KEYS.settings, (stored) => mergeSettings(stored))
   const [favorites, setFavorites] = useStoredState(KEYS.favorites, [])
+  // "Take only when high" medicine: after "I took it", the recheck waiting on Today (her phone only, Dec 11)
+  const [rescue, setRescue] = useStoredState(`${KEYS.settings}.rescue`, null)
   const setSettings = useCallback((fn) => setSettingsRaw((s) => mergeSettings(typeof fn === 'function' ? fn(s) : fn)), [setSettingsRaw])
 
   // Family sync: uploads from Mom's phone, view-only downloads on family phones
@@ -254,10 +258,12 @@ function Diary({ profile, theme, onProfiles, onStopFollowing }) {
       setReadings((list) => list.map((x) => (x.id === old.id ? updated : x)))
       fam.noteChange(updated.id, 'edit')
       toast('Reading updated')
-      if (categorize(sys, dia) === 'crisis') {
-        // Changed to a very high reading: show the same steps as a new one (911 if symptoms, re-test, doctor).
+      const rescueMed = rescueMedsFor(settings, sys)[0] || null
+      if (categorize(sys, dia) === 'crisis' || rescueMed) {
+        // Changed to a very high reading: show the same steps as a new one (911 if symptoms, re-test, doctor),
+        // and the "take when high" medicine if this reaches its level.
         const next = readings.map((x) => (x.id === old.id ? updated : x))
-        setScreen({ type: 'result', reading: updated, dayDone: dayComplete(next, updated.date), check: null, offerSecond: false })
+        setScreen({ type: 'result', reading: updated, dayDone: dayComplete(next, updated.date), check: null, offerSecond: false, rescueMed })
         return
       }
       goHome()
@@ -270,6 +276,11 @@ function Diary({ profile, theme, onProfiles, onStopFollowing }) {
     const check = checkOf(next, reading)
     const isSecond = check && check.readings.length > 1
     const crisis = categorize(sys, dia) === 'crisis'
+    // After "I took it": the next reading is the recheck. Otherwise, does this reach a "take when high" medicine?
+    const pending = activeRecheck(rescue)
+    const recheck = pending && reading.ts > pending.tookAt ? pending : null
+    if (recheck) setRescue(null)
+    const rescueMed = recheck ? null : (rescueMedsFor(settings, sys)[0] || null)
     // Family alerts: the first reading waits up to 5 minutes on the server for the second one, then
     // family get one alert with the average. With the second reading turned off, no wait.
     fam.noteChange(reading.id, 'new', isSecond
@@ -278,7 +289,8 @@ function Diary({ profile, theme, onProfiles, onStopFollowing }) {
     setScreen({
       type: 'result', reading, dayDone: dayComplete(next, reading.date),
       check: isSecond ? check : null,
-      offerSecond: settings.secondReading !== false && !isSecond && !crisis,
+      offerSecond: settings.secondReading !== false && !isSecond && !crisis && !rescueMed && !recheck,
+      rescueMed, recheck,
     })
   }
 
@@ -331,6 +343,17 @@ function Diary({ profile, theme, onProfiles, onStopFollowing }) {
             Average of your {screen.check.readings.length} readings: <b className="tabular-nums">{screen.check.sys}/{screen.check.dia}</b>
           </p>
         )}
+        {screen.recheck && (
+          <RecheckResult reading={r} rescue={screen.recheck} settings={settings}
+            med={medsOf(settings).find((m) => m.id === screen.recheck.medId)} />
+        )}
+        {screen.rescueMed && (
+          <RescueMed reading={r} med={screen.rescueMed} settings={settings}
+            onTook={(med, at) => setRescue({
+              readingId: r.id, medId: med.id, medName: med.name, sys: r.sys, level: med.takeIfSys, tookAt: at,
+              recheckAt: med.recheckMin ? new Date(Date.parse(at) + med.recheckMin * 60000).toISOString() : null,
+            })} />
+        )}
         <FeedbackCard reading={r} target={settings.target} />
         <div className="space-y-3">
           {screen.offerSecond && (
@@ -347,7 +370,7 @@ function Diary({ profile, theme, onProfiles, onStopFollowing }) {
               🌙 Unlock Tonight&rsquo;s Blessing
             </button>
           ) : (
-            <button type="button" className={cat === 'crisis' ? btnSecondary : btnPrimary} onClick={goHome}>Done</button>
+            <button type="button" className={cat === 'crisis' || screen.rescueMed ? btnSecondary : btnPrimary} onClick={goHome}>Done</button>
           )}
           {(cat === 'stage2' || cat === 'low') && (
             <>
@@ -415,7 +438,10 @@ function Diary({ profile, theme, onProfiles, onStopFollowing }) {
         onShare={() => setSheet({ type: 'share' })}
         onAbout={() => setScreen({ type: 'about' })}
         onOpenVerse={() => setScreen({ type: 'blessing', dayDone: !!(latest.morning && latest.evening) })}
-        onOpenReading={(r) => setSheet({ type: 'reading', reading: r })} />
+        onOpenReading={(r) => setSheet({ type: 'reading', reading: r })}
+        rescueSlot={!readOnly && activeRecheck(rescue) && (
+          <RecheckCard rescue={rescue} onLog={() => setScreen({ type: 'log', session: defaultSession() })} onDismiss={() => setRescue(null)} />
+        )} />
     )
   }
 

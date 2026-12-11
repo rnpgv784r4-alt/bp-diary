@@ -100,7 +100,7 @@ function NextReading({ latest, readings, reminders, now, readOnly, who, onLog, o
 
 export default function TodayView({
   name, now, readings, latestToday, settings, dark, readOnly, fam, streak, verseUnlocked,
-  alertsKey, toast, onLog, onBegin, onEdit, onReminders, onShare, onAbout, onOpenVerse, onOpenReading, onRestPlan,
+  alertsKey, toast, onLog, onBegin, onEdit, onReminders, onShare, onAbout, onOpenVerse, onOpenReading, onRestPlan, rescueSlot,
 }) {
   const last = readings.reduce((a, r) => (!a || r.ts > a.ts ? r : a), null)
   const cat = last && CATEGORIES[categorize(last.sys, last.dia)]
@@ -128,6 +128,9 @@ export default function TodayView({
           onSkip={(id) => fam.releaseAlerts?.([id])} familyNote={fam.sharing} />
       )}
       {readOnly && settings.familyVerses?.length > 0 && <FamilyVerses who={name} list={settings.familyVerses} toast={toast} />}
+
+      {/* After taking a "take when high" medicine: when to check again (her phone only, Dec 11) */}
+      {rescueSlot}
 
       {/* A very high reading in the last hour: 911 if symptoms, otherwise re-test (her phone only). */}
       {last && !readOnly && categorize(last.sys, last.dia) === 'crisis' && (

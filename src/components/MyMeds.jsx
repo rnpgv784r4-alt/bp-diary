@@ -1,7 +1,7 @@
 import Fold from './Fold.jsx'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { doctorsOf, telHref } from '../lib/doctors.js'
-import { MED_FIELDS, blankMed, cleanMed, medsOf } from '../lib/meds.js'
+import { MED_FIELDS, blankMed, cleanMed, medsOf, takeIfLine } from '../lib/meds.js'
 import { coverPhoto, photoToJpeg, readLabel } from '../lib/scan.js'
 import { CameraIcon, ChevronIcon, PencilIcon, PhoneIcon, PlusIcon } from './Icons.jsx'
 import LiveCam from './LiveCam.jsx'
@@ -132,6 +132,8 @@ export default function MyMeds({ settings, setSettings, toast, readOnly, who, sc
           const title = (
             <span className="block text-xl font-extrabold [overflow-wrap:break-word] [hyphens:auto]">
               {m.name || 'Name not added'}{m.strength && <> <span className="whitespace-nowrap font-bold text-ink-soft">{m.strength}</span></>}
+              {/* A "take only when high" medicine says so right under its name (Dec 11) */}
+              {m.takeIfSys && <span className="mt-1 block text-base font-bold text-crisis" data-testid="med-takeif">⚠ {takeIfLine(m)}</span>}
             </span>
           )
           return (
@@ -160,6 +162,7 @@ export default function MyMeds({ settings, setSettings, toast, readOnly, who, sc
               {hasMore && open && (
                 <div id={`med-more-${m.id}`} data-testid="med-more">
                   {m.directions && <p className="m-0 mt-1 text-lg">{m.directions}</p>}
+                  {m.recheckMin && <p className="m-0 mt-1 text-base text-ink-soft">Check again {m.recheckMin} minutes after taking it</p>}
                   {m.prescriber && <p className="m-0 mt-1 text-base text-ink-soft">Prescribed by {m.prescriber}</p>}
                   {(m.pharmacy || m.rx) && (
                     <p className="m-0 text-base text-ink-soft">{[m.pharmacy, m.rx && `Rx ${m.rx}`].filter(Boolean).join(' · ')}</p>
@@ -242,6 +245,12 @@ function MedSheet({ med, isNew, scanned, covered, unreadable, photo, doctors, on
               <dd className="m-0 text-xl font-extrabold [overflow-wrap:anywhere]">{m[f.key]}</dd>
             </div>
           ))}
+          {cleanMed(m).takeIfSys && (
+            <div>
+              <dt className="text-base font-bold text-ink-soft">Only when blood pressure is high</dt>
+              <dd className="m-0 text-xl font-extrabold">{takeIfLine(cleanMed(m))}{cleanMed(m).recheckMin && <>, then check again after {cleanMed(m).recheckMin} minutes</>}</dd>
+            </div>
+          )}
         </dl>
         <div className="space-y-3">
           <button type="button" className={btnPrimary} onClick={() => onSave(m)}>Yes, it’s right. Save it</button>
@@ -315,6 +324,21 @@ function MedSheet({ med, isNew, scanned, covered, unreadable, photo, doctors, on
             </div>
           )
         })}
+        {/* Optional: a medicine the doctor said to take only when the top number gets high (Dec 11).
+            The app never suggests a number: it uses only what the doctor wrote. */}
+        <fieldset className="m-0 rounded-2xl border-2 border-line bg-sunk p-4">
+          <legend className="px-1 text-lg font-extrabold">Only when blood pressure is high?</legend>
+          <p className="m-0 mb-3 text-base text-ink-soft">Fill this in only if your doctor said to take this medicine when your top number reaches a certain level. Leave it blank for everyday medicines.</p>
+          <label htmlFor="med-takeif" className="mb-1 block text-lg font-extrabold">Take when the top number is at or above</label>
+          <input id="med-takeif" className={field} type="text" inputMode="numeric" pattern="[0-9]*" maxLength={3} placeholder="e.g. 170"
+            value={m.takeIfSys ?? ''} onChange={(e) => setM((x) => ({ ...x, takeIfSys: e.target.value.replace(/\D/g, '') }))} />
+          {String(m.takeIfSys ?? '') !== '' && !cleanMed(m).takeIfSys && (
+            <p className="m-0 mt-1 text-base font-bold text-due-ink">Type a top number between 100 and 250.</p>
+          )}
+          <label htmlFor="med-recheck" className="mb-1 mt-3 block text-lg font-extrabold">Check again after (minutes)</label>
+          <input id="med-recheck" className={field} type="text" inputMode="numeric" pattern="[0-9]*" maxLength={3} placeholder="e.g. 60"
+            value={m.recheckMin ?? ''} onChange={(e) => setM((x) => ({ ...x, recheckMin: e.target.value.replace(/\D/g, '') }))} />
+        </fieldset>
         <button type="submit" className={btnPrimary} disabled={!ok}>Next: check it</button>
         {!isNew && (
           <button type="button" onClick={() => onRemove(m)} className="min-h-12 w-full text-lg font-bold text-brand-ink underline underline-offset-4">
