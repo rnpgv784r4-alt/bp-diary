@@ -1,9 +1,12 @@
 import { useEffect, useRef } from 'react'
+import { createPortal } from 'react-dom'
 import { CloseIcon } from './Icons.jsx'
 import { iconBtn } from './ui.js'
 
 /** Bottom sheet used for appearance, sharing, recipe details, and reading details.
- *  Swipe down from the top to close. */
+ *  Swipe down from the top to close.
+ *  Drawn straight into <body>: a glass card (backdrop-filter) traps position:fixed inside itself, so a sheet
+ *  opened from a card was squeezed into that card, scrolled with the page and lost its close button (Levi, Dec 12). */
 export default function Sheet({ title, onClose, children, labelId = 'sheet-h' }) {
   const ref = useRef(null)
   const back = useRef(null)
@@ -39,7 +42,7 @@ export default function Sheet({ title, onClose, children, labelId = 'sheet-h' })
     if (dy > 110 && Math.abs(dy) > Math.abs(dx) * 1.5) close.current()
   }
 
-  return (
+  return createPortal(
     <div className="fixed inset-0 z-[60] flex items-end justify-center" role="dialog" aria-modal="true" aria-labelledby={labelId}>
       <button type="button" aria-label="Close" tabIndex={-1} onClick={onClose} className="absolute inset-0 cursor-default bg-[#34152e]/45" />
       <div
@@ -55,6 +58,7 @@ export default function Sheet({ title, onClose, children, labelId = 'sheet-h' })
         </div>
         {children}
       </div>
-    </div>
+    </div>,
+    document.body,
   )
 }
