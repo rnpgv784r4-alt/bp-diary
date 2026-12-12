@@ -462,3 +462,30 @@ html:not(.dark) .scene-root:not(.scene-dark) .btn-glass.is-due { background: col
 /* Name circle: the same deep pine green as the day text (Lee, Dec 11); periwinkle at night as before */
 .avatar { background: var(--c-brand); color: var(--c-on-brand); }
 html:not(.dark) .avatar { background: var(--c-ink); color: #fff; }
+
+/* Today: the green check lands like a drop of water (Lee, Dec 11; senior-UI pass). See DoneCheck in TodayView.
+   The rings sit BEHIND the words (z-index -1 inside an isolated line), soft and blurred, each later, wider and fainter,
+   spreading farther apart as they go and fading to nothing. At night they take a little moonlight-white. */
+[data-testid="done-line"] { isolation: isolate; }
+.done-check { position: relative; display: inline-grid; place-items: center; width: 22px; height: 22px; flex: none; }
+/* Rings are drawn in DoneCheck as broken, uneven strokes, random each time (Lee, Dec 11: "nature is random"). */
+.done-ring { position: absolute; inset: 0; z-index: -1; opacity: 0; pointer-events: none; color: var(--c-done); }
+.scene-dark .done-ring, .dark .done-ring { color: color-mix(in srgb, var(--c-done) 72%, #fff); }
+.done-drop { position: absolute; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px 0 0 -3px; border-radius: 50% 50% 50% 50% / 60% 60% 40% 40%;
+  background: currentColor; opacity: 0; }
+.done-check-play .done-drop { animation: done-drop .3s cubic-bezier(.55, 0, 1, .45) both; }
+.done-check-play .done-ring { animation: done-ring 1.25s cubic-bezier(.15, .6, .35, 1) both; }
+.done-check-play .done-ring:nth-child(1) { animation-delay: .28s; --rs: 3.6; --ro: .9; }
+.done-check-play .done-ring:nth-child(2) { animation-delay: .42s; --rs: 4.6; --ro: .65; animation-duration: 1.35s; }
+.done-check-play .done-ring:nth-child(3) { animation-delay: .58s; --rs: 5.6; --ro: .42; animation-duration: 1.45s; }
+.done-check-play .done-tick { animation: done-rise .7s .3s cubic-bezier(.34, 1.56, .64, 1) both; }
+.done-check-play .done-tick path { stroke-dasharray: 1; stroke-dashoffset: 1; animation: done-draw .45s .42s cubic-bezier(.65, 0, .35, 1) forwards; }
+@keyframes done-drop { 0% { opacity: 0; transform: translateY(-14px) scale(.8, 1.1); } 25% { opacity: 1; } 88% { opacity: 1; transform: translateY(0) scale(1.15, .75); } 100% { opacity: 0; transform: translateY(0) scale(1.6, .3); } }
+@keyframes done-ring {
+  0% { opacity: 0; transform: rotate(var(--tilt, 20deg)) scale(.3); filter: blur(0); }
+  8% { opacity: var(--ro); }
+  55% { opacity: calc(var(--ro) * .35); filter: blur(.8px); }
+  100% { opacity: 0; transform: rotate(calc(var(--tilt, 20deg) + 25deg)) scale(calc(var(--rs) * var(--jit, 1))); filter: blur(1.8px); } }
+@keyframes done-rise { 0% { opacity: 0; transform: translateY(3px) scale(.3); } 40% { opacity: 1; } 100% { opacity: 1; transform: none; } }
+@keyframes done-draw { to { stroke-dashoffset: 0; } }
+@media (prefers-reduced-motion: reduce) { .done-check-play .done-drop, .done-check-play .done-ring, .done-check-play .done-tick, .done-check-play .done-tick path { animation: none; } }

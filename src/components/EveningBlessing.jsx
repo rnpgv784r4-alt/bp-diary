@@ -78,7 +78,7 @@ export default function EveningBlessing({ scene = 'night', verse, isFavorite, on
         </h1>
         <p className="intro-ink mb-3">
           {dayDone
-            ? 'Both of today’s readings are complete. Well done!'
+            ? <><span className="whitespace-nowrap text-[min(1em,5.4vw)]">Today’s readings are complete.</span><span className="block">Well done!</span></>
             : 'Your evening reading is done. Remember your morning reading tomorrow to build your streak.'}
         </p>
 

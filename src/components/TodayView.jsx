@@ -38,6 +38,78 @@ function dayAndTime(r) {
   const d = new Date(r.ts)
   return `${fmtDayShort(d)} · ${fmtTime(d)}`
 }
+/* The green check lands like a drop of water (Lee, Dec 11; refined as a senior-UI pass):
+   a small drop falls, the rings spread out from where it lands (soft, blurred, behind the words, each one
+   later, wider and fainter), and the check rises out of the middle and settles. About 1.4 seconds.
+   It plays when it's earned: once a day, the first time Today opens after both readings are in.
+   Lee asked to see it every time on Dec 11 itself, so until the end of that day it plays on every open.
+   Nothing moves with Reduce Motion. */
+const CHECK_KEY = 'bpdiary.doneCheckPlayed'
+const EVERY_OPEN_UNTIL = '2026-12-11'
+function DoneCheck({ play }) {
+  const [anim] = useState(() => {
+    if (!play) return false
+    const today = dayKey(new Date())
+    if (today <= EVERY_OPEN_UNTIL) return true
+    try {
+      if (localStorage.getItem(CHECK_KEY) === today) return false
+      localStorage.setItem(CHECK_KEY, today)
+    } catch { /* private mode: just play it */ }
+    return true
+  })
+  // Every ring is different every time, like real water (Lee, Dec 11: "nature is random"): each ring is made of a few
+  // broken, overlapping strokes with random lengths, gaps, strength and a slightly different oval, so it is strong
+  // in some places and gone in others, with no pattern.
+  const [rings] = useState(() => [0, 1, 2].map(() => {
+    // thin, broken line (Lee liked how the thin ones worked with the thick ones: kept as they were)
+    const dash = []
+    let left = 100
+    while (left > 0) {
+      const on = Math.min(left, 2 + Math.random() ** 2 * 30); left -= on
+      const off = Math.min(left, 4 + Math.random() ** 1.5 * 34); left -= off
+      dash.push(on.toFixed(1), off.toFixed(1))
+    }
+    const rx = 10 + Math.random() * 2, ry = 9.4 + Math.random() * 2
+    const thin = { dash: dash.join(' '), off: (Math.random() * 100).toFixed(1), o: (0.2 + Math.random() * 0.6).toFixed(2),
+      rx: rx.toFixed(2), ry: ry.toFixed(2), rot: Math.round(Math.random() * 180), w: (0.7 + Math.random() * 0.7).toFixed(2) }
+    // thick pieces that swell and then thin out to a fine point at each end, like a snake's tail (Lee, Dec 11):
+    // the widest part sits off-center, so one end tapers long and the other short
+    const tails = Array.from({ length: 2 + Math.floor(Math.random() * 3) }, () => {
+      const a0 = Math.random() * Math.PI * 2, span = (0.35 + Math.random() * 1.2), wmax = 0.5 + Math.random() * 0.9
+      const k = 0.55 + Math.random() * 1.2, N = 24, out = [], inn = []
+      for (let n = 0; n <= N; n++) {
+        const t = n / N, th = a0 + span * t
+        const w = wmax * Math.sin(Math.PI * t ** k) ** 1.4
+        const x = rx * Math.cos(th), y = ry * Math.sin(th), r = Math.hypot(x, y)
+        out.push(`${(x * (1 + w / 2 / r)).toFixed(2)} ${(y * (1 + w / 2 / r)).toFixed(2)}`)
+        inn.push(`${(x * (1 - w / 2 / r)).toFixed(2)} ${(y * (1 - w / 2 / r)).toFixed(2)}`)
+      }
+      return { d: `M${out.join(' L')} L${inn.reverse().join(' L')}Z`, o: (0.45 + Math.random() * 0.55).toFixed(2) }
+    })
+    return { thin, tails }
+  }))
+  // each ring also spreads a little more or less, and starts turned its own way (picked once, so it never jumps)
+  const [spin] = useState(() => [0, 1, 2].map(() => ({ '--jit': (0.85 + Math.random() * 0.3).toFixed(2), '--tilt': `${Math.round(Math.random() * 360)}deg` })))
+  return (
+    <span className={`done-check ${anim ? 'done-check-play' : ''}`} aria-hidden="true">
+      {rings.map((layers, i) => (
+        <span key={i} className="done-ring" style={spin[i]}>
+          <svg viewBox="-12 -12 24 24" width="100%" height="100%" fill="none" stroke="currentColor" overflow="visible">
+            <ellipse rx={layers.thin.rx} ry={layers.thin.ry} transform={`rotate(${layers.thin.rot})`} pathLength="100" strokeWidth={layers.thin.w}
+              vectorEffect="non-scaling-stroke" strokeDasharray={layers.thin.dash} strokeDashoffset={layers.thin.off} strokeOpacity={layers.thin.o} strokeLinecap="round" />
+            {layers.tails.map((t, j) => <path key={j} d={t.d} fill="currentColor" fillOpacity={t.o} stroke="none" />)}
+          </svg>
+        </span>
+      ))}
+      <span className="done-drop" />
+      <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"
+        className="done-tick relative block overflow-visible">
+        <path d="m5 12.5 4.5 4.5L19 7.5" pathLength="1" />
+      </svg>
+    </span>
+  )
+}
+
 const isDaytime = (ts) => { const h = new Date(ts).getHours(); return h >= 5 && h < 17 }
 
 /** Today's two readings: sun/moon icon, then a green "Done" or amber "Pending" pill. */
@@ -47,7 +119,7 @@ function NextReading({ latest, readings, reminders, now, readOnly, who, onLog, o
   return (
     <section aria-labelledby="next-h" className="rounded-3xl bg-card p-5 elev">
       <h2 id="next-h" className={allDone ? 'm-0 mb-3 text-2xl font-extrabold' : 'sr-only'}>
-        {allDone ? 'Both of today’s readings are complete' : 'Today’s readings'}
+        {allDone ? 'Today’s readings are complete' : 'Today’s readings'}
       </h2>
       <ul className="m-0 list-none space-y-4 p-0">
         {['morning', 'evening'].map((s) => {
@@ -204,7 +276,13 @@ export default function TodayView({
             </p>
           </div>
         ) : (
-          <p className="m-0 mt-4 flex items-center justify-center gap-1.5 text-center text-lg font-semibold text-done"><CheckIcon size={20} /> {latestToday.morning ? <>Both of today&rsquo;s readings are complete. Well done!</> : <>Evening reading done.</>}</p>
+          // Two lines (Lee, Dec 11): "✓ Today's readings are complete." then "Well done!", the check level with "Today"
+          <p className="m-0 mt-4 text-center text-[min(1.125rem,5.2vw)] font-semibold text-done" data-testid="done-line">
+            <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+              <DoneCheck play={!!latestToday.morning} />
+              <span>{latestToday.morning ? <>Today&rsquo;s readings are complete.</> : <>Evening reading done.</>}</span></span>
+            {latestToday.morning && <span className="block">Well done!</span>}
+          </p>
         ))}
       </div>
 
