@@ -1,4 +1,4 @@
-import { ChevronIcon, HomeIcon, MoonIcon, ShareIcon, SunIcon } from './Icons.jsx'
+import { ChevronIcon, HomeIcon, MoonIcon, ShareIcon, SunIcon, AvatarBadge, BellIcon } from './Icons.jsx'
 
 export const initialOf = (name) => (name?.trim()?.[0] || '?').toUpperCase()
 
@@ -17,10 +17,10 @@ function MusicIcon({ playing, size = 26 }) {
   )
 }
 
-export default function Header({ name, onProfiles, dark, onAppearance, onShare, onHome, shared, music }) {
+export default function Header({ name, onProfiles, dark, onAppearance, onShare, onHome, shared, music, plain, look, onReminders }) {
   // Clear over the painting, and it scrolls away with the page: no frosted band at the top (Lee, Dec 11:
   // "I don't like this frosted glass thing at the top"). Scroll back up (or tap the tab again) to reach it.
-  const onArt = true
+  const onArt = !plain // Rose / Slate styles have no painting: plain ink, no pills
   return (
     <header className="relative z-40 bg-transparent pt-[env(safe-area-inset-top)] print:hidden">
       <div className="mx-auto flex max-w-xl flex-nowrap items-center justify-between gap-x-2 px-4 py-2.5">
@@ -28,7 +28,8 @@ export default function Header({ name, onProfiles, dark, onAppearance, onShare, 
           aria-haspopup="dialog"
           aria-label={`${shared ? `Viewing ${name || 'family member'}, shared with you` : name || 'Me'}. Switch person.`}
           className="flex min-h-12 min-w-[5.5rem] flex-1 basis-0 items-center gap-1.5 rounded-full py-1 pl-2 pr-1 text-ink transition active:scale-[.97] active:bg-sunk">
-          {/* No initial circle: just the name and the arrow (Lee, Dec 11) */}
+          {/* No initial circle: just the name and the arrow (Lee, Dec 11). Simple styles: the video's portrait badge */}
+          {plain && <span className="max-[360px]:hidden"><AvatarBadge kind={look === 'rose' ? 'woman' : 'person'} size={42} /></span>}
           {/* Name on top, "Shared" as a small line under it, so the name never gets cut off */}
           <span className="flex min-w-0 flex-col items-start leading-tight">
             <span className={`max-w-full truncate text-lg font-extrabold ${onArt ? 'on-scene' : ''}`}>{name || 'Me'}</span>
@@ -55,6 +56,13 @@ export default function Header({ name, onProfiles, dark, onAppearance, onShare, 
             {/* With the mute button there, the word hides on phone-width screens so the name never gets cut off; the moon/sun stays */}
             <span className={music?.available ? 'max-[440px]:sr-only' : 'max-[360px]:sr-only'}>{dark ? 'Night' : 'Day'}</span>
           </button>
+          {/* Simple styles: the video's bell, for Reminders (Today only) */}
+          {onReminders && (
+            <button type="button" onClick={onReminders} aria-label="Reminders" data-testid="header-bell"
+              className="flex size-11 shrink-0 items-center justify-center rounded-full text-ink transition active:scale-[.92] active:bg-sunk">
+              <BellIcon size={26} />
+            </button>
+          )}
           {onHome && (
             <button type="button" onClick={onHome} aria-label="Go to the home screen (Today)"
               className={`flex size-11 shrink-0 items-center justify-center rounded-full transition active:scale-[.92] active:bg-sunk ${onArt ? 'scene-pill' : 'text-sage-ink'}`}>

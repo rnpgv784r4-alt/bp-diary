@@ -7,7 +7,8 @@ import { addDays, dayKey, fmtClock, fmtDayShort, fmtFullDate, fmtTime, keyToDate
 import { tagLabel } from '../lib/summaryText.js'
 import { checkOf } from '../lib/checks.js'
 import { SecondReadingNudge, SevereNow } from './SecondReading.jsx'
-import { AlarmIcon, CheckIcon, ChevronIcon, FlameIcon, MoonSolidIcon, PencilIcon, PlusIcon, ShareIcon, SunSolidIcon } from './Icons.jsx'
+import { AlarmIcon, BellIcon, BulbIcon, CheckIcon, ChevronIcon, FlameIcon, HeartIcon, MoonSolidIcon, PencilIcon, PlusIcon, ShareIcon, SunSolidIcon } from './Icons.jsx'
+import { HowToSitSheet } from './HowToSit.jsx'
 import BreathingCard from './BreathingCard.jsx'
 import Fold from './Fold.jsx'
 import FamilyAlerts from './FamilyAlerts.jsx'
@@ -210,9 +211,96 @@ function NextReading({ latest, readings, reminders, now, readOnly, who, onLog, o
   )
 }
 
+/** Rose / Slate Today (Lee's video, Dec 12): "LATEST READING", the big number with mmHg, the status in a colored box,
+ *  the one main button, then three big shortcut tiles. Everything else stays in "More for today" below. */
+function SimpleReading({ last, cat, now, readOnly, fam, nextSession, latestToday, nextDue, restPlan, onBegin, onOpenReading, onTab, onReminders, onShare }) {
+  const [sit, setSit] = useState(false)
+  const tile = 'flex min-h-[7.5rem] min-w-0 flex-col items-center justify-start gap-1 rounded-2xl border-2 border-line bg-card px-1 pb-2.5 pt-3.5 text-center transition active:scale-[.97]'
+  return (
+    <div className="space-y-4" data-testid="reading-card">
+      {readOnly && <div className="flex justify-center"><SyncBadge plain status={fam.status} /></div>}
+      {last ? (
+        <button type="button" onClick={() => onOpenReading(last)} data-testid="latest-reading"
+          aria-label={`Latest reading: ${last.sys} over ${last.dia} millimeters of mercury, ${cat.label}, ${whenLabel(last, now)}. Show details.`}
+          className="block w-full rounded-3xl text-center transition active:scale-[.99]">
+          <span className="look-label block">Latest reading</span>
+          <span className="mt-0.5 flex items-center justify-center gap-1.5 whitespace-nowrap text-lg font-semibold text-ink-soft" data-testid="reading-ago">
+            {last.date === dayKey(now) ? fmtTime(new Date(last.ts)) : `${daysAgo(last, now)} · ${fmtTime(new Date(last.ts))}`}
+            {isDaytime(last.ts) ? <SunSolidIcon size={20} className="text-sun" /> : <MoonSolidIcon size={20} />}
+          </span>
+          <span className="look-hero mt-1 block font-extrabold leading-none tabular-nums">{last.sys} / {last.dia}</span>
+          <span className="-mt-0.5 block pr-[8%] text-right text-lg font-semibold text-ink-soft">mmHg</span>
+          {/* The status in a soft colored box: icon in a circle, the word, and the plain line under it */}
+          <span className={`mt-3 flex items-center gap-3 rounded-2xl border-2 px-4 py-3 text-left ${cat.card}`} data-testid="status-line">
+            <span className="look-status-dot flex size-12 shrink-0 items-center justify-center rounded-full"><StatusIcon name={cat.icon} size={28} /></span>
+            <span className="min-w-0">
+              <span className="block text-xl font-extrabold leading-tight">{cat.label}</span>
+              {cat.plain && <span className="block text-lg leading-snug">{cat.plain}</span>}
+            </span>
+          </span>
+        </button>
+      ) : (
+        <div className="py-2 text-center">
+          <p className="m-0 text-2xl font-extrabold">No readings yet</p>
+          <p className="m-0 mt-1 text-xl">
+            {readOnly ? 'Readings will appear here as soon as they’re logged.' : 'Log your first reading below. It will show up right here.'}
+          </p>
+        </div>
+      )}
+
+      {!readOnly && (nextSession ? (
+        <div>
+          {nextSession === 'evening' && latestToday.morning && (
+            <p className="m-0 mb-2 flex items-center justify-center gap-1.5 whitespace-nowrap text-base font-semibold text-done" data-testid="session-done">
+              <CheckIcon size={20} /> Morning reading done
+            </p>
+          )}
+          <button type="button" data-testid="begin-reading" onClick={() => onBegin(nextSession)}
+            className={`look-cta ${nextDue ? 'is-due' : ''} flex min-h-16 w-full items-center justify-center gap-2 rounded-2xl px-2 text-xl font-extrabold leading-tight transition active:scale-[.98] max-[360px]:text-[min(1.25rem,6vw)]`}>
+            {nextSession === 'morning' ? <SunSolidIcon size={22} className="shrink-0" /> : <MoonSolidIcon size={22} className="shrink-0" />}
+            <span className="whitespace-nowrap">Begin {SESSION[nextSession].toLowerCase()} reading</span>
+          </button>
+          <p className="m-0 mt-2 text-center text-lg text-ink-soft">{restPlan === 'aha' ? 'Five' : 'Two'} quiet minutes of rest first.</p>
+        </div>
+      ) : (
+        <DoneLine both={!!latestToday.morning} />
+      ))}
+
+      {/* Three big shortcuts, as in the video: History, How to sit (tips), Reminders (family phones: Share) */}
+      <div className="grid grid-cols-3 gap-2.5 max-[360px]:gap-2" data-testid="simple-tiles">
+        <button type="button" className={tile} onClick={() => onTab?.('history')}>
+          <HeartIcon size={32} stroke={1.8} className="text-ink" />
+          <span className="text-[min(1.125rem,4.5vw)] font-extrabold leading-tight">History</span>
+          <span className="text-[min(0.875rem,3.8vw)] leading-tight text-ink-soft">Past readings</span>
+        </button>
+        <button type="button" className={tile} onClick={() => setSit(true)}>
+          <BulbIcon size={32} stroke={1.8} className="text-ink" />
+          <span className="text-[min(1.125rem,4.5vw)] font-extrabold leading-tight">Tips</span>
+          <span className="text-[min(0.875rem,3.8vw)] leading-tight text-ink-soft">How to sit</span>
+        </button>
+        {readOnly ? (
+          <button type="button" className={tile} onClick={onShare}>
+            <ShareIcon size={32} stroke={1.8} className="text-ink" />
+            <span className="text-[min(1.125rem,4.5vw)] font-extrabold leading-tight">Share</span>
+            <span className="text-[min(0.875rem,3.8vw)] leading-tight text-ink-soft">Send readings</span>
+          </button>
+        ) : (
+          <button type="button" className={tile} onClick={onReminders}>
+            <BellIcon size={32} stroke={1.8} className="text-ink" />
+            <span className="text-[min(1.125rem,4.5vw)] font-extrabold leading-tight">Reminders</span>
+            <span className="text-[min(0.875rem,3.8vw)] leading-tight text-ink-soft">Morning, evening</span>
+          </button>
+        )}
+      </div>
+      {sit && <HowToSitSheet onClose={() => setSit(false)} />}
+    </div>
+  )
+}
+
 export default function TodayView({
   name, now, readings, latestToday, settings, dark, readOnly, fam, streak, verseUnlocked,
   alertsKey, toast, onLog, onBegin, onEdit, onReminders, onShare, onAbout, onOpenVerse, onOpenReading, onRestPlan, rescueSlot,
+  simple, onTab,
 }) {
   const last = readings.reduce((a, r) => (!a || r.ts > a.ts ? r : a), null)
   const cat = last && CATEGORIES[categorize(last.sys, last.dia)]
@@ -229,10 +317,18 @@ export default function TodayView({
     <section aria-labelledby="today-h" className="space-y-4">
       {/* No visible app name on Today: the painting and the reading speak for themselves (Lee, Dec 10). Screen readers still hear the date. */}
       {/* Keep the title's space so the reading stays below the moon, with open sky where the name was */}
-      <div className="pt-1">
-        <div aria-hidden="true" className="h-[min(2.3rem,11.5vw)]" />
-        <h1 id="today-h" tabIndex={-1} className="sr-only">Today, {fmtFullDate(now)}</h1>
-      </div>
+      {simple ? (
+        // Rose / Slate (Lee's video, Dec 12): a plain title, and the date under it (orientation for a senior)
+        <div className="pt-1 text-center">
+          <h1 id="today-h" tabIndex={-1} className="look-title m-0 font-extrabold leading-tight"><span className="sr-only">Today, {fmtFullDate(now)}</span><span aria-hidden="true">Today</span></h1>
+          <p className="m-0 mt-0.5 text-lg text-ink-soft" aria-hidden="true">{fmtFullDate(now)}</p>
+        </div>
+      ) : (
+        <div className="pt-1">
+          <div aria-hidden="true" className="h-[min(2.3rem,11.5vw)]" />
+          <h1 id="today-h" tabIndex={-1} className="sr-only">Today, {fmtFullDate(now)}</h1>
+        </div>
+      )}
 
       {/* Right after a reading (typed or from the cuff): get ready for the second one, then the average */}
       {!readOnly && settings.secondReading !== false && last && (
@@ -249,6 +345,11 @@ export default function TodayView({
         <SevereNow last={last} onRetest={() => onLog(last.session)} />
       )}
 
+      {simple ? (
+        <SimpleReading last={last} cat={cat} now={now} readOnly={readOnly} fam={fam} nextSession={nextSession} latestToday={latestToday}
+          nextDue={nextDue} restPlan={settings.restPlan} onBegin={onBegin} onOpenReading={onOpenReading}
+          onTab={onTab} onReminders={onReminders} onShare={onShare} />
+      ) : (<>
       {/* The reading sits right on the painting where it fades out (no box around it):
           the reading, its status in plain words, and the one main button */}
       <div className="on-fade mt-[clamp(4rem,19svh,10rem)] px-2 pb-2 pt-2 max-[360px]:mt-[clamp(4rem,14svh,10rem)]" data-testid="reading-card">
@@ -321,6 +422,8 @@ export default function TodayView({
         ))}
       </div>
 
+      </>)}
+
       {last && readOnly && fam.following && (
         <ReactionBar reading={last} who={name} mine={fam.myReactions[last.id] || null} onReact={fam.react} toast={toast} />
       )}
@@ -386,6 +489,14 @@ export default function TodayView({
           About this tracker <ChevronIcon size={18} />
         </button>
       </Fold>
+
+      {/* Simple styles: a warm word to finish, as in Lee's video (with her streak when she has one) */}
+      {simple && (
+        <p className="m-0 pt-1 text-center text-lg leading-snug" data-testid="simple-cheer">
+          <span className="font-bold"><HeartIcon size={20} className="look-heart mr-1.5 inline-block align-[-0.2em] text-brand" />Small steps. Big difference.</span>
+          <span className="block text-ink-soft">{streak > 1 ? `${streak} days in a row. You’re doing great.` : 'You’re doing great.'}</span>
+        </p>
+      )}
     </section>
   )
 }

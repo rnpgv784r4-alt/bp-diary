@@ -21,7 +21,7 @@ import RestFirst from './components/RestFirst.jsx'
 import { noticeFollowed, turnOffFamilyNotifications } from './lib/push.js'
 import Reminders from './components/Reminders.jsx'
 import Settings from './components/Settings.jsx'
-import { BowlIcon, ChartIcon, ChevronIcon, DoctorIcon, HomeIcon, MeIcon } from './components/Icons.jsx'
+import { BowlIcon, CalendarIcon, ChartIcon, ChevronIcon, DoctorIcon, HomeIcon, HomeSolidIcon, MeIcon } from './components/Icons.jsx'
 import EatWell from './components/EatWell.jsx'
 import { mealsShareOf } from './lib/recipes.js'
 import { isShared, sharePassage, sharedOf, toggleShared } from './lib/verseShare.js'
@@ -35,7 +35,7 @@ import { dayKey } from './lib/dates.js'
 import { dueSessions, notifSupported, showReminder, syncStateToSW } from './lib/reminders.js'
 import { shareApp } from './lib/share.js'
 import { mergeSettings, readJSON, useStoredState, writeJSON } from './lib/storage.js'
-import { useTheme } from './lib/theme.js'
+import { LOOK_TOP, useTheme } from './lib/theme.js'
 import { CURRENT_PROFILE_KEY, DEFAULT_PROFILE, PROFILES_KEY, deleteProfileData, keysFor, loadProfiles, newFollowerId, newProfileId, profileName } from './lib/profiles.js'
 import WhoIsCheckingModal from './components/WhoIsCheckingModal.jsx'
 import FamilySharing from './components/FamilySharing.jsx'
@@ -98,13 +98,14 @@ function Diary({ profile, theme, onProfiles, onStopFollowing }) {
   const sceneKey = pinnedScene ? skyKey : sceneForMode(skyKey, theme.pref) // Day/Night picked by hand shows a matching painting
   // The phone's status bar takes the colour of the sky at the top of the painting, so the sky reaches the top edge (Lee, Dec 11)
   useEffect(() => {
-    const top = SCENES[sceneKey]?.top || (theme.dark ? '#131e28' : '#f7f3eb')
+    // Rose and Slate have no painting: the status bar takes the plain page color
+    const top = theme.simple ? LOOK_TOP[theme.look][theme.dark ? 'dark' : 'light'] : SCENES[sceneKey]?.top || (theme.dark ? '#131e28' : '#f7f3eb')
     document.querySelector('meta[name="theme-color"]')?.setAttribute('content', top)
     // Newer iPhones paint the status bar from the page's own background instead, so give the page that colour too
     // (the app's screens cover it everywhere else, so nothing else changes)
     document.documentElement.style.backgroundColor = top
     document.body.style.backgroundColor = top
-  }, [sceneKey, theme.dark])
+  }, [sceneKey, theme.dark, theme.simple, theme.look])
   const [screen, setScreen] = useState(null) // { type: 'log' | 'result' | 'reminders' | 'blessing', ... }
   const [toastMsg, setToastMsg] = useState('')
   const [now, setNow] = useState(() => new Date())
@@ -427,7 +428,8 @@ function Diary({ profile, theme, onProfiles, onStopFollowing }) {
   } else {
     content = (
       <TodayView name={settings.name} now={now} readings={readings} latestToday={latest} settings={settings}
-        dark={theme.dark} readOnly={readOnly} fam={fam} streak={streak}
+        dark={theme.dark} readOnly={readOnly} fam={fam} streak={streak} simple={theme.simple}
+        onTab={(t) => { setTab(t); window.scrollTo(0, 0) }}
         verseUnlocked={!!latest.evening && categorize(latest.evening.sys, latest.evening.dia) !== 'crisis'}
         onLog={(s, rested) => setScreen({ type: 'log', session: s, rested })}
         onBegin={(s) => setScreen({ type: 'rest', session: s })}
@@ -460,13 +462,20 @@ function Diary({ profile, theme, onProfiles, onStopFollowing }) {
 
   return (
     <>
-      <div className={`scene-root relative min-h-dvh bg-paper print:hidden scene-${sceneKey} ${SCENES[sceneKey].dark ? 'scene-dark' : ''}`}>
-        <Scenery scene={sceneKey} tall={tab === 'today' && !screen} />
-        <Header name={settings.name} onProfiles={onProfiles} dark={theme.dark} onAppearance={() => setSheet({ type: 'appearance' })}
-          onShare={tab === 'today' && !screen ? () => setSheet({ type: 'share' }) : undefined}
+      {/* Rose / Slate (simple styles): no painting, no scene colors; the colors come from html[data-look] */}
+      <div className={`scene-root relative min-h-dvh bg-paper print:hidden ${theme.simple ? 'look-simple' : `scene-${sceneKey} ${SCENES[sceneKey].dark ? 'scene-dark' : ''}`}`}>
+        {!theme.simple && <Scenery scene={sceneKey} tall={tab === 'today' && !screen} />}
+        <Header name={settings.name} onProfiles={onProfiles} dark={theme.dark} plain={theme.simple} look={theme.look}
+          onReminders={theme.simple && !readOnly && tab === 'today' && !screen ? () => setScreen({ type: 'reminders' }) : undefined}
+          onAppearance={() => setSheet({ type: 'appearance' })}
+          onShare={tab === 'today' && !screen && !(theme.simple && !readOnly) ? () => setSheet({ type: 'share' }) : undefined} // simple styles: the bell takes this spot; Share stays in More for today
           onHome={tab === 'today' && !screen ? undefined : () => { setSheet(null); goHome(); window.scrollTo(0, 0) }}
           shared={readOnly} music={music} />
-        <main className={`relative z-10 mx-auto max-w-xl px-4 pb-[calc(8rem+env(safe-area-inset-bottom)*0.5)] ${tab === 'today' && !screen ? 'pt-2' : 'main-below-art'}`}>
+        <main className={`relative z-10 mx-auto max-w-xl px-4 pb-[calc(8rem+env(safe-area-inset-bottom)*0.5)] ${tab === 'today' && !screen ? 'pt-2' : theme.simple ? 'pt-1' : 'main-below-art'}`}>
+          {/* Simple styles: a big plain page title on every tab (the screen reader title is already in each page) */}
+          {theme.simple && !screen && tab !== 'today' && (
+            <p aria-hidden="true" className="look-title m-0 mb-4 px-1 font-extrabold leading-tight">{TABS.find((t) => t.id === tab)?.label}</p>
+          )}
           {content}
         </main>
 
@@ -480,7 +489,10 @@ function Diary({ profile, theme, onProfiles, onStopFollowing }) {
                   <button key={id} type="button" onClick={() => setTab(id)} aria-current={on ? 'page' : undefined}
                     className={`flex min-h-16 flex-col items-center justify-center gap-0.5 rounded-2xl px-1 py-1.5 leading-tight
                       transition duration-200 ease-out active:scale-95 ${on ? 'nav-on font-extrabold' : 'font-semibold text-ink-soft'}`}>
-                    <Icon size={28} stroke={on ? 2.6 : 2} />
+                    {/* Simple styles use the video's icons: a filled house when Today is chosen, a calendar for History */}
+                    {theme.simple && id === 'today' && on ? <HomeSolidIcon size={28} />
+                      : theme.simple && id === 'history' ? <CalendarIcon size={28} stroke={on ? 2.4 : 1.9} />
+                      : <Icon size={28} stroke={on ? 2.6 : 2} />}
                     <span className="nav-label">{label}</span>
                   </button>
                 )

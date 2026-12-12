@@ -1,9 +1,10 @@
 import { CheckIcon, MoonIcon, SunIcon } from './Icons.jsx'
 import Sheet from './Sheet.jsx'
+import LookPicker from './LookPicker.jsx'
 
 const OPTIONS = [
-  { v: 'light', label: 'Day mode', note: 'Warm ivory', Icon: SunIcon },
-  { v: 'dark', label: 'Night mode', note: 'Soft lavender, easier on the eyes at night', Icon: MoonIcon },
+  { v: 'light', label: 'Day mode', note: 'Light background', Icon: SunIcon },
+  { v: 'dark', label: 'Night mode', note: 'Dark background, easier on the eyes at night', Icon: MoonIcon },
   { v: 'system', label: 'Automatic', note: 'Day while it’s light out, Night after dusk', Icon: null },
 ]
 
@@ -33,6 +34,8 @@ export default function AppearanceSheet({ theme, onClose }) {
           )
         })}
       </div>
+      <h3 className="mb-2 mt-5 text-xl font-extrabold">Choose your look</h3>
+      <LookPicker theme={theme} onPicked={onClose} />
     </Sheet>
   )
 }

@@ -500,3 +500,101 @@ html:not(.dark) .avatar { background: var(--c-ink); color: #fff; }
   35% { opacity: .6; filter: blur(1.6px); }
   100% { opacity: 1; transform: none; filter: blur(0); } }
 @media (prefers-reduced-motion: reduce) { .done-play .rip-ch { animation: none; } }
+
+/* ===== Simple styles: Rose and Slate (Lee, Dec 12; his video of a "women's high-contrast version") =====
+   No paintings, flat solid cards with a thin border, near-black text on cream (or gray), one bold action color.
+   Colors sit on <html data-look> so sheets drawn into <body> match; repeated on .scene-root to beat
+   the Nature `.dark .scene-root` colors. All text pairs checked: 5:1 or better (most 7:1+). */
+/* Rose (Lee, Dec 12): the video's layout and icons, in soft lavender instead of red ("black and red are too
+   extreme and not very womanly"). Day: warm cream with light-lavender buttons and deep plum text (8.7:1).
+   Night: a mix of deep and light lavender, never black (text 12.6:1+, buttons 9.2:1). */
+html[data-look='rose'], html[data-look='rose'] .scene-root {
+  --c-paper: #fbf5f0; --c-card: #fffaf6; --c-sunk: #f3ecf6; --c-line: #e9ddeb; --c-line-strong: #b4a2c4;
+  --c-ink: #2a2233; --c-ink-soft: #5e5266; --c-brand: #c9b6ec; --c-on-brand: #2b1745; --c-brand-ink: #6b4fa0;
+  --c-accent: #6b4fa0; --c-sage-ink: #6b4fa0; --c-field: #ffffff; --c-field-line: #b4a2c4; --c-shadow: 90 70 120;
+  --c-avatar-bg: #ebe2f8; --c-avatar-ink: #5b4290; --c-sun: #b7791f; --c-star: #b7791f;
+  --c-ok-bg: #e8f1e4; --c-ok-ink: #2d6b3c; --c-ok-bd: #cfe3c8;
+  /* Elevated: soft apricot, noticeable but calm (Lee, Dec 12: "I don't like the brown") */
+  --c-el-bg: #fdeadb; --c-el-ink: #8a3f0e; --c-el-bd: #f6c9a4; --c-el-dot: #f2a65a; --c-el-dot-ink: #3d1904; --c-pt-el: #f2a65a; --c-pt-s1: #d9622b; /* chart: light apricot vs deeper orange for High 1 */
+  --c-chart-top: #7b5cb8; --c-chart-bottom: #2a2233; --c-chart-band: rgb(62 142 80 / .1); --c-chart-grid: rgb(42 34 51 / .08);
+}
+html.dark[data-look='rose'], html.dark[data-look='rose'] .scene-root {
+  --c-paper: #241c35; --c-card: #302746; --c-sunk: #3a3054; --c-line: #4a3f63; --c-line-strong: #a596c2;
+  --c-ink: #f6f1fc; --c-ink-soft: #d6cce8; --c-brand: #cdb8f2; --c-on-brand: #241a38; --c-brand-ink: #d9c8f7;
+  --c-accent: #d9c8f7; --c-sage-ink: #d9c8f7; --c-field: #2a2240; --c-field-line: #a596c2; --c-shadow: 10 5 25;
+  --c-avatar-bg: #46395f; --c-avatar-ink: #e3d6fa; --c-sun: #f2c46a; --c-star: #f2c46a;
+  --c-chart-top: #d9c8f7; --c-chart-bottom: #f0b8d6;
+  --c-el-bg: #4a3346; --c-el-ink: #ffd2ae; --c-el-bd: #8f6268; --c-el-dot: #f7b27a; --c-el-dot-ink: #2b1a2e; --c-pt-el: #f7c08f; --c-pt-s1: #ee8a55;
+}
+html[data-look='slate'] { --c-avatar-bg: #dbe5f0; --c-avatar-ink: #24507d; }
+html.dark[data-look='slate'] { --c-avatar-bg: #22303f; --c-avatar-ink: #8fbdeb; }
+/* Status and chart colors for both simple styles (AAA text on every tint; icons 6:1+) */
+html[data-look]:not([data-look='rose']) {
+  --c-ok-bg: #e4f2e7; --c-ok-ink: #14532d; --c-ok-bd: #b9dcc2;
+  --c-el-bg: #fbf0d2; --c-el-ink: #5a3b00; --c-el-bd: #e8cf8a;
+  --c-s1-bg: #fce6d8; --c-s1-ink: #76300e; --c-s1-bd: #eeb894;
+  --c-s2-bg: #f9dede; --c-s2-ink: #7d1c1c; --c-s2-bd: #e9a5a5;
+  --c-lo-bg: #e3ebf8; --c-lo-ink: #1e3a70; --c-lo-bd: #a9bfe6;
+  --c-pt-ok: #1f6b3a; --c-pt-el: #8a5a00; --c-pt-s1: #a8461a; --c-pt-s2: #b42323; --c-pt-cr: #7d1c1c; --c-pt-lo: #2f5fb0;
+  --c-chart-top: #7a2e4a; --c-chart-bottom: #0f5e63; --c-chart-grid: rgb(28 23 21 / .1); --c-chart-band: rgb(31 107 58 / .1);
+  --c-done: #1f6b3a; --c-done-ink: #14532d; --c-done-bg: #e4f2e7;
+}
+html.dark[data-look] {
+  --c-ok-bg: #163625; --c-ok-ink: #a9e9bf; --c-ok-bd: #2f6a48;
+  --c-el-bg: #382b0d; --c-el-ink: #ffda8f; --c-el-bd: #7a6024;
+  --c-s1-bg: #3f2418; --c-s1-ink: #ffc6a6; --c-s1-bd: #8a4f33;
+  --c-s2-bg: #441e1d; --c-s2-ink: #ffb8b5; --c-s2-bd: #8f4544;
+  --c-lo-bg: #1c2a45; --c-lo-ink: #b8cfff; --c-lo-bd: #45618f;
+  --c-pt-ok: #5cc98a; --c-pt-el: #e3b24a; --c-pt-s1: #ee8a55; --c-pt-s2: #f0726e; --c-pt-cr: #ff8f8f; --c-pt-lo: #8fb4f5;
+  --c-chart-top: #f4c2ce; --c-chart-bottom: #86d9d2; --c-chart-grid: rgb(255 255 255 / .09); --c-chart-band: rgb(92 201 138 / .12);
+  --c-done: #5cc98a; --c-done-ink: #a9e9bf; --c-done-bg: #163625;
+}
+html[data-look='slate'] { --c-chart-top: #24507d; }
+html.dark[data-look='slate'] { --c-chart-top: #8fbdeb; }
+html[data-look='slate'], html[data-look='slate'] .scene-root {
+  --c-paper: #f2f4f6; --c-card: #ffffff; --c-sunk: #e6eaee; --c-line: #d5dce3; --c-line-strong: #8c99a6;
+  --c-ink: #14181c; --c-ink-soft: #47525c; --c-brand: #2b5a8a; --c-on-brand: #ffffff; --c-brand-ink: #24507d;
+  --c-accent: #24507d; --c-sage-ink: #24507d; --c-field: #ffffff; --c-field-line: #8c99a6; --c-shadow: 20 40 60;
+}
+html.dark[data-look='slate'], html.dark[data-look='slate'] .scene-root {
+  --c-paper: #0f1318; --c-card: #1a2027; --c-sunk: #222a33; --c-line: #2e3842; --c-line-strong: #8794a1;
+  --c-ink: #f2f5f8; --c-ink-soft: #c3ccd5; --c-brand: #7fb2e5; --c-on-brand: #0b1420; --c-brand-ink: #8fbdeb;
+  --c-accent: #8fbdeb; --c-sage-ink: #8fbdeb; --c-field: #141a20; --c-field-line: #8794a1; --c-shadow: 0 0 0;
+}
+/* Flat, solid cards (no see-through glass, no blur) with a thin border */
+.look-simple main .bg-card.elev, .look-simple main .bg-card.rounded-3xl, .look-simple .glass {
+  background-color: var(--c-card); -webkit-backdrop-filter: none; backdrop-filter: none; }
+.look-simple .elev { border: 1px solid var(--c-line);
+  box-shadow: 0 1px 1px rgb(var(--c-shadow) / .04), 0 2px 6px rgb(var(--c-shadow) / .05), 0 12px 28px -18px rgb(var(--c-shadow) / .22); }
+.dark .look-simple .elev, html.dark .look-simple .elev { box-shadow: none; } /* at night, a lighter surface + hairline does the lifting */
+/* Body text: a touch more line height for older eyes; captions never below ~18 px */
+.look-simple main { line-height: 1.5; }
+.look-simple .stat-label { font-size: min(1rem, 4.2vw); color: var(--c-ink-soft); }
+/* Status box: tint, no heavy outline; the round badge carries the icon */
+.look-simple [data-testid='status-line'] { border-width: 1.5px; }
+.look-simple .look-label { font-size: 1rem; font-weight: 700; text-transform: uppercase; letter-spacing: .12em; color: var(--c-ink-soft); }
+/* The video's tab bar: the chosen tab is simply colored (no bar above it); the coral heart is now lavender */
+.look-simple .nav-on::before { content: none; }
+.look-heart { fill: currentColor; color: var(--c-brand-ink); }
+/* Nothing written on a painting any more: no glow, no scrim, plain ink */
+.look-simple .on-fade, .look-simple .on-scene { background: none; text-shadow: none; color: var(--c-ink); }
+.look-simple .intro-title, .look-simple .intro-sub, .look-simple .intro-ink, .look-simple .hist-head h2.intro-ink { color: var(--c-ink); text-shadow: none; }
+.look-simple .intro-sub { color: var(--c-ink-soft); }
+.look-simple .intro-sub::before, .look-simple .hist-head::before { content: none; }
+.look-simple .intro-sub, .look-simple .hist-head { padding: 0; }
+.look-simple .scene-pill { color: var(--c-ink); }
+/* Big plain titles (Today and every tab), the big reading, and the solid main button */
+.look-title { font-family: var(--font-sans); font-size: min(2.3rem, 11vw); letter-spacing: -0.01em; color: var(--c-ink); }
+.look-hero { font-size: min(clamp(3.6rem, 2.6rem + 7vw, 4.6rem), 18vw); letter-spacing: -0.03em; color: var(--c-ink); white-space: nowrap; }
+.look-cta { background: var(--c-brand); color: var(--c-on-brand); border: 2px solid var(--c-brand); box-shadow: 0 10px 22px -14px rgb(var(--c-shadow) / .7); }
+.look-cta.is-due { box-shadow: 0 0 0 4px color-mix(in srgb, var(--c-brand) 25%, transparent), 0 6px 16px -10px rgb(var(--c-shadow) / .5); }
+.look-cta:focus-visible { outline: 3px solid var(--c-ink); outline-offset: 3px; }
+.look-status-dot { background: currentColor; }
+.look-status-dot > svg { color: var(--c-card); }
+/* Elevated gets its own soft orange badge with a dark arrow (Simple lavender) */
+[data-testid='status-line'].bg-el-bg .look-status-dot { background: var(--c-el-dot, currentColor); }
+[data-testid='status-line'].bg-el-bg .look-status-dot > svg { color: var(--c-el-dot-ink, var(--c-card)); }
+.look-simple .btn-glass { background: var(--c-brand); color: var(--c-on-brand); border-color: var(--c-brand); -webkit-backdrop-filter: none; backdrop-filter: none; }
+/* Tab bar: solid, the chosen tab in the action color */
+.look-simple nav[aria-label='Main'] { background: var(--c-card); -webkit-backdrop-filter: none; backdrop-filter: none; }
+.look-simple .done-ring { color: var(--c-done); }

@@ -144,3 +144,49 @@ export const BowlIcon = (p) => (
     <path d="M12 12c0-3.5 2.5-6.5 6-7-.3 3.6-2.6 6.4-6 7Z" /><path d="M12 12 9 8.5" />
   </Svg>
 )
+
+/* Simple styles (Lee's video, Dec 12): filled house for the chosen Today tab, calendar for History,
+   lightbulb for Tips, bell for Reminders, and a line-drawn portrait in a soft circle beside the name. */
+export const HomeSolidIcon = ({ size = 28, className = '' }) => (
+  <svg viewBox="0 0 24 24" width={size} height={size} aria-hidden="true" className={`shrink-0 ${className}`}>
+    <path d="M2.8 11.4 12 3.6l9.2 7.8-1.3 1.5-.9-.75V20.5h-5v-5.8h-4v5.8H5V12.15l-.9.75Z" fill="currentColor" />
+  </svg>
+)
+export const CalendarIcon = (p) => (
+  <Svg {...p}>
+    <rect x="3.5" y="5" width="17" height="15.5" rx="2.5" /><path d="M3.5 9.5h17M8 3v4M16 3v4" />
+    <path d="M8 13h.01M12 13h.01M16 13h.01M8 16.5h.01M12 16.5h.01M16 16.5h.01" strokeWidth={(p.stroke || 2) + 0.6} />
+  </Svg>
+)
+export const BulbIcon = (p) => (
+  <Svg {...p}>
+    <path d="M9 17.5h6M10 20.5h4" /><path d="M12 3.5a5.5 5.5 0 0 0-3.2 10c.7.5 1.2 1.3 1.2 2.2v.3h4v-.3c0-.9.5-1.7 1.2-2.2A5.5 5.5 0 0 0 12 3.5Z" />
+    <path d="M12 1v.01M4.5 4.5l.8.8M19.5 4.5l-.8.8M2 11h1M21 11h1" />
+  </Svg>
+)
+export const BellIcon = (p) => (
+  <Svg {...p}>
+    <path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15Z" /><path d="M10 20.5a2 2 0 0 0 4 0" />
+  </Svg>
+)
+/** A simple line portrait in a soft round badge (an original drawing, no photo). `kind`: 'woman' or 'person'. */
+export const AvatarBadge = ({ kind = 'woman', size = 44 }) => (
+  <svg viewBox="0 0 44 44" width={size} height={size} aria-hidden="true" className="shrink-0">
+    <circle cx="22" cy="22" r="21" fill="var(--c-avatar-bg)" />
+    <g fill="none" stroke="var(--c-avatar-ink)" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+      {kind === 'woman' ? (
+        <>
+          <path d="M13.5 26c-1.6-3-2-6.4-.6-9.6 1.6-3.7 5.2-5.6 9.1-5.6s7.5 1.9 9.1 5.6c1.4 3.2 1 6.6-.6 9.6" />
+          <path d="M15.5 21.5c2.6-.4 5.4-2 6.9-4.4 1.2 2.3 3.6 4 6.1 4.4" />
+          <path d="M15.6 21.4c0 4.6 2.8 8.2 6.4 8.2s6.4-3.6 6.4-8.2" />
+          <path d="M19.4 22.6h.01M24.6 22.6h.01" strokeWidth="2.4" /><path d="M20.3 26.2c1 .8 2.4.8 3.4 0" />
+          <path d="M14 36.5c1.5-3.3 4.4-5.2 8-5.2s6.5 1.9 8 5.2" />
+        </>
+      ) : (
+        <>
+          <circle cx="22" cy="18.5" r="6" /><path d="M12.5 35.5c1.7-4.6 5.2-7 9.5-7s7.8 2.4 9.5 7" />
+        </>
+      )}
+    </g>
+  </svg>
+)

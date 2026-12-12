@@ -108,7 +108,7 @@ export default function HistoryView({ readings, now, onOpenReading, reactions = 
             <div className="mt-2 grid grid-cols-3 gap-2">
               {[['Lowest', lowest.sys, lowest.dia], ['Average', checkAvg(list, 'sys'), checkAvg(list, 'dia')], ['Highest', highest.sys, highest.dia]].map(([l, a, b]) => (
                 <div key={l} className="card-solid rounded-2xl bg-card px-1 py-2 elev">
-                  <span className="block whitespace-nowrap text-[min(0.875rem,3.7vw)] font-bold text-ink-soft">{l}</span>
+                  <span className="stat-label block whitespace-nowrap text-[min(0.875rem,3.7vw)] font-bold text-ink-soft">{l}</span>
                   <span className="block whitespace-nowrap text-[min(1.5rem,5.2vw)] font-extrabold tabular-nums">{a}/{b}</span>
                 </div>
               ))}

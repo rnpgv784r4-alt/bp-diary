@@ -3,6 +3,18 @@ import { useStoredState } from './storage.js'
 import { SCENES, sceneAt } from './scene.js'
 
 export const THEME_KEY = 'bpdiary.theme' // 'system' | 'light' | 'dark'
+export const LOOK_KEY = 'bpdiary.look' // 'nature' | 'rose' | 'slate' (this phone only, like Day/Night)
+
+/** The app's style (Lee, Dec 12): Nature = the watercolor paintings; Rose and Slate = a plain, high-contrast
+ *  layout with no paintings, for someone who would rather not have nature (warm rose, or cool slate blue).
+ *  Same information and tabs in every style; only the look and Today's order change. */
+export const LOOKS = [
+  { v: 'nature', label: 'Sky paintings', note: 'Soft scenes that change with the time of day' },
+  { v: 'rose', label: 'Simple lavender', note: 'Plain and extra clear, cream and soft lavender' },
+  { v: 'slate', label: 'Simple blue', note: 'Plain and extra clear, cool gray and blue' },
+]
+// The page color of each simple style, for the phone's status bar
+export const LOOK_TOP = { rose: { light: '#fbf3ea', dark: '#121212' }, slate: { light: '#f2f4f6', dark: '#0f1318' } }
 
 /** Day / Night mode. Automatic (the default) follows the sky: Night from late dusk until sunrise. */
 export function useTheme() {
@@ -18,11 +30,18 @@ export function useTheme() {
   }, [])
 
   const dark = pref === 'system' ? nightSky : pref === 'dark'
+  const [look, setLook] = useStoredState(LOOK_KEY, (stored) => (LOOKS.some((l) => l.v === stored) ? stored : 'nature'))
+
+  useEffect(() => {
+    // On <html> so sheets and pop-ups (drawn straight into <body>) get the same colors
+    if (look === 'nature') delete document.documentElement.dataset.look
+    else document.documentElement.dataset.look = look
+  }, [look])
 
   useEffect(() => {
     document.documentElement.classList.toggle('dark', dark)
     // The status-bar colour (theme-color) is set in App.jsx from the painting's sky; setting it here too overwrote it (Dec 11)
   }, [dark])
 
-  return { dark, pref, setPref, toggle: () => setPref(dark ? 'light' : 'dark') }
+  return { dark, pref, setPref, toggle: () => setPref(dark ? 'light' : 'dark'), look, setLook, simple: look !== 'nature' }
 }

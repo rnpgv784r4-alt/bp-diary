@@ -1,7 +1,8 @@
 import { MoonIcon, SunIcon } from './Icons.jsx'
 import { card } from './ui.js'
+import LookPicker from './LookPicker.jsx'
 
-/** Day / Night / Automatic picker (Me tab). */
+/** Day / Night / Automatic picker, and the style (Nature, Rose, Slate) (Me tab). */
 export default function Appearance({ theme }) {
   return (
     <div className={`${card} mb-5`}>
@@ -24,6 +25,10 @@ export default function Appearance({ theme }) {
         })}
       </div>
       {theme.pref === 'system' && <p className="mb-0 mt-3 text-base text-ink-soft">Day while it&rsquo;s light out, Night after dusk.</p>}
+      {/* Style (Lee, Dec 12): nature paintings, or a simple bold layout for someone who'd rather not have them */}
+      <h3 className="mb-1 mt-5 text-lg font-extrabold">Choose your look</h3>
+      <p className="mb-3 mt-0 text-base text-ink-soft">Your readings and settings stay just as they are.</p>
+      <LookPicker theme={theme} />
     </div>
   )
 }
