@@ -18,8 +18,9 @@ const base = import.meta.env.BASE_URL || './'
 
 const SCENES = {
   day: {
-    img: 'fishing-day.webp',
+    img: 'fishing-day-2.webp', // the painting with its upper clouds washed soft, so the lifted clouds above can drift freely
     sky: 640, // the painting's own sky (down to here) drifts, in two layers
+    top: 560, // the big watercolor clouds at the top, lifted off whole: they drift clearly (Lee, Dec 12)
     // [image, top y, width %, seconds per pass, start offset (s), opacity]
     clouds: [['day-1', 170, 36, 120, -30, 0.75], ['day-2', 300, 30, 150, -90, 0.6], ['day-3', 420, 26, 190, -40, 0.45]],
     // Open water, as [top, bottom, [[left, right], ...]]: everywhere except the dock and the boat (the poles sit on their own layer above it)
@@ -172,10 +173,12 @@ export default function FishingScene({ night }) {
         <img src={`${base}scenes/${S.img}`} alt="" className="fish-img" decoding="async" />
         {/* The painted clouds themselves drift (Lee, Dec 12): the sky, lifted off the painting in two layers that fade out
             before the mountains, the pines, the moon and the paper edge. The upper sky moves a little more than the lower. */}
-        {['lo', 'hi'].map((part) => (
+        {(S.top ? ['lo'] : ['lo', 'hi']).map((part) => (
           <span key={part} className={`fish-sky ${part}`} style={{ height: `${(S.sky / H) * 100}%`,
             backgroundImage: `url(${base}scenes/fish-sky-${night ? 'night' : 'day'}-${part}.webp)` }} />
         ))}
+        {S.top && <span className="fish-sky top" style={{ height: `${(S.top / H) * 100}%`,
+          backgroundImage: `url(${base}scenes/fish-sky-day-top.webp)` }} />}
 
         {/* The water: thin strips of the painting itself sway sideways, so every reflection on the lake ripples.
             Two motions per strip: a slow swell that rolls down toward the shore, and a smaller one with its own speed,
