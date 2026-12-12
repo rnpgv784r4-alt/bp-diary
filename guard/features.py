@@ -348,7 +348,7 @@ CHECKS = [
     ('Print on phones goes through the share sheet (Print is in it) (Lee, Dec 12)', C + 'DoctorReport.jsx', "toast('In the menu that opens, choose Print.')"),
     ('Report for the doctor (Share menu) opens Doctor at the PDF buttons', 'App.jsx', 'setDocJump((n) => n + 1); setTab(\'doctor\')'),
     ('Fishing trip look: Lee watercolor lake, day and night', C + 'FishingScene.jsx', "img: 'fishing-night.webp'"),
-    ('Fishing trip: drifting clouds, stars, lantern, fish, loons, eagle, geese, bat, fireflies', 'index.css', '@keyframes fish-arc {'),
+    ('Fishing trip: drifting clouds, stars, lantern, loons, eagle, geese, bat, fireflies', 'index.css', '@keyframes fish-paddle'),
     ('Fishing trip: Blood pressure card and greeting (Lee video 3)', C + 'TodayView.jsx', 'function FishingReading({'),
     ('Fishing trip in Choose your look', 'lib/theme.js', "{ v: 'fishing', label: 'Fishing trip'"),
     ('Meals: recipes in a sideways carousel (every look)', C + 'EatWell.jsx', 'data-testid="recipe-carousel"'),

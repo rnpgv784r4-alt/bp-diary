@@ -33,7 +33,6 @@ const SCENES = {
     glints: [[150, 905], [210, 930], [175, 960], [255, 985], [140, 1010], [230, 1040], [300, 950], [190, 1070]], // the sunrise on the water
     lantern: [176, 1140, 0.55],
     windows: [],
-    fish: [[520, 1000, 0], [300, 1350, 9]],
     loons: [[260, 905, 0], [420, 935, -50]],
   },
   night: {
@@ -49,7 +48,6 @@ const SCENES = {
     glints: [[470, 860], [500, 895], [455, 930], [520, 965], [480, 1000], [445, 1045], [510, 1080], [470, 1300], [500, 1330], [455, 1290]], // the moon path
     lantern: [172, 1060, 1],
     windows: [[753, 733], [808, 738]],
-    fish: [[540, 1010, 2], [330, 1300, 11]],
     loons: [[470, 905, -20]],
   },
 }
@@ -82,13 +80,6 @@ function waterStrips(S) {
 const REEDS = [[0, 300, 5.2, 0], [240, 540, 6.1, -2.3], [480, 760, 4.7, -1.1]]
 const FLIES = [[90, 1250], [160, 1330], [240, 1290], [310, 1390], [140, 1440], [380, 1330], [60, 1380], [270, 1470], [430, 1420], [200, 1210]]
 
-function Fish() {
-  return (
-    <svg viewBox="0 0 40 16" className="block w-full" aria-hidden="true">
-      <path d="M2 8c6-6 18-7 26-2l9-5-3 7 3 7-9-5C20 15 8 14 2 8Z" fill="currentColor" />
-    </svg>
-  )
-}
 function Loon() {
   return (
     <svg viewBox="0 0 60 22" className="block w-full" aria-hidden="true">
@@ -236,14 +227,6 @@ export default function FishingScene({ night }) {
         {/* The lantern on the dock, and the cabin windows at night: a soft, uneven flicker */}
         <span className="fish-glow lantern" style={{ ...at(S.lantern[0], S.lantern[1]), '--g': S.lantern[2] }} />
         {S.windows.map(([x, y], i) => <span key={i} className="fish-glow window" style={{ ...at(x, y), animationDelay: `${-i * 1.7}s` }} />)}
-
-        {/* Now and then a fish jumps, with rings on the water where it leaves and lands */}
-        {S.fish.map(([x, y, d], i) => (
-          <div key={i} className="fish-spot" style={{ ...at(x, y), '--d': `${d}s` }}>
-            <span className="fish-ring a" /><span className="fish-ring b" />
-            <div className="fish-jump"><Fish /></div>
-          </div>
-        ))}
 
         {/* The reeds sway in the breeze, three clumps each in its own rhythm, bending from the roots */}
         {REEDS.map(([x0, x1, t, d], i) => (

@@ -675,24 +675,6 @@ html.dark[data-look='slate'], html.dark[data-look='slate'] .scene-root {
 .fish-bob { animation: fish-bob 4.5s ease-in-out infinite; }
 @keyframes fish-paddle { from { transform: translate3d(0, 0, 0); } to { transform: translate3d(260%, 0, 0); } }
 @keyframes fish-bob { 0%, 100% { transform: translateY(0) rotate(0); } 50% { transform: translateY(6%) rotate(-1.5deg); } }
-/* a fish jumps (about 1.5 s of every 17 s) with rings where it leaves and where it lands */
-.fish-spot { position: absolute; width: 4.2%; aspect-ratio: 1; margin: -2.1% 0 0 -2.1%; }
-.fish-jump { position: absolute; left: 0; top: 0; width: 100%; color: rgb(52 66 72 / .9); opacity: 0;
-  animation: fish-arc 17s linear var(--d) infinite both; }
-.is-night .fish-jump { color: rgb(190 205 225 / .85); }
-@keyframes fish-arc {
-  0% { transform: translate(-70%, 40%) rotate(-55deg); opacity: 0; }
-  1% { opacity: 1; }
-  4% { transform: translate(0, -110%) rotate(0deg); }
-  8% { transform: translate(70%, 40%) rotate(60deg); opacity: 1; }
-  8.6%, 100% { transform: translate(70%, 40%) rotate(60deg); opacity: 0; } }
-.fish-ring { position: absolute; left: 50%; top: 70%; width: 140%; aspect-ratio: 3 / 1; border-radius: 50%; border: 1.5px solid rgb(255 255 255 / .75);
-  transform: translate(-50%, -50%) scale(.2); opacity: 0; animation: fish-ring 17s ease-out var(--d) infinite both; }
-.is-night .fish-ring { border-color: rgb(210 225 245 / .6); }
-.fish-ring.a { margin-left: -60%; }
-.fish-ring.b { margin-left: 60%; animation-name: fish-ring-b; }
-@keyframes fish-ring { 0% { transform: translate(-50%, -50%) scale(.2); opacity: .9; } 14% { transform: translate(-50%, -50%) scale(2.6); opacity: 0; } 100% { opacity: 0; } }
-@keyframes fish-ring-b { 0%, 7.6% { transform: translate(-50%, -50%) scale(.2); opacity: 0; } 8% { opacity: .9; } 24% { transform: translate(-50%, -50%) scale(3); opacity: 0; } 100% { opacity: 0; } }
 /* fireflies by the reeds: wander a little and blink */
 .fish-fly { position: absolute; width: 4px; height: 4px; margin: -2px; border-radius: 50%; background: #f4ff9c;
   box-shadow: 0 0 8px 3px rgb(220 255 120 / .55); opacity: 0;
@@ -729,7 +711,7 @@ html.dark[data-look='slate'], html.dark[data-look='slate'] .scene-root {
 @media (prefers-reduced-motion: reduce) {
   .fish-scene * { animation: none !important; }
   .fish-cloud { opacity: var(--o); } .fish-star { opacity: .8; }
-  .fish-track, .fish-jump, .fish-ring, .fish-fly, .fish-glint { display: none; } }
+  .fish-track, .fish-fly, .fish-glint { display: none; } }
 
 /* Fishing trip colors: white paper and forest green by day (as in Lee's video), deep blue with a lighter green at night.
    Cards sit nearly solid on the painting so the numbers stay crisp. */
@@ -775,7 +757,7 @@ html[data-look='fishing'] .look-simple .fish-status { border: 0; }
 @media (prefers-reduced-motion: reduce) { .today-reveal { animation: none; } }
 /* Fishing trip: Today opens on the painting in full color; the soft paper veil that keeps words readable fades in
    together with the cards (Lee, Dec 12: "start with the painting a little more vibrant and then fade to this look") */
-body:has(.today-reveal) .fish-scene::after { animation: fish-veil-in 2.6s cubic-bezier(.45, 0, .25, 1) .7s both; }
+body:has(.today-reveal) .fish-scene::after { animation: fish-veil-in 2.4s cubic-bezier(.45, 0, .25, 1) 2.3s both; } /* starts as the words are nearly in, not with them (Lee) */
 @keyframes fish-veil-in { from { opacity: 0; } to { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { body:has(.today-reveal) .fish-scene::after { animation: none; } }
 
