@@ -41,22 +41,11 @@ function dayAndTime(r) {
 /* The green check lands like a drop of water (Lee, Dec 11; refined as a senior-UI pass):
    a small drop falls, the rings spread out from where it lands (soft, blurred, behind the words, each one
    later, wider and fainter), and the check rises out of the middle and settles. About 1.4 seconds.
-   It plays when it's earned: once a day, the first time Today opens after both readings are in.
-   Lee asked to see it every time on Dec 11 itself, so until the end of that day it plays on every open.
+   It plays every time Today opens once both of the day's readings are in, for the rest of that day (Lee, Dec 12).
    Nothing moves with Reduce Motion. */
-const CHECK_KEY = 'bpdiary.doneCheckPlayed'
-const EVERY_OPEN_UNTIL = '2026-12-11'
 function useDoneAnim(play) {
-  const [anim] = useState(() => {
-    if (!play) return false
-    const today = dayKey(new Date())
-    if (today <= EVERY_OPEN_UNTIL) return true
-    try {
-      if (localStorage.getItem(CHECK_KEY) === today) return false
-      localStorage.setItem(CHECK_KEY, today)
-    } catch { /* private mode: just play it */ }
-    return true
-  })
+  // Every open of Today, all day, once both readings are in (Lee, Dec 12: "not just once")
+  const [anim] = useState(() => !!play)
   return anim
 }
 
