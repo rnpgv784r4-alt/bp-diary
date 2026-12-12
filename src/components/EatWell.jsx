@@ -769,48 +769,69 @@ function MealsHome({ settings, setSettings, readOnly, who, creds, toast, meds, r
   )
 }
 
+/** Recipes in an opened category, as a sideways carousel of big photo cards (Lee, Dec 12, from his video; every look).
+ *  The next card peeks in from the right so it's clear there are more, and a line above says how many and to swipe.
+ *  Cards snap into place; each card still opens the recipe, and ☆ keeps it. */
 function RecipeList({ list, onOpen, badge, isFav, onStar, newWeek, suggestedBy, starWord = 'Add to Favorites' }) {
   const photos = useContext(PhotoCtx)
+  const [at, setAt] = useState(0)
   if (!list.length) return null
+  const many = list.length > 1
+  const onScroll = (e) => {
+    const el = e.currentTarget, first = el.firstElementChild
+    if (first) setAt(Math.min(list.length - 1, Math.round(el.scrollLeft / (first.offsetWidth + 12))))
+  }
   return (
-    <ul className="m-0 list-none space-y-3 p-0">
-      {list.map((r) => {
-        const fav = !!isFav?.(r)
-        const tag = badge || (newWeek && r.week === newWeek ? 'New this week' : '')
-        return (
-          <li key={r.id} className="overflow-hidden rounded-3xl border border-line bg-card elev">
-            <button type="button" onClick={() => onOpen(r)}
-              className="block w-full text-left transition active:scale-[.98]">
-              {/* Photo across the top, text below, so big text never gets squeezed. */}
-              {photos[r.id]?.src && (
-                <img src={photos[r.id].src} alt="" loading="lazy" decoding="async" data-testid="recipe-thumb"
-                  className="block aspect-[16/9] w-full bg-line object-cover" onError={(e) => { e.currentTarget.style.display = 'none' }} />
-              )}
-              <span className="flex w-full items-center gap-3 p-4">
-              <span className="min-w-0 flex-1">
-                {tag && <span className="mb-1 block text-base font-extrabold text-brand-ink">{tag}</span>}
-                <span className="block text-xl font-extrabold [overflow-wrap:anywhere]">{r.title}</span>
-                <span className="mt-1 block text-lg text-ink-soft">
-                  About {r.sodiumMg} mg sodium{r.carbsG != null && ` · ${r.carbsG} g carbs`} · {r.minutes} min
+    <div data-testid="recipe-carousel">
+      {many && (
+        <p className="m-0 mb-2 flex items-center justify-between gap-2 whitespace-nowrap px-1 text-[min(1rem,4.4vw)] font-semibold text-ink-soft">
+          <span>{at + 1} of {list.length}</span>
+          <span aria-hidden="true">Swipe for more →</span>
+        </p>
+      )}
+      <ul className={`recipe-rail m-0 flex list-none gap-3 p-0 ${many ? '-mx-3 snap-x snap-mandatory overflow-x-auto scroll-px-3 px-3 pb-2' : ''}`}
+        onScroll={many ? onScroll : undefined} aria-label={`${list.length} recipes`}>
+        {list.map((r) => {
+          const fav = !!isFav?.(r)
+          const tag = badge || (newWeek && r.week === newWeek ? 'New this week' : '')
+          return (
+            <li key={r.id} className={`flex flex-col overflow-hidden rounded-3xl border border-line bg-card elev ${many ? 'w-[84%] max-w-[22rem] shrink-0 snap-start' : 'w-full'}`}>
+              <button type="button" onClick={() => onOpen(r)}
+                className="flex w-full flex-1 flex-col text-left transition active:scale-[.98]">
+                {/* Big photo across the top, text below, so big text never gets squeezed. */}
+                {photos[r.id]?.src ? (
+                  <img src={photos[r.id].src} alt="" loading="lazy" decoding="async" data-testid="recipe-thumb"
+                    className="block aspect-[4/3] w-full bg-line object-cover" onError={(e) => { e.currentTarget.style.display = 'none' }} />
+                ) : <span className="flex aspect-[4/3] w-full items-center justify-center bg-sunk text-5xl" aria-hidden="true">🍽️</span>}
+                <span className="flex w-full flex-1 flex-col p-4">
+                  {tag && <span className="mb-1 block text-base font-extrabold text-brand-ink">{tag}</span>}
+                  <span className="block text-xl font-extrabold leading-snug [overflow-wrap:anywhere]">{r.title}</span>
+                  <span className="mt-1 block text-lg text-ink-soft">
+                    About {r.sodiumMg} mg sodium{r.carbsG != null && ` · ${r.carbsG} g carbs`} · {r.minutes} min
+                  </span>
+                  {!onStar && fav && <span className="mt-1 block text-lg font-bold text-star">★ Favorite</span>}
+                  {suggestedBy?.(r) && <span className="mt-1 block text-lg font-bold text-sage-ink" data-testid="suggested-by">💜 {suggestedBy(r)}</span>}
+                  {/* As in the video: a clear "View recipe" button on every card */}
+                  <span className="mt-auto pt-3">
+                    <span className="inline-flex min-h-12 items-center gap-1.5 rounded-xl border-2 border-brand-ink px-4 text-lg font-bold text-brand-ink">
+                      View recipe <ChevronIcon size={20} />
+                    </span>
+                  </span>
                 </span>
-                {!onStar && fav && <span className="mt-1 block text-lg font-bold text-star">★ Favorite</span>}
-                {suggestedBy?.(r) && <span className="mt-1 block text-lg font-bold text-sage-ink" data-testid="suggested-by">💜 {suggestedBy(r)}</span>}
-              </span>
-              <ChevronIcon size={24} />
-              </span>
-            </button>
-            {onStar && (
-              <button type="button" onClick={() => onStar(r)} aria-pressed={fav}
-                aria-label={fav ? `Take ${r.title} out of Favorites` : `Add ${r.title} to Favorites`}
-                className={`flex min-h-12 w-full items-center gap-2 border-0 border-t-2 border-solid px-4 text-left text-lg font-bold ${fav ? 'border-[#f3d08a] bg-[#fff4d6] text-[#8a3d05]' : 'border-line text-ink-soft'}`}>
-                <span aria-hidden="true" className={`text-2xl ${fav ? 'text-star' : ''}`}>{fav ? '★' : '☆'}</span>
-                {fav ? 'Favorite' : starWord}
               </button>
-            )}
-          </li>
-        )
-      })}
-    </ul>
+              {onStar && (
+                <button type="button" onClick={() => onStar(r)} aria-pressed={fav}
+                  aria-label={fav ? `Take ${r.title} out of Favorites` : `Add ${r.title} to Favorites`}
+                  className={`flex min-h-12 w-full items-center gap-2 border-0 border-t-2 border-solid px-4 text-left text-lg font-bold ${fav ? 'border-[#f3d08a] bg-[#fff4d6] text-[#8a3d05]' : 'border-line text-ink-soft'}`}>
+                  <span aria-hidden="true" className={`text-2xl ${fav ? 'text-star' : ''}`}>{fav ? '★' : '☆'}</span>
+                  {fav ? 'Favorite' : starWord}
+                </button>
+              )}
+            </li>
+          )
+        })}
+      </ul>
+    </div>
   )
 }
 

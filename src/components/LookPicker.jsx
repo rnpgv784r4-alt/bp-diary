@@ -3,6 +3,9 @@ import { LOOKS } from '../lib/theme.js'
 
 /** A tiny picture of each style: sky painting, or the plain cream/rose and gray/blue screens. */
 function Swatch({ v }) {
+  if (v === 'fishing') {
+    return <img src={`${import.meta.env.BASE_URL || './'}scenes/fishing-thumb.webp`} alt="" width="56" height="40" className="h-10 w-14 shrink-0 rounded-xl object-cover" />
+  }
   if (v === 'nature') {
     return (
       <svg viewBox="0 0 56 40" width="56" height="40" aria-hidden="true" className="h-10 w-14 shrink-0 rounded-xl">

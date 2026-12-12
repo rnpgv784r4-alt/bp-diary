@@ -3,7 +3,7 @@ import { useStoredState } from './storage.js'
 import { SCENES, sceneAt } from './scene.js'
 
 export const THEME_KEY = 'bpdiary.theme' // 'system' | 'light' | 'dark'
-export const LOOK_KEY = 'bpdiary.look' // 'nature' | 'rose' | 'slate' (this phone only, like Day/Night)
+export const LOOK_KEY = 'bpdiary.look' // 'nature' | 'rose' | 'slate' | 'fishing' (this phone only, like Day/Night)
 
 /** The app's style (Lee, Dec 12): Nature = the watercolor paintings; Rose and Slate = a plain, high-contrast
  *  layout with no paintings, for someone who would rather not have nature (warm rose, or cool slate blue).
@@ -12,9 +12,10 @@ export const LOOKS = [
   { v: 'nature', label: 'Sky paintings', note: 'Soft scenes that change with the time of day' },
   { v: 'rose', label: 'Simple lavender', note: 'Plain and extra clear, cream and soft lavender' },
   { v: 'slate', label: 'Simple blue', note: 'Plain and extra clear, white and navy blue' },
+  { v: 'fishing', label: 'Fishing trip', note: 'A watercolor lake with a dock and a rowboat' },
 ]
 // The page color of each simple style, for the phone's status bar
-export const LOOK_TOP = { rose: { light: '#fbf3ea', dark: '#121212' }, slate: { light: '#f2f4f6', dark: '#0f1318' } }
+export const LOOK_TOP = { rose: { light: '#fbf5f0', dark: '#241c35' }, slate: { light: '#f5f6f8', dark: '#0b1631' }, fishing: { light: '#fdfdfd', dark: '#91a6bc' } }
 
 /** Day / Night mode. Automatic (the default) follows the sky: Night from late dusk until sunrise. */
 export function useTheme() {

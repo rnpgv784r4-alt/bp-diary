@@ -11,6 +11,7 @@ import Header from './components/Header.jsx'
 import { MusicCard, useMusic } from './components/Music.jsx'
 import HistoryView from './components/HistoryView.jsx'
 import TodayView from './components/TodayView.jsx'
+import FishingScene from './components/FishingScene.jsx'
 import AboutTracker from './components/AboutTracker.jsx'
 import AppearanceSheet from './components/AppearanceSheet.jsx'
 import ShareSheet from './components/ShareSheet.jsx'
@@ -95,6 +96,26 @@ function Diary({ profile, theme, onProfiles, onStopFollowing }) {
     } })
 
   const [tab, setTab] = useState('today')
+  // iPhone bug (Lee, Dec 12: "the tabs get stuck like this every once in a while"): after the keyboard closes, iOS
+  // sometimes keeps the shorter screen, so the tab bar sits where the keyboard's top edge was. Nudging the scroll
+  // position makes the phone measure the full screen again. Runs after typing, after the app comes back, and on tab changes.
+  useEffect(() => {
+    let t
+    const unstick = () => { clearTimeout(t); t = setTimeout(() => { const y = window.scrollY; window.scrollTo(window.scrollX, y + 1); window.scrollTo(window.scrollX, y) }, 120) }
+    const onFocusOut = (e) => { if (e.target?.matches?.('input, textarea, select, [contenteditable]')) unstick() }
+    const vv = window.visualViewport
+    const onVV = () => { if (vv && vv.height >= window.innerHeight - 2) unstick() } // keyboard has gone
+    document.addEventListener('focusout', onFocusOut)
+    vv?.addEventListener('resize', onVV)
+    window.addEventListener('orientationchange', unstick)
+    window.addEventListener('pageshow', unstick)
+    const onVis = () => { if (!document.hidden) unstick() }
+    document.addEventListener('visibilitychange', onVis)
+    return () => {
+      clearTimeout(t); document.removeEventListener('focusout', onFocusOut); vv?.removeEventListener('resize', onVV)
+      window.removeEventListener('orientationchange', unstick); window.removeEventListener('pageshow', unstick); document.removeEventListener('visibilitychange', onVis)
+    }
+  }, [])
   const [docJump, setDocJump] = useState(0) // > 0: open Doctor at the PDF buttons (from Today's Share menu)
   const skyKey = useScene() // the watercolor painting for this time of day
   const pinnedScene = typeof location !== 'undefined' && new URLSearchParams(location.search).has('scene')
@@ -468,6 +489,7 @@ function Diary({ profile, theme, onProfiles, onStopFollowing }) {
       {/* Rose / Slate (simple styles): no painting, no scene colors; the colors come from html[data-look] */}
       <div className={`scene-root relative min-h-dvh bg-paper print:hidden ${theme.simple ? 'look-simple' : `scene-${sceneKey} ${SCENES[sceneKey].dark ? 'scene-dark' : ''}`}`}>
         {!theme.simple && <Scenery scene={sceneKey} tall={tab === 'today' && !screen} />}
+        {theme.look === 'fishing' && <FishingScene night={theme.dark} />}
         <Header name={settings.name} onProfiles={onProfiles} dark={theme.dark} plain={theme.simple} look={theme.look}
           onReminders={theme.simple && !readOnly && tab === 'today' && !screen ? () => setScreen({ type: 'reminders' }) : undefined}
           onAppearance={() => setSheet({ type: 'appearance' })}
@@ -477,7 +499,7 @@ function Diary({ profile, theme, onProfiles, onStopFollowing }) {
         <main className={`relative z-10 mx-auto max-w-xl px-4 pb-[calc(8rem+env(safe-area-inset-bottom)*0.5)] ${tab === 'today' && !screen ? 'pt-2' : theme.simple ? 'pt-1' : 'main-below-art'}`}>
           {/* Simple styles: a big plain page title on every tab (the screen reader title is already in each page) */}
           {theme.simple && !screen && tab !== 'today' && (
-            <div aria-hidden="true" className="mb-4 px-1">
+            <div aria-hidden="true" className={`mb-4 px-1 ${theme.look === 'fishing' ? 'text-center' : ''}`}>
               <p className="look-title m-0 font-extrabold leading-tight">{TABS.find((t) => t.id === tab)?.label}</p>
               {/* Simple blue: a short line under each title, as in Lee's second video */}
               {theme.look === 'slate' && <p className="m-0 mt-0.5 text-lg text-ink-soft">{SLATE_SUB[tab]}</p>}

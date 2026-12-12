@@ -472,16 +472,16 @@ html:not(.dark) .avatar { background: var(--c-ink); color: #fff; }
 .scene-dark .done-ring, .dark .done-ring { color: color-mix(in srgb, var(--c-done) 72%, #fff); }
 .done-drop { position: absolute; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px 0 0 -3px; border-radius: 50% 50% 50% 50% / 60% 60% 40% 40%;
   background: currentColor; opacity: 0; }
-.done-check-play .done-drop { animation: done-drop .3s cubic-bezier(.55, 0, 1, .45) both; }
+.done-check-play .done-drop { animation: done-drop .3s cubic-bezier(.55, 0, 1, .45) var(--done-shift, 0s) both; }
 .done-check-play .done-ring { animation: done-ring 1.25s cubic-bezier(.15, .6, .35, 1) both; }
-.done-check-play .done-ring:nth-child(1) { animation-delay: .28s; --rs: 3.6; --ro: .9; }
-.done-check-play .done-ring:nth-child(2) { animation-delay: .42s; --rs: 4.6; --ro: .65; animation-duration: 1.35s; }
-.done-check-play .done-ring:nth-child(3) { animation-delay: .58s; --rs: 5.6; --ro: .42; animation-duration: 1.45s; }
-.done-check-play .done-ring:nth-child(4) { animation-delay: .74s; --rs: 10; --ro: .7; --rmid: .65; --rb: 1px; animation-duration: 1.7s; }
-.done-check-play .done-ring:nth-child(5) { animation-delay: .92s; --rs: 17; --ro: .62; --rmid: .7; --rb: .8px; animation-duration: 1.95s; }
-.done-check-play .done-ring:nth-child(6) { animation-delay: 1.1s; --rs: 26; --ro: .55; --rmid: .75; --rb: .6px; animation-duration: 2.2s; }
-.done-check-play .done-tick { animation: done-rise .7s .3s cubic-bezier(.34, 1.56, .64, 1) both; }
-.done-check-play .done-tick path { stroke-dasharray: 1; stroke-dashoffset: 1; animation: done-draw .45s .42s cubic-bezier(.65, 0, .35, 1) forwards; }
+.done-check-play .done-ring:nth-child(1) { animation-delay: calc(.28s + var(--done-shift, 0s)); --rs: 3.6; --ro: .9; }
+.done-check-play .done-ring:nth-child(2) { animation-delay: calc(.42s + var(--done-shift, 0s)); --rs: 4.6; --ro: .65; animation-duration: 1.35s; }
+.done-check-play .done-ring:nth-child(3) { animation-delay: calc(.58s + var(--done-shift, 0s)); --rs: 5.6; --ro: .42; animation-duration: 1.45s; }
+.done-check-play .done-ring:nth-child(4) { animation-delay: calc(.74s + var(--done-shift, 0s)); --rs: 10; --ro: .7; --rmid: .65; --rb: 1px; animation-duration: 1.7s; }
+.done-check-play .done-ring:nth-child(5) { animation-delay: calc(.92s + var(--done-shift, 0s)); --rs: 17; --ro: .62; --rmid: .7; --rb: .8px; animation-duration: 1.95s; }
+.done-check-play .done-ring:nth-child(6) { animation-delay: calc(1.1s + var(--done-shift, 0s)); --rs: 26; --ro: .55; --rmid: .75; --rb: .6px; animation-duration: 2.2s; }
+.done-check-play .done-tick { animation: done-rise .7s calc(.3s + var(--done-shift, 0s)) cubic-bezier(.34, 1.56, .64, 1) both; }
+.done-check-play .done-tick path { stroke-dasharray: 1; stroke-dashoffset: 1; animation: done-draw .45s calc(.42s + var(--done-shift, 0s)) cubic-bezier(.65, 0, .35, 1) forwards; }
 @keyframes done-drop { 0% { opacity: 0; transform: translateY(-14px) scale(.8, 1.1); } 25% { opacity: 1; } 88% { opacity: 1; transform: translateY(0) scale(1.15, .75); } 100% { opacity: 0; transform: translateY(0) scale(1.6, .3); } }
 @keyframes done-ring {
   0% { opacity: 0; transform: rotate(var(--tilt, 20deg)) scale(.3); filter: blur(0); }
@@ -614,3 +614,157 @@ html.dark[data-look='slate'], html.dark[data-look='slate'] .scene-root {
 /* Nature: the Today tiles are see-through glass like the cards (Lee, Dec 12) */
 .tile-glass { background-color: color-mix(in srgb, var(--c-card) 62%, transparent); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
 .dark .tile-glass, .scene-dark .tile-glass { background-color: color-mix(in srgb, var(--c-card) 72%, transparent); border-color: rgb(255 255 255 / .16); }
+
+/* ===== Fishing trip look (Lee, Dec 12): his watercolor lake, day and night, with gentle life in it ===== */
+.fish-scene { position: fixed; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; background: var(--c-paper); }
+/* The box covers the screen exactly like the painting (cover), so children use painting percentages */
+.fish-box { position: absolute; left: 50%; top: 50%; width: max(100vw, 57.143vh); aspect-ratio: 948 / 1659; transform: translate(-50%, -50%); }
+.fish-img { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.fish-cloud { position: absolute; left: 6%; aspect-ratio: 600 / 220; background-size: 100% 100%; opacity: 0; will-change: transform, opacity;
+  animation: fish-drift var(--dur) linear var(--off) infinite; }
+@keyframes fish-drift {
+  0% { transform: translate3d(0, 0, 0); opacity: 0; }
+  14% { opacity: var(--o); } 86% { opacity: var(--o); }
+  100% { transform: translate3d(var(--x1), 0, 0); opacity: 0; } }
+.fish-star { position: absolute; width: var(--s); height: var(--s); margin: calc(var(--s) / -2); border-radius: 50%; background: #fffbe8;
+  box-shadow: 0 0 6px 1px rgb(255 250 220 / .7); animation: fish-twinkle var(--t) ease-in-out var(--d) infinite; }
+@keyframes fish-twinkle { 0%, 100% { opacity: .25; } 50% { opacity: 1; } }
+/* fliers cross the sky on a full-width track */
+.fish-track { position: absolute; left: 0; width: 100%; height: 0; animation: fish-cross var(--dur) linear var(--off) infinite; }
+.fish-track.once { animation: fish-cross-once var(--dur) linear 1 both; }
+.fish-track.once.rtl { animation-name: fish-cross-once-rtl; }
+@keyframes fish-cross-once { from { transform: translate3d(-16%, 0, 0); } to { transform: translate3d(106%, 0, 0); } }
+@keyframes fish-cross-once-rtl { from { transform: translate3d(106%, 0, 0); } to { transform: translate3d(-16%, 0, 0); } }
+.fish-sky { position: absolute; left: 0; top: 0; width: 100%; background-size: 100% 100%; background-repeat: no-repeat; will-change: transform; }
+.fish-sky.hi { animation: fish-sky-hi 64s ease-in-out -20s infinite alternate; }
+.fish-sky.lo { animation: fish-sky-lo 86s ease-in-out -50s infinite alternate; }
+@keyframes fish-sky-hi { from { transform: translate3d(-3%, 0, 0); } to { transform: translate3d(3%, 0, 0); } }
+@keyframes fish-sky-lo { from { transform: translate3d(-1.4%, 0, 0); } to { transform: translate3d(1.4%, 0, 0); } }
+.fish-track.rtl { animation-name: fish-cross-rtl; }
+@keyframes fish-cross { 0% { transform: translate3d(-14%, 0, 0); } 60%, 100% { transform: translate3d(104%, 0, 0); } }
+@keyframes fish-cross-rtl { 0% { transform: translate3d(104%, 0, 0); } 70%, 100% { transform: translate3d(-16%, 0, 0); } }
+.fish-flier { position: absolute; left: 0; top: 0; aspect-ratio: 80 / 24; color: rgb(40 52 58 / .78); animation: fish-soar 9s ease-in-out infinite; }
+.fish-flier.flock { aspect-ratio: 3 / 1; color: rgb(48 58 62 / .7); }
+.fish-flier.flock span { position: absolute; display: block; }
+.is-night .fish-flier { color: rgb(12 18 32 / .85); }
+@keyframes fish-soar { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-35%); } }
+.fish-track.bat { animation-timing-function: cubic-bezier(.5, .1, .4, .9); }
+.fish-track.bat .fish-flier { aspect-ratio: 40 / 16; animation: fish-flit 1.3s ease-in-out infinite; }
+@keyframes fish-flit { 0%, 100% { transform: translateY(0); } 30% { transform: translateY(-60%); } 70% { transform: translateY(40%); } }
+.fish-glide { transform-origin: 40px 12px; transform-box: view-box; animation: fish-wing 5s ease-in-out infinite; }
+@keyframes fish-wing { 0%, 100% { transform: scaleY(1); } 50% { transform: scaleY(.8); } }
+.fish-flap { transform-origin: 20px 8px; transform-box: view-box; animation: fish-beat .9s ease-in-out infinite; }
+.fish-flap.fast { animation-duration: .22s; }
+@keyframes fish-beat { 0%, 100% { transform: scaleY(1); } 50% { transform: scaleY(-.6); } }
+/* the lantern and the cabin windows: an uneven, gentle flicker (never a pulse) */
+.fish-glow { position: absolute; border-radius: 50%; transform: translate(-50%, -50%); pointer-events: none; }
+.fish-glow.lantern { width: 22%; aspect-ratio: 1; opacity: var(--g);
+  background: radial-gradient(closest-side, rgb(255 196 92 / .55), rgb(255 170 60 / .22) 45%, transparent 100%);
+  animation: fish-flicker 3.7s steps(1, end) infinite; }
+.fish-glow.window { width: 7%; aspect-ratio: 1; background: radial-gradient(closest-side, rgb(255 200 110 / .45), transparent);
+  animation: fish-flicker 6.3s steps(1, end) infinite; }
+@keyframes fish-flicker { 0% { opacity: var(--g, 1); } 18% { opacity: calc(var(--g, 1) * .82); } 27% { opacity: var(--g, 1); }
+  52% { opacity: calc(var(--g, 1) * .9); } 61% { opacity: calc(var(--g, 1) * .76); } 70% { opacity: var(--g, 1); } 88% { opacity: calc(var(--g, 1) * .86); } }
+/* loons drift slowly along the water and bob */
+.fish-loon { position: absolute; width: 5.5%; aspect-ratio: 60 / 22; color: rgb(24 32 34 / .82); margin: -1% 0 0 -2.75%;
+  animation: fish-paddle 120s ease-in-out var(--off) infinite alternate; }
+.is-night .fish-loon { color: rgb(8 14 26 / .85); }
+.fish-bob { animation: fish-bob 4.5s ease-in-out infinite; }
+@keyframes fish-paddle { from { transform: translate3d(0, 0, 0); } to { transform: translate3d(260%, 0, 0); } }
+@keyframes fish-bob { 0%, 100% { transform: translateY(0) rotate(0); } 50% { transform: translateY(6%) rotate(-1.5deg); } }
+/* a fish jumps (about 1.5 s of every 17 s) with rings where it leaves and where it lands */
+.fish-spot { position: absolute; width: 4.2%; aspect-ratio: 1; margin: -2.1% 0 0 -2.1%; }
+.fish-jump { position: absolute; left: 0; top: 0; width: 100%; color: rgb(52 66 72 / .9); opacity: 0;
+  animation: fish-arc 17s linear var(--d) infinite both; }
+.is-night .fish-jump { color: rgb(190 205 225 / .85); }
+@keyframes fish-arc {
+  0% { transform: translate(-70%, 40%) rotate(-55deg); opacity: 0; }
+  1% { opacity: 1; }
+  4% { transform: translate(0, -110%) rotate(0deg); }
+  8% { transform: translate(70%, 40%) rotate(60deg); opacity: 1; }
+  8.6%, 100% { transform: translate(70%, 40%) rotate(60deg); opacity: 0; } }
+.fish-ring { position: absolute; left: 50%; top: 70%; width: 140%; aspect-ratio: 3 / 1; border-radius: 50%; border: 1.5px solid rgb(255 255 255 / .75);
+  transform: translate(-50%, -50%) scale(.2); opacity: 0; animation: fish-ring 17s ease-out var(--d) infinite both; }
+.is-night .fish-ring { border-color: rgb(210 225 245 / .6); }
+.fish-ring.a { margin-left: -60%; }
+.fish-ring.b { margin-left: 60%; animation-name: fish-ring-b; }
+@keyframes fish-ring { 0% { transform: translate(-50%, -50%) scale(.2); opacity: .9; } 14% { transform: translate(-50%, -50%) scale(2.6); opacity: 0; } 100% { opacity: 0; } }
+@keyframes fish-ring-b { 0%, 7.6% { transform: translate(-50%, -50%) scale(.2); opacity: 0; } 8% { opacity: .9; } 24% { transform: translate(-50%, -50%) scale(3); opacity: 0; } 100% { opacity: 0; } }
+/* fireflies by the reeds: wander a little and blink */
+.fish-fly { position: absolute; width: 4px; height: 4px; margin: -2px; border-radius: 50%; background: #f4ff9c;
+  box-shadow: 0 0 8px 3px rgb(220 255 120 / .55); opacity: 0;
+  animation: fish-blink var(--t) ease-in-out var(--d) infinite, fish-wander calc(var(--t) * 2.3) ease-in-out var(--d) infinite alternate; }
+@keyframes fish-blink { 0%, 100% { opacity: 0; } 30%, 55% { opacity: 1; } 70% { opacity: .15; } }
+@keyframes fish-wander { 0% { transform: translate(0, 0); } 50% { transform: translate(14px, -10px); } 100% { transform: translate(-8px, -22px); } }
+.fish-wave { position: absolute; overflow: visible; will-change: transform;
+  animation: fish-wave var(--t) ease-in-out var(--d) infinite alternate; }
+.fish-wave-in { position: absolute; inset: 0; background-repeat: no-repeat; will-change: transform;
+  animation: fish-wave2 var(--t2) ease-in-out var(--d2) infinite alternate; }
+@keyframes fish-wave { from { transform: translate3d(calc(var(--a) * -1), 0, 0); } to { transform: translate3d(var(--a), 0, 0); } }
+@keyframes fish-wave2 { from { transform: translate3d(calc(var(--a2) * -1), 0, 0); } to { transform: translate3d(var(--a2), 0, 0); } }
+.fish-ripples { position: absolute; overflow: hidden; opacity: var(--o); pointer-events: none; }
+.fish-ripples-in { position: absolute; left: 0; top: calc(var(--tile) * -1); width: 100%; height: calc(100% + var(--tile));
+  background-size: var(--tile) var(--tile); background-repeat: repeat; will-change: transform;
+  animation: fish-ripple-drift var(--s) linear infinite; }
+.fish-ripples-in.b { opacity: .9; background-position: 37% 61%; animation-direction: normal; animation-name: fish-ripple-drift-b; }
+@keyframes fish-ripple-drift { from { transform: translate3d(0, 0, 0); } to { transform: translate3d(0, var(--tile), 0); } }
+@keyframes fish-ripple-drift-b { from { transform: translate3d(calc(var(--tile) * .3), 0, 0); } to { transform: translate3d(calc(var(--tile) * -.7), var(--tile), 0); } }
+.fish-layer { position: absolute; background-size: 100% 100%; background-repeat: no-repeat; pointer-events: none; }
+.fish-boat { position: absolute; transform-origin: 50% 88%; will-change: transform; animation: fish-bob-boat 4.6s ease-in-out infinite; }
+.fish-boat-roll { position: absolute; inset: 0; background-size: 100% 100%; background-repeat: no-repeat; transform-origin: 50% 88%;
+  will-change: transform; animation: fish-roll 6.3s ease-in-out -1.4s infinite; }
+@keyframes fish-bob-boat { 0%, 100% { transform: translate3d(0, 0, 0); } 35% { transform: translate3d(0, 3.2%, 0); } 62% { transform: translate3d(0, -1.2%, 0); } 80% { transform: translate3d(0, 1.4%, 0); } }
+@keyframes fish-roll { 0%, 100% { transform: rotate(0deg); } 30% { transform: rotate(1.8deg); } 55% { transform: rotate(-1deg); } 78% { transform: rotate(.7deg); } }
+.fish-glint { position: absolute; width: 3.2%; height: .28%; margin: -.14% 0 0 -1.6%; border-radius: 50%; opacity: 0;
+  background: radial-gradient(closest-side, rgb(255 252 235 / .95), rgb(255 248 220 / 0)); animation: fish-glint var(--t) ease-in-out var(--d) infinite; }
+.is-day .fish-glint { background: radial-gradient(closest-side, rgb(255 236 190 / .95), rgb(255 220 160 / 0)); }
+@keyframes fish-glint { 0%, 100% { opacity: 0; transform: scaleX(.8); } 45% { opacity: 1; transform: scaleX(1.6); } 60% { opacity: .7; } }
+.fish-reeds { position: absolute; bottom: 0; background-size: 100% 100%; background-repeat: no-repeat; transform-origin: 50% 100%;
+  will-change: transform; animation: fish-sway var(--t) ease-in-out var(--d) infinite; }
+@keyframes fish-sway { 0%, 100% { transform: skewX(0deg); } 28% { transform: skewX(-1.5deg); } 52% { transform: skewX(.5deg); } 74% { transform: skewX(-.9deg); } }
+.app-hidden .fish-scene *, .app-hidden .fish-scene { animation-play-state: paused !important; }
+@media (prefers-reduced-motion: reduce) {
+  .fish-scene * { animation: none !important; }
+  .fish-cloud { opacity: var(--o); } .fish-star { opacity: .8; }
+  .fish-track, .fish-jump, .fish-ring, .fish-fly, .fish-glint { display: none; } }
+
+/* Fishing trip colors: white paper and forest green by day (as in Lee's video), deep blue with a lighter green at night.
+   Cards sit nearly solid on the painting so the numbers stay crisp. */
+html[data-look='fishing'], html[data-look='fishing'] .scene-root {
+  --c-paper: #fbfbfa; --c-card: #ffffff; --c-sunk: #eef3ee; --c-line: #dfe6df; --c-line-strong: #93a596;
+  --c-ink: #13233f; --c-ink-soft: #4a5563; --c-brand: #1f6f3a; --c-on-brand: #ffffff; --c-brand-ink: #1b6634;
+  --c-accent: #1b6634; --c-sage-ink: #1b6634; --c-field: #ffffff; --c-field-line: #93a596; --c-shadow: 20 40 30;
+  --c-sun: #c27c0e; --c-star: #c27c0e; --fish-halo: rgb(255 255 255 / .85);
+  --c-chart-top: #1f6f3a; --c-chart-bottom: #13233f;
+}
+html.dark[data-look='fishing'], html.dark[data-look='fishing'] .scene-root {
+  --c-paper: #91a6bc; --c-card: #14243a; --c-sunk: #1c2f4a; --c-line: #2c4260; --c-line-strong: #8ea0b8;
+  --c-ink: #f2f5f9; --c-ink-soft: #c6d1de; --c-brand: #86d39e; --c-on-brand: #0c2416; --c-brand-ink: #93dbaa;
+  --c-accent: #93dbaa; --c-sage-ink: #93dbaa; --c-field: #101d30; --c-field-line: #8ea0b8; --c-shadow: 0 0 0;
+  --c-sun: #f5c04a; --c-star: #f5c04a; --fish-halo: rgb(10 20 36 / .8);
+  --c-chart-top: #93dbaa; --c-chart-bottom: #b9cff0;
+}
+html[data-look='fishing'] .look-simple main .bg-card.elev, html[data-look='fishing'] .look-simple main .bg-card.rounded-3xl,
+html[data-look='fishing'] .look-simple main .rounded-2xl.bg-card { background-color: color-mix(in srgb, var(--c-card) 94%, transparent); }
+/* words written straight on the painting (titles, the header): a soft halo of paper (day) or night blue */
+.fish-on-art, html[data-look='fishing'] header .text-ink, html[data-look='fishing'] .look-title {
+  text-shadow: 0 0 10px var(--fish-halo), 0 0 3px var(--fish-halo), 0 0 1px var(--fish-halo); }
+html[data-look='fishing'] header button svg { filter: drop-shadow(0 0 3px var(--fish-halo)); }
+html[data-look='fishing'] .look-simple nav[aria-label='Main'] { background: color-mix(in srgb, var(--c-card) 96%, transparent); }
+html[data-look='fishing'] .look-simple .fish-status { border: 0; }
+/* A soft veil of paper over the middle of the painting, behind the cards, so words on it stay easy to read.
+   The sky at the top and the dock and boat at the bottom stay clear (Lee's video). */
+.fish-scene::after { content: ''; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(to bottom, transparent 0%, transparent 9%, color-mix(in srgb, var(--c-paper) 58%, transparent) 20%,
+    color-mix(in srgb, var(--c-paper) 58%, transparent) 70%, color-mix(in srgb, var(--c-paper) 20%, transparent) 86%, transparent 94%); }
+.is-night.fish-scene::after { background: linear-gradient(to bottom, transparent 0%, transparent 12%, rgb(14 26 44 / .14) 24%,
+    rgb(14 26 44 / .14) 66%, transparent 86%); } /* light: the night painting stays as bright as Lee painted it (Dec 12) */
+/* Meals carousel: swipe sideways, no scrollbar, and a sideways swipe never drags the page */
+.recipe-rail { scrollbar-width: none; overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch; }
+.recipe-rail::-webkit-scrollbar { display: none; }
+
+/* Fishing trip and Sky paintings: on Today the painting shows alone for 0.7 s, then the cards and words fade in slowly over 2.6 s,
+   gentle at both ends, so the whole thing feels calm (Lee, Dec 12: a full second was "almost too long") */
+.today-reveal { animation: today-reveal 2.6s cubic-bezier(.45, 0, .25, 1) .7s both; }
+@keyframes today-reveal { from { opacity: 0; transform: translateY(8px); filter: blur(5px); } 60% { filter: blur(.8px); } to { opacity: 1; transform: none; filter: none; } }
+@media (prefers-reduced-motion: reduce) { .today-reveal { animation: none; } }
