@@ -323,6 +323,7 @@ CHECKS = [
     ('Done line: check and words revealed along the slowing ripple front', C + 'TodayView.jsx', 'const WAVE_START = 0.5, RING_DUR = 1.3, LINE2_DUR = 0.6'),
     ('Done animation plays on every open all day (Lee, Dec 12)', C + 'TodayView.jsx', "Lee, Dec 12: \"not just once\""),
     ('Well done! continues the same wave after line 1 (Lee, Dec 12)', C + 'TodayView.jsx', "the same wave rolls on down"),
+    ('Meds: a long strength wraps inside its card, number stays with its unit (Lee, Dec 12)', C + 'MyMeds.jsx', 'const keepDoseTogether = (s)'),
     ('Evening Blessing gets the scene from App', 'App.jsx', 'scene={sceneKey}'),
     ('History: date and average share one hist-head wrapper', C + 'HistoryView.jsx', 'className="hist-head"'),
     ('Sheets: swipe down from the top to close', C + 'Sheet.jsx', 'dy > 110'),

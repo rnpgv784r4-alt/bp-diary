@@ -11,6 +11,10 @@ import { btnPrimary, btnSecondary, field } from './ui.js'
 const NOT_SHARING = 'The label reader isn’t available here. You can type the medicine in instead.'
 
 /** Doctor tab: her medicines. Scan a pill bottle, check what was read, then confirm before saving. */
+// A long strength ("5000 mcg PER SERVING") wraps inside the card instead of running off it (Lee, Dec 12),
+// but a number never splits from its unit ("5000 mcg", "20MEQ").
+const keepDoseTogether = (s) => String(s).replace(/(\d)\s+(?=[a-zA-Zµμ%])/g, '$1\u00a0')
+
 export default function MyMeds({ settings, setSettings, toast, readOnly, who, scanCreds }) {
   const list = medsOf(settings)
   const [editing, setEditing] = useState(null) // { med, scanned, unreadable, photo }
@@ -131,7 +135,7 @@ export default function MyMeds({ settings, setSettings, toast, readOnly, who, sc
           const open = openMeds.has(m.id)
           const title = (
             <span className="block text-xl font-extrabold [overflow-wrap:break-word] [hyphens:auto]">
-              {m.name || 'Name not added'}{m.strength && <> <span className="whitespace-nowrap font-bold text-ink-soft">{m.strength}</span></>}
+              {m.name || 'Name not added'}{m.strength && <> <span className="font-bold text-ink-soft">{keepDoseTogether(m.strength)}</span></>}
               {/* A "take only when high" medicine says so right under its name (Dec 11) */}
               {m.takeIfSys && <span className="mt-1 block text-base font-bold text-crisis" data-testid="med-takeif">⚠ {takeIfLine(m)}</span>}
             </span>
@@ -146,7 +150,7 @@ export default function MyMeds({ settings, setSettings, toast, readOnly, who, sc
                       {title}
                       <span className="mt-1 flex items-center gap-1 text-base font-bold text-brand-ink">
                         <span className={`inline-flex transition-transform ${open ? 'rotate-90' : ''}`} aria-hidden="true"><ChevronIcon size={18} /></span>
-                        {open ? 'Less' : 'More details'}
+                        <span className="whitespace-nowrap">{open ? 'Less' : 'More details'}</span>
                       </span>
                     </span>
                   </button>
