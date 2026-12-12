@@ -337,6 +337,8 @@ CHECKS = [
     ('Simple Today: warm closing line', C + 'TodayView.jsx', 'Small steps. Big difference.'),
     ('Rose and Slate colors on html[data-look] (sheets match)', 'index.css', "html[data-look='rose'], html[data-look='rose'] .scene-root {"),
     ('Nature Today: the same three tiles, as glass (Lee, Dec 12)', C + 'TodayView.jsx', '<SimpleTiles glass readOnly={readOnly}'),
+    ('Print on phones goes through the share sheet (Print is in it) (Lee, Dec 12)', C + 'DoctorReport.jsx', "toast('In the menu that opens, choose Print.')"),
+    ('Report for the doctor (Share menu) opens Doctor at the PDF buttons', 'App.jsx', 'setDocJump((n) => n + 1); setTab(\'doctor\')'),
     ('Evening Blessing gets the scene from App', 'App.jsx', 'scene={sceneKey}'),
     ('History: date and average share one hist-head wrapper', C + 'HistoryView.jsx', 'className="hist-head"'),
     ('Sheets: swipe down from the top to close', C + 'Sheet.jsx', 'dy > 110'),

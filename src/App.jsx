@@ -95,6 +95,7 @@ function Diary({ profile, theme, onProfiles, onStopFollowing }) {
     } })
 
   const [tab, setTab] = useState('today')
+  const [docJump, setDocJump] = useState(0) // > 0: open Doctor at the PDF buttons (from Today's Share menu)
   const skyKey = useScene() // the watercolor painting for this time of day
   const pinnedScene = typeof location !== 'undefined' && new URLSearchParams(location.search).has('scene')
   const sceneKey = pinnedScene ? skyKey : sceneForMode(skyKey, theme.pref) // Day/Night picked by hand shows a matching painting
@@ -400,7 +401,7 @@ function Diary({ profile, theme, onProfiles, onStopFollowing }) {
       picks={fam.picks} myFollowerId={fam.myFollowerId} onPick={fam.following ? fam.pickRecipe : null} onDropPick={fam.sharing ? fam.dropPick : null}
       onDoctor={() => { setTab('doctor'); window.scrollTo(0, 0) }} />
   } else if (tab === 'doctor') {
-    content = <DoctorReport readings={readings} settings={settings} toast={toast}
+    content = <DoctorReport readings={readings} settings={settings} toast={toast} jumpOnOpen={docJump} onJumped={() => setDocJump(0)}
       doctorsSlot={<>
         <MyDoctors settings={settings} setSettings={setSettings} toast={toast} readOnly={readOnly} who={settings.name} />
         <MyMeds settings={settings} setSettings={setSettings} toast={toast} readOnly={readOnly} who={settings.name} scanCreds={fam.scanCreds} />
@@ -547,7 +548,7 @@ function Diary({ profile, theme, onProfiles, onStopFollowing }) {
       {sheet?.type === 'appearance' && <AppearanceSheet theme={theme} onClose={() => setSheet(null)} />}
       {sheet?.type === 'share' && (
         <ShareSheet onClose={() => setSheet(null)} familyAvailable={syncAvailable} readOnly={readOnly}
-          onDoctor={() => { setSheet(null); setScreen(null); setTab('doctor') }}
+          onDoctor={() => { setSheet(null); setScreen(null); setDocJump((n) => n + 1); setTab('doctor') }} // lands on the PDF / Copy / Print buttons
           onFamily={() => {
             setSheet(null); setScreen(null); setTab('me')
             setTimeout(() => document.getElementById('family-sharing')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 120)

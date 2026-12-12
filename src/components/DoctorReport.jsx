@@ -5,7 +5,7 @@ import { fmtDate } from '../lib/dates.js'
 import { makePdfReport, preloadPdf } from '../lib/pdfReport.js'
 import { doctorsOf, typeLabel } from '../lib/doctors.js'
 import { medLine, medsOf } from '../lib/meds.js'
-import { copyText, deliverPdf } from '../lib/share.js'
+import { copyText, deliverPdf, isTouchPhone } from '../lib/share.js'
 import { RANGES, buildReportData, buildSummaryText, readingLine, rowFor } from '../lib/summaryText.js'
 import { btnPrimary, btnSecondary, card } from './ui.js'
 import { ChevronIcon } from './Icons.jsx'
@@ -57,7 +57,7 @@ function PrintReport({ data, settings }) {
   )
 }
 
-export default function DoctorReport({ readings, settings, toast, doctorsSlot }) {
+export default function DoctorReport({ readings, settings, toast, doctorsSlot, jumpOnOpen, onJumped }) {
   const [days, setDays] = useState(30)
   const [busy, setBusy] = useState(false)
   const [ready, setReady] = useState(null) // a finished PDF waiting for a second tap
@@ -95,17 +95,32 @@ export default function DoctorReport({ readings, settings, toast, doctorsSlot })
     }
   }
 
+  /* Print (Lee, Dec 12: "the print button doesn't work"). A Home Screen app on a phone ignores the web's print
+     command, so on phones the same PDF goes to the share sheet, which has Print. Computers print as before. */
+  async function printIt() {
+    if (isTouchPhone()) {
+      toast('In the menu that opens, choose Print.')
+      await pdf()
+    } else window.print()
+  }
+
   async function copy() {
     toast((await copyText(buildSummaryText(data, settings))) ? 'Summary copied. Paste it into your portal message.' : 'Couldn’t copy. Please try again.')
   }
 
   const exportRef = useRef(null)
   const helpRef = useRef(null)
-  const jumpToExport = () => {
+  const jumpToExport = (instant) => {
     if (helpRef.current) helpRef.current.open = true // show the MyChart steps under the PDF button
     const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
-    exportRef.current?.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' })
+    exportRef.current?.scrollIntoView({ behavior: reduce || instant ? 'auto' : 'smooth', block: 'start' })
   }
+  // "Report for the doctor" from Today's Share menu opens right at the PDF, Copy and Print buttons (Lee, Dec 12)
+  useEffect(() => {
+    if (!jumpOnOpen) return undefined
+    const id = requestAnimationFrame(() => requestAnimationFrame(() => { jumpToExport(true); onJumped?.() }))
+    return () => cancelAnimationFrame(id)
+  }, [jumpOnOpen])
 
   return (
     <section aria-labelledby="doc-h">
@@ -171,7 +186,7 @@ export default function DoctorReport({ readings, settings, toast, doctorsSlot })
         )}
         <div className="grid grid-cols-2 gap-3">
           <button type="button" className={btnSecondary} disabled={data.empty} onClick={copy}>📋 Copy Summary</button>
-          <button type="button" className={btnSecondary} disabled={data.empty} onClick={() => window.print()}>🖨️ Print</button>
+          <button type="button" className={btnSecondary} disabled={data.empty} onClick={printIt}>🖨️ Print</button>
         </div>
       </div>
 
