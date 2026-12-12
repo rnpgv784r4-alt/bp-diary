@@ -77,8 +77,6 @@ export default function Scenery({ scene, tall }) {
         </div>
       )}
       <div className="scenery-veil-all" />
-      {/* Lee, Dec 12: by day you sit in a canoe, its bow pointing out over the lake, rocking gently (his watercolor) */}
-      {!top.dark && <div className="scene-bow"><img src="./scenes/bow-day.webp" alt="" decoding="async" /></div>}
     </div>
   )
 }

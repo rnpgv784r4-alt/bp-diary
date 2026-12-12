@@ -788,12 +788,6 @@ body:has(.today-reveal) .fish-scene::after { animation: fish-veil-in 2.4s cubic-
    The night mirror fades out early (the element is flipped, so its mask runs "to top"), leaving just dark water. */
 .scenery-mirror.is-dark { -webkit-mask-image: linear-gradient(to top, #000 0%, rgb(0 0 0 / .5) 18%, transparent 38%);
   mask-image: linear-gradient(to top, #000 0%, rgb(0 0 0 / .5) 18%, transparent 38%); }
-/* The canoe's bow by day, resting on the tab bar (Lee, Dec 12) */
-.scene-bow { position: absolute; left: 50%; bottom: -2%; width: min(94%, 30rem); transform: translateX(-50%); pointer-events: none; opacity: .72; } /* a little faint (Lee) */
-.scene-bow img { display: block; width: 100%; transform-origin: 50% 100%; animation: bow-rock 9s ease-in-out infinite; } /* no mask here: it freezes the rocking on iPhone */
-@keyframes bow-rock { 0%, 100% { transform: rotate(-0.9deg) translateY(0.4%); } 30% { transform: rotate(0.5deg) translateY(-0.6%); }
-  55% { transform: rotate(1deg) translateY(0.2%); } 80% { transform: rotate(-0.3deg) translateY(-0.4%); } }
-@media (prefers-reduced-motion: reduce) { .scene-bow img { animation: none; } }
 .scenery-long { background: linear-gradient(to bottom, transparent 40%, var(--c-paper) 100%); }
 
 /* Night on Today: the moon's path on the water (under the moon at 81%), from the far shore down into the reflection */
