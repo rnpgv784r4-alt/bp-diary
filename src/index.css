@@ -745,12 +745,19 @@ html.dark[data-look='fishing'], html.dark[data-look='fishing'] .scene-root {
   --c-chart-top: #93dbaa; --c-chart-bottom: #b9cff0;
 }
 html[data-look='fishing'] .look-simple main .bg-card.elev, html[data-look='fishing'] .look-simple main .bg-card.rounded-3xl,
-html[data-look='fishing'] .look-simple main .rounded-2xl.bg-card { background-color: color-mix(in srgb, var(--c-card) 94%, transparent); }
+html[data-look='fishing'] .look-simple main .rounded-2xl.bg-card {
+  /* frosted glass: the painting shows through, softly blurred (Lee, Dec 12) */
+  background-color: color-mix(in srgb, var(--c-card) 55%, transparent); border-color: rgb(255 255 255 / .5);
+  -webkit-backdrop-filter: blur(16px) saturate(1.2); backdrop-filter: blur(16px) saturate(1.2); }
+html.dark[data-look='fishing'] .look-simple main .bg-card.elev, html.dark[data-look='fishing'] .look-simple main .bg-card.rounded-3xl,
+html.dark[data-look='fishing'] .look-simple main .rounded-2xl.bg-card {
+  background-color: color-mix(in srgb, var(--c-card) 58%, transparent); border-color: rgb(255 255 255 / .16); }
 /* words written straight on the painting (titles, the header): a soft halo of paper (day) or night blue */
 .fish-on-art, html[data-look='fishing'] header .text-ink, html[data-look='fishing'] .look-title {
   text-shadow: 0 0 10px var(--fish-halo), 0 0 3px var(--fish-halo), 0 0 1px var(--fish-halo); }
 html[data-look='fishing'] header button svg { filter: drop-shadow(0 0 3px var(--fish-halo)); }
-html[data-look='fishing'] .look-simple nav[aria-label='Main'] { background: color-mix(in srgb, var(--c-card) 96%, transparent); }
+html[data-look='fishing'] .look-simple nav[aria-label='Main'] { background: color-mix(in srgb, var(--c-card) 66%, transparent);
+  -webkit-backdrop-filter: blur(20px) saturate(1.2); backdrop-filter: blur(20px) saturate(1.2); } /* frosted, so tiles passing under it blur away */
 html[data-look='fishing'] .look-simple .fish-status { border: 0; }
 /* A soft veil of paper over the middle of the painting, behind the cards, so words on it stay easy to read.
    The sky at the top and the dock and boat at the bottom stay clear (Lee's video). */
