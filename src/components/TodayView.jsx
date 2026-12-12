@@ -329,14 +329,15 @@ function FishingReading({ last, cat, now, readOnly, fam, nextSession, latestToda
   return (
     <div className="space-y-3.5" data-testid="reading-card">
       {readOnly && <div className="flex justify-center"><SyncBadge plain status={fam.status} /></div>}
-      <div className="rounded-3xl border border-line bg-card elev">
+      {/* No box: the reading sits right on the painting, with a soft halo so it stays easy to read (Lee, Dec 12) */}
+      <div className="fish-on-art fish-open">
         {last ? (
           <button type="button" onClick={() => onOpenReading(last)} data-testid="latest-reading"
             aria-label={`Latest reading: ${last.sys} over ${last.dia} millimeters of mercury, ${cat.label}, ${whenLabel(last, now)}. Show details.`}
             className="block w-full rounded-3xl px-4 pb-4 pt-3.5 text-center transition active:scale-[.99]">
             <span className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-left">
               <span className="flex items-center gap-2 whitespace-nowrap text-lg font-bold text-ink"><HeartIcon size={24} className="text-brand-ink" /> Blood pressure</span>
-              <span className="flex items-center gap-1.5 whitespace-nowrap rounded-full bg-sunk px-2.5 py-0.5 text-[min(1rem,4.4vw)] font-semibold text-ink-soft" data-testid="reading-ago">
+              <span className="flex items-center gap-1.5 whitespace-nowrap px-1 py-0.5 text-[min(1rem,4.4vw)] font-semibold text-ink-soft" data-testid="reading-ago">
                 {isDaytime(last.ts) ? <SunSolidIcon size={16} className="text-sun" /> : <MoonSolidIcon size={16} />}{when}
               </span>
             </span>
@@ -372,7 +373,7 @@ function FishingReading({ last, cat, now, readOnly, fam, nextSession, latestToda
           <p className="fish-on-art m-0 mt-2 text-center text-lg font-semibold text-ink">{restPlan === 'aha' ? 'Five' : 'Two'} quiet minutes of rest first.</p>
         </div>
       ) : (
-        <div className="rounded-3xl border border-line bg-card px-3 pb-3 elev"><DoneLine both={!!latestToday.morning} shift={2.6} /></div>
+        <div className="fish-on-art fish-open px-3 pb-3"><DoneLine both={!!latestToday.morning} shift={2.6} /></div>
       ))}
 
       <SimpleTiles readOnly={readOnly} onTab={onTab} onReminders={onReminders} onShare={onShare} onTips={() => setSit(true)} />

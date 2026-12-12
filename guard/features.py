@@ -314,7 +314,7 @@ CHECKS = [
     ('One smooth veil to the page color on every painting, no per-layer fades', C + 'Scenery.jsx', '<div className="scenery-veil-all" />'),
     ('Night on Today: a path of moonlight on the water', C + 'Scenery.jsx', 'className="moon-path"'),
     ('Day: the canoe bow rocking at the bottom of the Sky paintings', C + 'Scenery.jsx', 'scenes/bow-day.webp'),
-    ('Fishing trip: frosted glass cards, tiles and tab bar', 'index.css', 'frosted, so tiles passing under it blur away'),
+    ('Fishing trip: reading and well done sit on the painting, no box', C + 'TodayView.jsx', 'className="fish-on-art fish-open"'),
     ('Canoe rocks with no mask on it (iPhone)', 'index.css', 'animation: bow-rock 9s'),
     ('Me: Appearance, Choose your look and Background music fold away', C + 'Appearance.jsx', 'id="me-look"'),
     ('Day/Night switch replays the Today opening', 'App.jsx', "<TodayView key={theme.dark ? 'night' : 'day'}"),
