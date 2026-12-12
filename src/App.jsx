@@ -451,7 +451,8 @@ function Diary({ profile, theme, onProfiles, onStopFollowing }) {
     )
   } else {
     content = (
-      <TodayView name={settings.name} now={now} readings={readings} latestToday={latest} settings={settings}
+      // Switching Day ↔ Night redraws Today, so the new painting shows first and the cards fade in again (Lee, Dec 12)
+      <TodayView key={theme.dark ? 'night' : 'day'} name={settings.name} now={now} readings={readings} latestToday={latest} settings={settings}
         dark={theme.dark} readOnly={readOnly} fam={fam} streak={streak} simple={theme.simple} look={theme.look}
         onTab={(t) => { setTab(t); window.scrollTo(0, 0) }}
         verseUnlocked={!!latest.evening && categorize(latest.evening.sys, latest.evening.dia) !== 'crisis'}
@@ -510,7 +511,7 @@ function Diary({ profile, theme, onProfiles, onStopFollowing }) {
 
         {!screen && (
           <nav aria-label="Main"
-            className="fixed bottom-0 left-0 right-0 z-50 border-t border-line bg-card/95 pb-[calc(env(safe-area-inset-bottom)*0.5)] backdrop-blur-xl print:hidden">
+            className="tabbar-noselect fixed bottom-0 left-0 right-0 z-50 border-t border-line bg-card/95 pb-[calc(env(safe-area-inset-bottom)*0.5)] backdrop-blur-xl print:hidden">
             <div className="mx-auto grid max-w-xl grid-cols-5 gap-0.5 px-1 pb-1.5 pt-1.5">
               {TABS.map(({ id, label, Icon }) => {
                 const on = tab === id

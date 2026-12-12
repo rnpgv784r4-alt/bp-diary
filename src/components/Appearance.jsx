@@ -1,13 +1,17 @@
 import { MoonIcon, SunIcon } from './Icons.jsx'
-import { card } from './ui.js'
 import LookPicker from './LookPicker.jsx'
+import Fold from './Fold.jsx'
+import { LOOKS } from '../lib/theme.js'
 
-/** Day / Night / Automatic picker, and the style (Nature, Rose, Slate) (Me tab). */
+/** Day / Night / Automatic, and Choose your look (Me tab). Two folding sections that show the current choice when
+ *  closed (Lee, Dec 12: "should be collapsible on the Me page"). */
 export default function Appearance({ theme }) {
+  const mode = { light: 'Day', dark: 'Night', system: theme.dark ? 'Automatic (night now)' : 'Automatic (day now)' }[theme.pref]
+  const look = LOOKS.find((l) => l.v === theme.look)?.label
   return (
-    <div className={`${card} mb-5`}>
-      <h2 className="mb-1 text-xl font-extrabold">Appearance</h2>
-      <p className="mb-3 text-base text-ink-soft">Night mode is easier on the eyes in the evening.</p>
+    <>
+    <Fold id="me-appearance" headingId="me-appearance-h" icon={theme.dark ? '🌙' : '☀️'} title="Appearance" summary={mode} className="mb-3">
+      <p className="mb-3 mt-0 text-base text-ink-soft">Night mode is easier on the eyes in the evening.</p>
       <div role="group" aria-label="Appearance" className="grid grid-cols-[repeat(auto-fit,minmax(min(7rem,100%),1fr))] gap-2">
         {[['light', 'Day', SunIcon], ['dark', 'Night', MoonIcon], ['system', 'Automatic', null]].map(([v, label, Icon]) => {
           const on = theme.pref === v
@@ -25,10 +29,12 @@ export default function Appearance({ theme }) {
         })}
       </div>
       {theme.pref === 'system' && <p className="mb-0 mt-3 text-base text-ink-soft">Day while it&rsquo;s light out, Night after dusk.</p>}
-      {/* Style (Lee, Dec 12): nature paintings, or a simple bold layout for someone who'd rather not have them */}
-      <h3 className="mb-1 mt-5 text-lg font-extrabold">Choose your look</h3>
+    </Fold>
+    {/* Style (Lee, Dec 12): paintings, a fishing trip, or a simple bold layout */}
+    <Fold id="me-look" headingId="me-look-h" icon="🎨" title="Choose your look" summary={look} className="mb-3">
       <p className="mb-3 mt-0 text-base text-ink-soft">Your readings and settings stay just as they are.</p>
       <LookPicker theme={theme} />
-    </div>
+    </Fold>
+    </>
   )
 }

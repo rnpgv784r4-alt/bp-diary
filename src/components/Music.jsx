@@ -1,3 +1,4 @@
+import Fold from './Fold.jsx'
 import { useEffect, useRef, useState } from 'react'
 
 const MUTE_KEY = 'bpdiary.musicMuted'
@@ -99,10 +100,11 @@ export function useMusic() {
 /** Me tab: big rows to pick a sound, one big switch, and the music credits. */
 export function MusicCard({ music }) {
   const on = music.playing && music.available
+  // Folds away like Appearance (Lee, Dec 12); closed, it shows what's playing
+  const now = music.available === false ? 'Not added yet' : on ? `${byId(music.trackId).name}, playing` : 'Off'
   return (
-    <section aria-labelledby="music-h" className="mb-6 rounded-3xl bg-card p-5 elev">
-      <h2 id="music-h" className="m-0 text-xl font-extrabold">Background music</h2>
-      <p className="m-0 mt-1 text-lg text-ink-soft">
+    <Fold id="me-music" headingId="music-h" icon="🎵" title="Background music" summary={now} className="mb-6">
+      <p className="m-0 text-lg text-ink-soft">
         {music.available === false
           ? 'The music isn’t added to the app yet.'
           : 'Pick a sound. It keeps playing until you turn it off. It stops when you leave the app.'}
@@ -140,6 +142,6 @@ export function MusicCard({ music }) {
         <a href="https://creativecommons.org/licenses/by-sa/2.0/" target="_blank" rel="noopener noreferrer" className="underline">CC BY-SA 2.0</a>;
         cleaned and volume-levelled for this app. Garden birds by ezwa (pdsounds.org), public domain. Night crickets by Lisa Redfern (SoundBible), public domain.
       </p>
-    </section>
+    </Fold>
   )
 }

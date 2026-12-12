@@ -237,11 +237,11 @@
 
 /* ---------- Watercolor scenery (Scenery.jsx) ---------- */
 .scenery { position: absolute; left: 0; right: 0; top: 0; z-index: 0; overflow: hidden; pointer-events: none; }
-.scenery-tall { height: calc(clamp(26rem, 70svh, 42rem) + env(safe-area-inset-top)); }
-.scenery-long { height: calc(clamp(30rem, 84svh, 50rem) + env(safe-area-inset-top)); } /* Today at night: a longer runway for the fade */
+.scenery-tall { --box-h: calc(clamp(26rem, 70svh, 42rem) + env(safe-area-inset-top)); }
+.scenery-long { --box-h: calc(clamp(30rem, 84svh, 50rem) + env(safe-area-inset-top)); } /* Today at night */
 /* Small screens with big text: the night painting sits a little higher, so the moon stays clear of the reading (Lee, Dec 11) */
 @media (max-width: 360px) { .scenery-long .scenery-drop { top: calc(4.4rem + env(safe-area-inset-top)) !important; } }
-.scenery-short { height: calc(clamp(20rem, 62svh, 31rem) + env(safe-area-inset-top)); } /* runs on under the page's first cards; taller so the fade runs further down (Lee, Dec 11) */
+.scenery-short { --box-h: calc(clamp(20rem, 62svh, 31rem) + env(safe-area-inset-top)); } /* runs on under the page's first cards; taller so the fade runs further down (Lee, Dec 11) */
 /* Day paintings on the other tabs (Lee, Dec 11: "the day fade still ends too abruptly"). Each layer used to carry its own
    fade, so the stacked layers (painting, land, clouds) added up and stayed dark until the very end, then dropped off.
    Now the layers are left whole and ONE page-colored veil on top eases them out (smootherstep), reaching the page color
@@ -768,3 +768,57 @@ html[data-look='fishing'] .look-simple .fish-status { border: 0; }
 .today-reveal { animation: today-reveal 2.6s cubic-bezier(.45, 0, .25, 1) .7s both; }
 @keyframes today-reveal { from { opacity: 0; transform: translateY(8px); filter: blur(5px); } 60% { filter: blur(.8px); } to { opacity: 1; transform: none; filter: none; } }
 @media (prefers-reduced-motion: reduce) { .today-reveal { animation: none; } }
+
+/* The painting reaches the tab bar (Lee, Dec 12: "more gradual and all the way down to the navigation bar", on every
+   painting). The painting itself keeps its old size in .scenery-box, fully opaque at its bottom edge; under it the lake
+   carries on as its own mirrored, softened reflection; and ONE long veil (smootherstep) eases it all into the page color,
+   arriving exactly at the top of the tab bar. The per-layer bottom fades and the night scrim are gone (they cut it short). */
+.scenery-reach { height: calc(100svh - var(--nav-h, 5.7rem)); }
+.bless .scenery-reach { --nav-h: 0rem; }
+.scenery-box { position: absolute; left: 0; right: 0; top: 0; height: var(--box-h); overflow: hidden; }
+.scenery-reach .scenery-img, .scenery-reach .mist, .scenery-reach.scenery-short .scenery-img:not(.scenery-drop) { -webkit-mask-image: none; mask-image: none; }
+.scenery-reach .scenery-drop { -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 12%); mask-image: linear-gradient(to bottom, transparent 0%, #000 12%); }
+.scenery-reach.scenery-tall .scenery-drop { -webkit-mask-image: linear-gradient(to bottom, transparent 0%, rgb(0 0 0 / .12) 4%, rgb(0 0 0 / .4) 9%, rgb(0 0 0 / .75) 14%, #000 20%);
+  mask-image: linear-gradient(to bottom, transparent 0%, rgb(0 0 0 / .12) 4%, rgb(0 0 0 / .4) 9%, rgb(0 0 0 / .75) 14%, #000 20%); }
+.scenery-reach.scenery-long .scenery-drop { -webkit-mask-image: radial-gradient(ellipse 24% 27% at 81% 26%, #000 72%, transparent 100%), linear-gradient(to bottom, transparent 0%, rgb(0 0 0 / .12) 4%, rgb(0 0 0 / .4) 9%, rgb(0 0 0 / .75) 14%, #000 20%);
+  mask-image: radial-gradient(ellipse 24% 27% at 81% 26%, #000 72%, transparent 100%), linear-gradient(to bottom, transparent 0%, rgb(0 0 0 / .12) 4%, rgb(0 0 0 / .4) 9%, rgb(0 0 0 / .75) 14%, #000 20%);
+  -webkit-mask-composite: source-over; mask-composite: add; }
+.scenery-mirror { position: absolute; left: 0; right: 0; top: calc(var(--pb, var(--box-h)) - 2px); height: var(--ph, var(--box-h));
+  background-repeat: no-repeat; background-size: auto var(--ph, var(--box-h)); transform: scaleY(-1); }
+.scenery-veil-all { position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(to bottom, transparent 0%, transparent 34%,
+    color-mix(in srgb, var(--c-paper) 2%, transparent) 40%, color-mix(in srgb, var(--c-paper) 7%, transparent) 46%,
+    color-mix(in srgb, var(--c-paper) 15%, transparent) 52%, color-mix(in srgb, var(--c-paper) 26%, transparent) 58%,
+    color-mix(in srgb, var(--c-paper) 39%, transparent) 64%, color-mix(in srgb, var(--c-paper) 53%, transparent) 70%,
+    color-mix(in srgb, var(--c-paper) 67%, transparent) 76%, color-mix(in srgb, var(--c-paper) 80%, transparent) 82%,
+    color-mix(in srgb, var(--c-paper) 90%, transparent) 88%, color-mix(in srgb, var(--c-paper) 97%, transparent) 94%, var(--c-paper) 100%); }
+/* Night: the painting's lake already holds the hills' reflection, so mirroring it again would show the hills upright.
+   The night mirror fades out early (the element is flipped, so its mask runs "to top"), leaving just dark water. */
+.scenery-mirror.is-dark { -webkit-mask-image: linear-gradient(to top, #000 0%, rgb(0 0 0 / .5) 18%, transparent 38%);
+  mask-image: linear-gradient(to top, #000 0%, rgb(0 0 0 / .5) 18%, transparent 38%); }
+/* The canoe's bow by day, resting on the tab bar (Lee, Dec 12) */
+.scene-bow { position: absolute; left: 50%; bottom: -2%; width: min(94%, 30rem); transform: translateX(-50%); pointer-events: none; opacity: .72; } /* a little faint (Lee) */
+.scene-bow img { display: block; width: 100%; transform-origin: 50% 100%; animation: bow-rock 9s ease-in-out infinite; } /* no mask here: it freezes the rocking on iPhone */
+@keyframes bow-rock { 0%, 100% { transform: rotate(-0.9deg) translateY(0.4%); } 30% { transform: rotate(0.5deg) translateY(-0.6%); }
+  55% { transform: rotate(1deg) translateY(0.2%); } 80% { transform: rotate(-0.3deg) translateY(-0.4%); } }
+@media (prefers-reduced-motion: reduce) { .scene-bow img { animation: none; } }
+.scenery-long { background: linear-gradient(to bottom, transparent 40%, var(--c-paper) 100%); }
+
+/* Night on Today: the moon's path on the water (under the moon at 81%), from the far shore down into the reflection */
+.moon-path { position: absolute; left: 81%; width: 50%; margin-left: -25%; top: calc(23.2rem + env(safe-area-inset-top)); height: 28svh; pointer-events: none; }
+@media (max-width: 360px) { .moon-path { top: calc(21.2rem + env(safe-area-inset-top)); } }
+/* the path itself: soft horizontal streaks of light, narrow far away and wider near, fading out toward you (a leaf, no animated children) */
+.moon-path-glow { position: absolute; inset: 0;
+  background: repeating-linear-gradient(to bottom, rgb(235 238 255 / 0) 0 4px, rgb(235 238 255 / .38) 4px 6px, rgb(235 238 255 / 0) 6px 11px);
+  clip-path: polygon(44% 0, 56% 0, 78% 100%, 22% 100%);
+  -webkit-mask-image: linear-gradient(to bottom, #000 0%, rgb(0 0 0 / .75) 45%, transparent 100%), radial-gradient(ellipse 50% 100% at 50% 0%, #000 40%, transparent 100%);
+  mask-image: linear-gradient(to bottom, #000 0%, rgb(0 0 0 / .75) 45%, transparent 100%);
+  filter: blur(.6px); }
+.moon-glint { position: absolute; height: 3px; margin-left: -6%; border-radius: 50%; opacity: 0;
+  background: radial-gradient(closest-side, rgb(252 250 235 / 1), rgb(240 242 255 / 0));
+  animation: moon-glint var(--t) ease-in-out var(--d) infinite; }
+@keyframes moon-glint { 0%, 100% { opacity: .2; transform: scaleX(.6); } 40% { opacity: 1; transform: scaleX(1.2); } 65% { opacity: .55; } }
+.app-hidden .moon-glint { animation-play-state: paused; }
+@media (prefers-reduced-motion: reduce) { .moon-glint { animation: none; opacity: .7; } }
+/* Pressing and holding a tab never selects its word (Lee's screenshot, Dec 12) */
+.tabbar-noselect, .tabbar-noselect * { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }

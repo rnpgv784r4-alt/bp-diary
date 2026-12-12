@@ -61,8 +61,8 @@ const WAVE_START = 0.5, RING_DUR = 1.3, LINE2_DUR = 0.6 // s: when the words sta
 const easeInv = (f) => 1 - Math.sqrt(1 - Math.min(f, 0.999)) // when an ease-out-quad front reaches fraction f of its reach
 // How far each ring spreads (x the check's size). The first three are yesterday's; the last three keep going out
 // across the sentence as it is revealed (Lee, Dec 12: "more ripples and wider expansion").
-const RING_SPREAD = [3.6, 4.6, 5.6, 10, 17, 26]
-function DoneCheck({ anim, checkRef }) {
+const RING_SPREAD = [3.6, 4.6, 5.6] // the original three small rings (Lee, Dec 12: "keep the ripple smaller like it was before")
+function DoneCheck({ anim, ringsOn, checkRef }) {
   // Every ring is different every time, like real water (Lee, Dec 11: "nature is random"): each ring is made of a few
   // broken, overlapping strokes with random lengths, gaps, strength and a slightly different oval, so it is strong
   // in some places and gone in others, with no pattern.
@@ -98,7 +98,7 @@ function DoneCheck({ anim, checkRef }) {
   const [spin] = useState(() => RING_SPREAD.map(() => ({ '--jit': (0.85 + Math.random() * 0.3).toFixed(2), '--tilt': `${Math.round(Math.random() * 360)}deg` })))
   return (
     <span ref={checkRef} className={`done-check ${anim ? 'done-check-play' : ''}`} aria-hidden="true">
-      {rings.map((layers, i) => (
+      {ringsOn && rings.map((layers, i) => (
         <span key={i} className="done-ring" style={spin[i]}>
           <svg viewBox="-12 -12 24 24" width="100%" height="100%" fill="none" stroke="currentColor" overflow="visible">
             <ellipse rx={layers.thin.rx} ry={layers.thin.ry} transform={`rotate(${layers.thin.rot})`} pathLength="100" strokeWidth={layers.thin.w}
@@ -107,7 +107,7 @@ function DoneCheck({ anim, checkRef }) {
           </svg>
         </span>
       ))}
-      <span className="done-drop" />
+      {ringsOn && <span className="done-drop" />}
       <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"
         className="done-tick relative block overflow-visible">
         <path d="m5 12.5 4.5 4.5L19 7.5" pathLength="1" />
@@ -118,6 +118,17 @@ function DoneCheck({ anim, checkRef }) {
 
 function DoneLine({ both, shift = 0 }) { // shift: seconds to wait first (Fishing trip: until the cards have appeared)
   const anim = useDoneAnim(both)
+  // The drop and its rings play once a day, the first time the day's readings are complete; the words flow in on every
+  // visit (Lee, Dec 12). Remembered on this phone.
+  const [ringsOn] = useState(() => {
+    if (!anim) return false
+    const today = dayKey(new Date())
+    try {
+      if (localStorage.getItem('bpdiary.doneRings') === today) return false
+      localStorage.setItem('bpdiary.doneRings', today)
+    } catch { /* private mode: just play them */ }
+    return true
+  })
   const lineRef = useRef(null), checkRef = useRef(null)
   useLayoutEffect(() => {
     if (!anim || !lineRef.current || !checkRef.current) return
@@ -145,7 +156,7 @@ function DoneLine({ both, shift = 0 }) { // shift: seconds to wait first (Fishin
     <p ref={lineRef} className={`m-0 mt-4 text-center text-[min(1.125rem,5.2vw)] font-semibold text-done ${anim ? 'done-play' : ''}`} data-testid="done-line"
       style={shift ? { '--done-shift': `${shift}s` } : undefined}>
       <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
-        <DoneCheck anim={anim} checkRef={checkRef} />
+        <DoneCheck anim={anim} ringsOn={ringsOn} checkRef={checkRef} />
         <span>{both ? letters('Today’s readings are complete.', '1') : <>Evening reading done.</>}</span></span>
       {both && <span className="block">{letters('Well done!', '2')}</span>}
     </p>

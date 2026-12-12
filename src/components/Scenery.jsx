@@ -13,6 +13,12 @@ import Birds from './Birds.jsx'
  *  The other tabs show no moon at night, so their painting runs right up to the top: sky behind the header (Lee, Dec 10). */
 const dropOf = (k, tall) => (!tall && SCENES[k].short ? null : SCENES[k].drop)
 
+// Moon path glints: [x %, y %, width %, delay, seconds]; spread and size grow toward the viewer
+const MOON_GLINTS = Array.from({ length: 26 }, (_, i) => {
+  const f = i / 25, r = (n) => { const v = Math.sin((i + 1) * n * 12.9898) * 43758.5453; return v - Math.floor(v) }
+  return [50 + (r(1) - 0.5) * (10 + 46 * f), 1 + f * 80, 10 + 24 * f * (0.6 + r(2) * 0.8), (-r(3) * 4).toFixed(2), (2.2 + r(4) * 2.4).toFixed(2)]
+})
+
 export default function Scenery({ scene, tall }) {
   const [shown, setShown] = useState([scene]) // the old painting stays underneath while the new one fades in
   useEffect(() => {
@@ -21,35 +27,58 @@ export default function Scenery({ scene, tall }) {
     return () => clearTimeout(t)
   }, [scene])
 
+  // The painting keeps its own size in a box (so nothing zooms or moves). The page under it reaches all the way down
+  // to the tab bar: the lake carries on below the painting as a soft mirrored reflection of its own water, and ONE long,
+  // gradual veil eases everything into the page color, landing exactly at the tab bar (Lee, Dec 12).
+  const top = SCENES[scene]
   return (
-    <div aria-hidden="true" className={`scenery ${tall ? 'scenery-tall' : 'scenery-short'} ${tall && SCENES[scene].sky ? 'scenery-long' : ''} ${!tall && !dropOf(scene, false) ? 'scenery-dayfade' : ''} print:hidden`}
-      style={dropOf(scene, tall) ? { background: `linear-gradient(${SCENES[scene].sky} 0%, ${SCENES[scene].sky} 30%, transparent 55%)` } : undefined}>
-      {shown.map((k, i) => {
-        const sc = SCENES[k]
-        const drop = dropOf(k, tall)
-        const cls = `scenery-img ${drop ? 'scenery-drop' : ''} ${shown.length > 1 && i === shown.length - 1 ? 'scenery-in' : ''}`
-        const pos = tall && sc.tall ? [sc.tall.x, sc.tall.y || '50%'] : [sc.x, sc.y || '62%']
-        const style = { objectPosition: `${pos[0]} ${pos[1]}`,
-          // A painting with a "drop" sits a little lower, under an extension of its own night sky, so the moon clears the header
-          ...(drop ? { top: drop, height: `calc(100% - ${drop})` } : null),
-          // Today can set the painting's exact size, so the whole moon sits between the title and the card
-          ...(tall && sc.tall ? { top: `calc(${sc.tall.top} + env(safe-area-inset-top))`, height: sc.tall.height } : null) }
-        // Other tabs at night: the daytime mountains with a small moon rising behind them, and the night's drifting clouds
-        // behind them (far sky, middle clouds) and in front (front clouds), then valley mist fading into the page (Lee, Dec 11)
-        if (!tall && sc.noMoon) return <LayeredPainting key={k} layers={noMoonLayers(sc)}
-          moon={!!sc.noMoon.moon} cls={cls} style={style} pos={pos} />
-        if (sc.layers) return <LayeredPainting key={k} layers={sc.layers} moon={tall} cls={cls} style={style} pos={pos} />
-        return <img key={k} src={(!tall && sc.short) || sc.src} alt="" decoding="async" fetchPriority={i === shown.length - 1 ? 'high' : 'low'}
-          className={cls} style={style} />
-      })}
-      <div className="mist">
-        <div className="mist-layer mist-a" />
-        <div className="mist-layer mist-b" />
+    <div aria-hidden="true" className={`scenery scenery-reach ${tall ? 'scenery-tall' : 'scenery-short'} ${tall && top.sky ? 'scenery-long' : ''} ${!tall && !dropOf(scene, false) ? 'scenery-dayfade' : ''} print:hidden`}>
+      <div className="scenery-box" style={dropOf(scene, tall) ? { background: `linear-gradient(${top.sky} 0%, ${top.sky} 30%, transparent 55%)` } : undefined}>
+        {shown.map((k, i) => {
+          const sc = SCENES[k]
+          const drop = dropOf(k, tall)
+          const cls = `scenery-img ${drop ? 'scenery-drop' : ''} ${shown.length > 1 && i === shown.length - 1 ? 'scenery-in' : ''}`
+          const pos = tall && sc.tall ? [sc.tall.x, sc.tall.y || '50%'] : [sc.x, sc.y || '62%']
+          const style = { objectPosition: `${pos[0]} ${pos[1]}`,
+            // A painting with a "drop" sits a little lower, under an extension of its own night sky, so the moon clears the header
+            ...(drop ? { top: drop, height: `calc(100% - ${drop})` } : null),
+            // Today can set the painting's exact size, so the whole moon sits between the title and the card
+            ...(tall && sc.tall ? { top: `calc(${sc.tall.top} + env(safe-area-inset-top))`, height: sc.tall.height } : null) }
+          // Other tabs at night: the daytime mountains with a small moon rising behind them, and the night's drifting clouds
+          // behind them (far sky, middle clouds) and in front (front clouds), then valley mist fading into the page (Lee, Dec 11)
+          if (!tall && sc.noMoon) return <LayeredPainting key={k} layers={noMoonLayers(sc)}
+            moon={!!sc.noMoon.moon} cls={cls} style={style} pos={pos} />
+          if (sc.layers) return <LayeredPainting key={k} layers={sc.layers} moon={tall} cls={cls} style={style} pos={pos} />
+          return <img key={k} src={(!tall && sc.short) || sc.src} alt="" decoding="async" fetchPriority={i === shown.length - 1 ? 'high' : 'low'}
+            className={cls} style={style} />
+        })}
+        <div className="mist">
+          <div className="mist-layer mist-a" />
+          <div className="mist-layer mist-b" />
+        </div>
+        <Birds key={scene} scene={scene} tall={tall} />
       </div>
-      {/* Day paintings on the other tabs: one smooth veil to the page color instead of a fade on every layer */}
-      {!tall && !dropOf(scene, false) && <div className="scenery-veil" />}
-      <Birds key={scene} scene={scene} tall={tall} />
-      {tall && SCENES[scene].sky && <div className="scenery-scrim" />}
+      {/* The lake carries on under the painting: its own bottom, mirrored like a reflection and softened */}
+      <div className={`scenery-mirror ${top.dark ? 'is-dark' : ''}`} style={{
+        // other tabs at night show the layered mountains + mist, so the reflection mirrors those same layers
+        backgroundImage: !tall && top.noMoon ? `url(${top.noMoon.mist}), url(${top.noMoon.mountains})` : `url(${(!tall && top.short) || top.src})`,
+        backgroundPosition: !tall && top.noMoon ? `${top.noMoon.pos.split(' ')[0]} 100%` : `${(tall && top.tall ? top.tall.x : top.x) || '50%'} 100%`,
+        // where the painting ends and how tall it is drawn: Today's night painting has its own size; a "drop" sits lower
+        ...(tall && top.tall ? { '--ph': top.tall.height, '--pb': `calc(${top.tall.top} + ${top.tall.height} + env(safe-area-inset-top))` }
+          : dropOf(scene, tall) ? { '--ph': `calc(var(--box-h) * ${1 - parseFloat(dropOf(scene, tall)) / 100})` } : null) }} />
+      {/* Night on Today: a path of moonlight on the water under the moon, widening toward you and shimmering
+          (Lee, Dec 12: "a path in the moonlight before the foreground covers it up") */}
+      {tall && top.sky && (
+        <div className="moon-path">
+          <span className="moon-path-glow" />
+          {MOON_GLINTS.map(([x, y, w, d, t], i) => (
+            <span key={i} className="moon-glint" style={{ left: `${x}%`, top: `${y}%`, width: `${w}%`, '--d': `${d}s`, '--t': `${t}s` }} />
+          ))}
+        </div>
+      )}
+      <div className="scenery-veil-all" />
+      {/* Lee, Dec 12: by day you sit in a canoe, its bow pointing out over the lake, rocking gently (his watercolor) */}
+      {!top.dark && <div className="scene-bow"><img src="./scenes/bow-day.webp" alt="" decoding="async" /></div>}
     </div>
   )
 }
