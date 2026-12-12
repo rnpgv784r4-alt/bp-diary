@@ -115,6 +115,27 @@ const PATTERNS = {
     const f = beat(t * 1.5 * TAU + i * 0.9) * 0.85
     return { x, y: y - f * 0.004, s: 1.05 - i * 0.1, f, r: 2, d: -1, o: 0.92 - i * 0.12 }
   } },
+  // Late dusk (Lee, Dec 11): a few small birds heading home, high and far away, crossing right to left
+  'late-dusk': { n: 4, kind: 'small', fn(i, t) {
+    const k = Math.floor(t / 50), count = 2 + Math.floor(rnd(k, 81) * 3) // 2 to 4 birds
+    if (i >= count) return { x: 9, y: 0, s: 1, f: 0, r: 0, d: -1, o: 0 }
+    const T = 30 + rnd(k, 82) * 10, p = ((t - k * 50) - rnd(i, k) * 4) / T
+    const x = 1.15 - p * 1.4 + i * 0.05, y = 0.2 + rnd(k, 83) * 0.14 + (rnd(i, k + 1) - 0.5) * 0.08 + Math.sin(t * 0.7 + i) * 0.008
+    const f = (t * 0.6 + rnd(i, 7)) % 1 < 0.75 ? beat(t * (4.2 + rnd(i, 8)) * TAU + i * 1.1) : -0.5
+    return { x, y, s: 0.34 + rnd(i, 9) * 0.06, f, r: 0, d: -1, o: 0.55 + rnd(i, 10) * 0.2 }
+  } },
+}
+
+/* A passenger jet very far away (Lee, Dec 11), on the dusk sky: a tiny silhouette still lit pink-white by the sun
+   up high, a faint contrail behind it, and the blinking lights (white strobe, red beacon). It takes about two minutes
+   to cross, high in the sky, then the sky is empty for a while. Fractions of the bird box, like the birds. */
+const JET_SCENES = new Set(['late-dusk'])
+const JET_PERIOD = 200, JET_CROSS = 120
+function jetAt(t) {
+  const k = Math.floor(t / JET_PERIOD), p = (t - k * JET_PERIOD) / JET_CROSS
+  if (p > 1) return null
+  const ltr = rnd(k, 91) < 0.5, y = 0.1 + rnd(k, 92) * 0.12, climb = (rnd(k, 93) - 0.5) * 0.06
+  return { x: ltr ? -0.08 + p * 1.16 : 1.08 - p * 1.16, y: y - p * climb, d: ltr ? 1 : -1, r: ltr ? -climb * 30 : climb * 30 }
 }
 
 export const hasBirds = (scene) => !!PATTERNS[scene]
@@ -125,7 +146,8 @@ export default function Birds({ scene, tall }) {
     const P = PATTERNS[scene], el = svg.current
     if (!P || !el) return
     if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return
-    const g = [...el.querySelectorAll('g')], wings = g.map((x) => x.querySelector('.wing'))
+    const g = [...el.querySelectorAll('g.bird')], wings = g.map((x) => x.querySelector('.wing'))
+    const jet = el.querySelector('g.jet'), strobe = jet?.querySelector('.strobe'), beacon = jet?.querySelector('.beacon')
     const span = BODY[P.kind].span
     let raf = 0, last = 0, t = rnd(scene.length) * 20 // start part-way so birds may already be in view
     const tick = (now) => {
@@ -145,6 +167,15 @@ export default function Birds({ scene, tall }) {
         g[i].style.opacity = b.o
         wings[i].setAttribute('d', wingPath(b.f, span))
       }
+      if (jet) {
+        const j = jetAt(t)
+        jet.style.display = j ? '' : 'none'
+        if (j) {
+          jet.setAttribute('transform', `translate(${(j.x * w).toFixed(1)} ${(j.y * h).toFixed(1)}) rotate(${j.r.toFixed(2)}) scale(${(k * 0.55 * j.d).toFixed(3)} ${(k * 0.55).toFixed(3)})`)
+          strobe.style.opacity = (t % 1.3) < 0.08 ? 1 : 0          // quick white flash
+          beacon.style.opacity = 0.25 + 0.75 * Math.max(0, Math.sin(t * TAU / 1.1)) ** 8 // slow red pulse
+        }
+      }
     }
     raf = requestAnimationFrame(tick)
     return () => cancelAnimationFrame(raf)
@@ -154,8 +185,25 @@ export default function Birds({ scene, tall }) {
   return (
     <svg ref={svg} className={`birds ${tall ? 'birds-tall' : 'birds-short'}`} aria-hidden="true" focusable="false">
       {Array.from({ length: P.n }, (_, i) => (
-        <g key={i} style={{ display: 'none' }}><path d={BODY[P.kind].body} /><path className="wing" d={wingPath(0, BODY[P.kind].span)} /></g>
+        <g key={i} className="bird" style={{ display: 'none' }}><path d={BODY[P.kind].body} /><path className="wing" d={wingPath(0, BODY[P.kind].span)} /></g>
       ))}
+      {JET_SCENES.has(scene) && (
+        <g className="jet" style={{ display: 'none' }}>
+          {/* contrail behind (toward -x), fading out */}
+          <path d="M-7 0.2 H-90" stroke="url(#jet-trail)" strokeWidth="1.6" strokeLinecap="round" fill="none" />
+          {/* fuselage, swept wings, tail: a few pixels long at this distance */}
+          <path d="M-7 0 Q-6 -0.9 4 -0.7 Q7.5 -0.5 8 0 Q7.5 0.5 4 0.7 Q-6 0.9 -7 0Z M1.5 -0.4 L-2.5 -4.6 L-1 -4.6 L3.4 -0.4Z M1.5 0.4 L-2.5 4.6 L-1 4.6 L3.4 0.4Z M-5.6 -0.3 L-7.6 -2.6 L-6.6 -2.6 L-4.4 -0.3Z"
+            fill="rgb(236 222 232)" stroke="none" />
+          <circle className="beacon" cx="-0.5" cy="0" r="1.1" fill="rgb(255 70 70)" stroke="none" />
+          <circle className="strobe" cx="8" cy="0" r="1.3" fill="#fff" stroke="none" style={{ opacity: 0 }} />
+        </g>
+      )}
+      <defs>
+        <linearGradient id="jet-trail" x1="-7" x2="-90" y1="0" y2="0" gradientUnits="userSpaceOnUse">
+          <stop offset="0" stopColor="rgb(245 235 245)" stopOpacity=".45" />
+          <stop offset="1" stopColor="rgb(245 235 245)" stopOpacity="0" />
+        </linearGradient>
+      </defs>
     </svg>
   )
 }

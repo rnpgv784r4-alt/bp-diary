@@ -371,10 +371,7 @@ main .bg-card.elev, main .bg-card.rounded-3xl {
 /* Health numbers stay on solid cards: the chart, the Lowest/Average/Highest tiles, the averages, each reading,
    and the Doctor report's At a glance (Lee asked for a senior UX review, Dec 11). */
 main .card-solid.bg-card { background-color: var(--c-card); -webkit-backdrop-filter: none; backdrop-filter: none; }
-/* Increase Contrast or Reduce Transparency on the phone: every card goes solid. */
-@media (prefers-contrast: more), (prefers-reduced-transparency: reduce) {
-  main .bg-card.elev, main .bg-card.rounded-3xl { background-color: var(--c-card); -webkit-backdrop-filter: none; backdrop-filter: none; }
-}
+/* (Dec 11: no automatic solid cards for Increase Contrast / Reduce Transparency: Lee wants the glass on every big card.) */
 /* An intro paragraph that is also a button (Doctor: jumps to the PDF and MyChart steps). Looks exactly like the paragraph. */
 .intro-tap { font: inherit; color: inherit; text-align: left; background: none; border: 0; padding: 0; margin-top: 0; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 /* Evening Blessing screen (Lee, Dec 11): the Today painting behind it, the words start under the moon,
@@ -428,6 +425,8 @@ html:not(.dark) .scene-morning .hist-head::before { content: ''; position: absol
 .scene-dark .intro-ink, .dark .intro-ink { color: var(--intro-sub-ink);
   text-shadow: 0 1px 2px rgb(6 12 24 / .55), 0 0 10px rgb(6 12 24 / .35); }
 .scene-dark .intro-ink b, .dark .intro-ink b { color: inherit; }
+/* History's date on a dark sky: the same white as the name in the header (Lee, Dec 11: "too gray" at dusk) */
+.scene-dark .hist-head h2.intro-ink, .dark .hist-head h2.intro-ink { color: #fff; text-shadow: 0 1px 14px rgb(10 18 28 / .75), 0 0 4px rgb(10 18 28 / .6); }
 .scene-dark .intro-sub::before, .dark .intro-sub::before { content: ''; position: absolute; z-index: -1; pointer-events: none;
   inset: -0.35rem -1rem -0.9rem;
   background: linear-gradient(to bottom, rgb(var(--intro-scrim) / 0) 0%, rgb(var(--intro-scrim) / .5) 28%,

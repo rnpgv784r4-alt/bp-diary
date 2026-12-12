@@ -86,7 +86,8 @@ function LayeredPainting({ layers: L, moon, cls, style, pos }) {
         if (!el) continue
         // Battery (Dec 11): only touch the layer when it has moved at least one whole screen pixel.
         // The picture on screen is identical; the phone just skips redraws that would change nothing.
-        const x = Math.round((ox + ((CLOUDS.t * SPEED[name]) % L.period) * s) * dpr) / dpr
+        const sp = L.speed?.[name] ?? SPEED[name] // a painting can set its own speeds (negative = right to left)
+        const x = Math.round((ox + ((CLOUDS.t * sp) % L.period) * s) * dpr) / dpr
         const key = `${x}|${cw}|${ch}`
         if (shown[name] === key) continue
         shown[name] = key
@@ -123,7 +124,7 @@ function LayeredPainting({ layers: L, moon, cls, style, pos }) {
       {L.base ? <img src={L.base} alt="" decoding="async" className={cls} style={style} />
         : <div ref={far} className={cls} style={strip(L.far)} />}
       {L.base && <div ref={far} className={cls} style={strip(L.far)} />}
-      {moon && L.moon && <img src={L.moon} alt="" decoding="async" className={cls} style={still} />}
+      {(moon || L.moonAlways) && L.moon && <img src={L.moon} alt="" decoding="async" className={cls} style={still} />}
       <div ref={mid} className={cls} style={strip(L.mid)} />
       {L.mountains && <img src={L.mountains} alt="" decoding="async" className={cls} style={still} />}
       {/* With the mountains: the front clouds thinner, so the peaks show through them */}

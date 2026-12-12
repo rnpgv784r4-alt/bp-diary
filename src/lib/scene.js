@@ -24,7 +24,12 @@ export const SCENES = {
   'early-dusk': { top: '#9c8fb9', src: './scenes/early-dusk.webp', x: '50%', dark: false,
     layers: { w: 1280, h: 720, period: 1160, blend: 'overlay', base: './scenes/early-dusk-base.webp', far: './scenes/early-dusk-far.webp',
       mid: './scenes/early-dusk-mid.webp', near: './scenes/early-dusk-near.webp', land: './scenes/early-dusk-land.webp' } },
-  'late-dusk': { top: '#765f9c', src: './scenes/late-dusk.webp', x: '76%', dark: true },
+  // Late dusk moves too (Lee, Dec 11): the stars drift slowly left to right (cut out of the painting into their own layer,
+  // the moon kept in front of them), and two bands of fog roll right to left, along the treeline and along the far shore.
+  'late-dusk': { top: '#765f9c', src: './scenes/late-dusk.webp', x: '76%', dark: true,
+    layers: { w: 1600, h: 900, period: 1600, base: './scenes/late-dusk-base.webp', far: './scenes/late-dusk-stars.webp',
+      moon: './scenes/late-dusk-moon.webp', moonAlways: true, mid: './scenes/late-dusk-fog-a.webp', near: './scenes/late-dusk-fog-b.webp',
+      speed: { far: 1.6, mid: -7, near: -11 } } },
   // Today shows the moon (a little brighter than the sky, warm glow); the other tabs use the same sky with no moon (Lee, Dec 10: too busy)
   night: { top: '#0a1729', src: './scenes/night-today.webp', short: './scenes/night-nomoon.webp',
     // Other tabs: the daytime mountains at night, same height and place as by day (day frame, sunrise position 20% 62%),
