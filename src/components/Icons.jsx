@@ -190,3 +190,23 @@ export const AvatarBadge = ({ kind = 'woman', size = 44 }) => (
     </g>
   </svg>
 )
+
+/* Simple blue (Lee's second video, Dec 12): clock for History, fork and knife for Meals, shield for consistency,
+   a solid heart, and a plus in a circle for the main button. */
+export const ClockIcon = (p) => (
+  <Svg {...p}><circle cx="12" cy="12" r="8.5" /><path d="M12 7.5V12l3 2" /></Svg>
+)
+export const ForkKnifeIcon = (p) => (
+  <Svg {...p}><path d="M7 3v7.5a2 2 0 0 0 2 2V21M9 3v5M5 3v5a2 2 0 0 0 2 2" /><path d="M17 21V3c-2 1.2-3 3.8-3 7v3.5h3" /></Svg>
+)
+export const ShieldIcon = (p) => (
+  <Svg {...p}><path d="M12 3.2 19 6v5.6c0 4.3-2.9 7.7-7 9.2-4.1-1.5-7-4.9-7-9.2V6Z" /></Svg>
+)
+export const HeartSolidIcon = ({ size = 28, className = '' }) => (
+  <svg viewBox="0 0 24 24" width={size} height={size} aria-hidden="true" className={`shrink-0 ${className}`}>
+    <path d="M12 20.5s-8-4.6-8-10.4A4.6 4.6 0 0 1 12 7a4.6 4.6 0 0 1 8 3.1c0 5.8-8 10.4-8 10.4Z" fill="currentColor" />
+  </svg>
+)
+export const PlusCircleIcon = (p) => (
+  <Svg {...p}><circle cx="12" cy="12" r="9" /><path d="M12 8v8M8 12h8" /></Svg>
+)

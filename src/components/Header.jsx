@@ -29,7 +29,7 @@ export default function Header({ name, onProfiles, dark, onAppearance, onShare, 
           aria-label={`${shared ? `Viewing ${name || 'family member'}, shared with you` : name || 'Me'}. Switch person.`}
           className="flex min-h-12 min-w-[5.5rem] flex-1 basis-0 items-center gap-1.5 rounded-full py-1 pl-2 pr-1 text-ink transition active:scale-[.97] active:bg-sunk">
           {/* No initial circle: just the name and the arrow (Lee, Dec 11). Simple styles: the video's portrait badge */}
-          {plain && <span className="max-[360px]:hidden"><AvatarBadge kind={look === 'rose' ? 'woman' : 'person'} size={42} /></span>}
+          {plain && look === 'rose' && <span className="max-[360px]:hidden"><AvatarBadge kind="woman" size={42} /></span>}
           {/* Name on top, "Shared" as a small line under it, so the name never gets cut off */}
           <span className="flex min-w-0 flex-col items-start leading-tight">
             <span className={`max-w-full truncate text-lg font-extrabold ${onArt ? 'on-scene' : ''}`}>{name || 'Me'}</span>

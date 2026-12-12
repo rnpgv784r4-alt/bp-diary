@@ -526,8 +526,6 @@ html.dark[data-look='rose'], html.dark[data-look='rose'] .scene-root {
   --c-chart-top: #d9c8f7; --c-chart-bottom: #f0b8d6;
   --c-el-bg: #4a3346; --c-el-ink: #ffd2ae; --c-el-bd: #8f6268; --c-el-dot: #f7b27a; --c-el-dot-ink: #2b1a2e; --c-pt-el: #f7c08f; --c-pt-s1: #ee8a55;
 }
-html[data-look='slate'] { --c-avatar-bg: #dbe5f0; --c-avatar-ink: #24507d; }
-html.dark[data-look='slate'] { --c-avatar-bg: #22303f; --c-avatar-ink: #8fbdeb; }
 /* Status and chart colors for both simple styles (AAA text on every tint; icons 6:1+) */
 html[data-look]:not([data-look='rose']) {
   --c-ok-bg: #e4f2e7; --c-ok-ink: #14532d; --c-ok-bd: #b9dcc2;
@@ -548,18 +546,6 @@ html.dark[data-look] {
   --c-pt-ok: #5cc98a; --c-pt-el: #e3b24a; --c-pt-s1: #ee8a55; --c-pt-s2: #f0726e; --c-pt-cr: #ff8f8f; --c-pt-lo: #8fb4f5;
   --c-chart-top: #f4c2ce; --c-chart-bottom: #86d9d2; --c-chart-grid: rgb(255 255 255 / .09); --c-chart-band: rgb(92 201 138 / .12);
   --c-done: #5cc98a; --c-done-ink: #a9e9bf; --c-done-bg: #163625;
-}
-html[data-look='slate'] { --c-chart-top: #24507d; }
-html.dark[data-look='slate'] { --c-chart-top: #8fbdeb; }
-html[data-look='slate'], html[data-look='slate'] .scene-root {
-  --c-paper: #f2f4f6; --c-card: #ffffff; --c-sunk: #e6eaee; --c-line: #d5dce3; --c-line-strong: #8c99a6;
-  --c-ink: #14181c; --c-ink-soft: #47525c; --c-brand: #2b5a8a; --c-on-brand: #ffffff; --c-brand-ink: #24507d;
-  --c-accent: #24507d; --c-sage-ink: #24507d; --c-field: #ffffff; --c-field-line: #8c99a6; --c-shadow: 20 40 60;
-}
-html.dark[data-look='slate'], html.dark[data-look='slate'] .scene-root {
-  --c-paper: #0f1318; --c-card: #1a2027; --c-sunk: #222a33; --c-line: #2e3842; --c-line-strong: #8794a1;
-  --c-ink: #f2f5f8; --c-ink-soft: #c3ccd5; --c-brand: #7fb2e5; --c-on-brand: #0b1420; --c-brand-ink: #8fbdeb;
-  --c-accent: #8fbdeb; --c-sage-ink: #8fbdeb; --c-field: #141a20; --c-field-line: #8794a1; --c-shadow: 0 0 0;
 }
 /* Flat, solid cards (no see-through glass, no blur) with a thin border */
 .look-simple main .bg-card.elev, .look-simple main .bg-card.rounded-3xl, .look-simple .glass {
@@ -598,3 +584,33 @@ html.dark[data-look='slate'], html.dark[data-look='slate'] .scene-root {
 /* Tab bar: solid, the chosen tab in the action color */
 .look-simple nav[aria-label='Main'] { background: var(--c-card); -webkit-backdrop-filter: none; backdrop-filter: none; }
 .look-simple .done-ring { color: var(--c-done); }
+
+/* Simple blue (Lee's second video, Dec 12: "a male version"): crisp light gray and white, navy main button,
+   royal-blue icons and links; nights in deep navy with gold icons. Text 7:1+; status words 5.5:1+ by day, 7.5:1+ at night. */
+html[data-look='slate'], html[data-look='slate'] .scene-root {
+  --c-paper: #f5f6f8; --c-card: #ffffff; --c-sunk: #eef1f6; --c-line: #e2e6ee; --c-line-strong: #9aa6ba;
+  --c-ink: #111827; --c-ink-soft: #4b5563; --c-brand: #14306b; --c-on-brand: #ffffff; --c-brand-ink: #1e40af;
+  --c-accent: #1e40af; --c-sage-ink: #1e40af; --c-field: #ffffff; --c-field-line: #9aa6ba; --c-shadow: 20 30 60;
+  --slate-icon: #1e40af; --c-sun: #c27c0e; --c-star: #c27c0e;
+  --c-ok-ink: #15703a; --c-el-ink: #a3540a; --c-s1-ink: #b4400f; --c-s2-ink: #b42323; --c-lo-ink: #1e4fa8;
+  --c-chart-top: #1e40af; --c-chart-bottom: #0f766e; --c-chart-band: rgb(21 112 58 / .09); --c-chart-grid: rgb(17 24 39 / .08);
+  --c-pt-el: #e08a1e;
+}
+html.dark[data-look='slate'], html.dark[data-look='slate'] .scene-root {
+  --c-paper: #0b1631; --c-card: #13244b; --c-sunk: #1b2f5d; --c-line: #263c70; --c-line-strong: #8193b8;
+  --c-ink: #f3f6fc; --c-ink-soft: #c2cde3; --c-brand: #9db8ff; --c-on-brand: #0b1631; --c-brand-ink: #a9c1ff;
+  --c-accent: #a9c1ff; --c-sage-ink: #a9c1ff; --c-field: #0f1d3d; --c-field-line: #8193b8; --c-shadow: 0 0 0;
+  --slate-icon: #f5c04a; --c-sun: #f5c04a; --c-star: #f5c04a;
+  --c-ok-ink: #6ee7a0; --c-el-ink: #ffc266; --c-s1-ink: #ff9f6b; --c-s2-ink: #ff9a9a; --c-lo-ink: #9db8ff;
+  --c-chart-top: #9db8ff; --c-chart-bottom: #5eead4; --c-chart-band: rgb(110 231 160 / .1); --c-chart-grid: rgb(255 255 255 / .08);
+  --c-pt-el: #ffc266;
+}
+.slate-icon { color: var(--slate-icon); }
+.look-simple .slate-status { border: 0; }
+/* The status badge: a solid circle in the status color with the icon cut out in the card color */
+.slate-dot { background: currentColor !important; border: 0; }
+.slate-dot > svg { color: var(--c-card); }
+
+/* Nature: the Today tiles are see-through glass like the cards (Lee, Dec 12) */
+.tile-glass { background-color: color-mix(in srgb, var(--c-card) 62%, transparent); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+.dark .tile-glass, .scene-dark .tile-glass { background-color: color-mix(in srgb, var(--c-card) 72%, transparent); border-color: rgb(255 255 255 / .16); }

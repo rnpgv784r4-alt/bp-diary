@@ -14,7 +14,7 @@ function Swatch({ v }) {
       </svg>
     )
   }
-  const c = v === 'rose' ? { bg: '#fbf5f0', ink: '#2a2233', ok: '#dcefdc', br: '#c9b6ec' } : { bg: '#f2f4f6', ink: '#14181c', ok: '#dcefdc', br: '#2b5a8a' }
+  const c = v === 'rose' ? { bg: '#fbf5f0', ink: '#2a2233', ok: '#dcefdc', br: '#c9b6ec' } : { bg: '#f5f6f8', ink: '#111827', ok: '#dcefdc', br: '#14306b' }
   return (
     <svg viewBox="0 0 56 40" width="56" height="40" aria-hidden="true" className="h-10 w-14 shrink-0 rounded-xl">
       <rect width="56" height="40" rx="10" fill={c.bg} stroke="rgb(0 0 0 / .12)" />

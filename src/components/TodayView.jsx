@@ -215,7 +215,6 @@ function NextReading({ latest, readings, reminders, now, readOnly, who, onLog, o
  *  the one main button, then three big shortcut tiles. Everything else stays in "More for today" below. */
 function SimpleReading({ last, cat, now, readOnly, fam, nextSession, latestToday, nextDue, restPlan, onBegin, onOpenReading, onTab, onReminders, onShare }) {
   const [sit, setSit] = useState(false)
-  const tile = 'flex min-h-[7.5rem] min-w-0 flex-col items-center justify-start gap-1 rounded-2xl border-2 border-line bg-card px-1 pb-2.5 pt-3.5 text-center transition active:scale-[.97]'
   return (
     <div className="space-y-4" data-testid="reading-card">
       {readOnly && <div className="flex justify-center"><SyncBadge plain status={fam.status} /></div>}
@@ -266,14 +265,26 @@ function SimpleReading({ last, cat, now, readOnly, fam, nextSession, latestToday
         <DoneLine both={!!latestToday.morning} />
       ))}
 
-      {/* Three big shortcuts, as in the video: History, How to sit (tips), Reminders (family phones: Share) */}
+      <SimpleTiles readOnly={readOnly} onTab={onTab} onReminders={onReminders} onShare={onShare} onTips={() => setSit(true)} />
+      {sit && <HowToSitSheet onClose={() => setSit(false)} />}
+    </div>
+  )
+}
+
+/** The three big shortcut tiles (History, Tips: how to sit, Reminders; family phones: Share).
+ *  Shared by both simple styles so their buttons stay the same (Lee, Dec 12: "I don't want too much variation"). */
+function SimpleTiles({ readOnly, onTab, onReminders, onShare, onTips, glass }) {
+  // Nature: see-through glass tiles, like the cards, so the painting stays calm (Lee, Dec 12)
+  const tile = `flex min-h-[7.5rem] min-w-0 flex-col items-center justify-start gap-1 rounded-2xl border-2 border-line px-1 pb-2.5 pt-3.5 text-center transition active:scale-[.97] ${glass ? 'tile-glass' : 'bg-card'}`
+  return (
+    <>{/* Three big shortcuts, as in the video: History, How to sit (tips), Reminders (family phones: Share) */}
       <div className="grid grid-cols-3 gap-2.5 max-[360px]:gap-2" data-testid="simple-tiles">
         <button type="button" className={tile} onClick={() => onTab?.('history')}>
           <HeartIcon size={32} stroke={1.8} className="text-ink" />
           <span className="text-[min(1.125rem,4.5vw)] font-extrabold leading-tight">History</span>
           <span className="text-[min(0.875rem,3.8vw)] leading-tight text-ink-soft">Past readings</span>
         </button>
-        <button type="button" className={tile} onClick={() => setSit(true)}>
+        <button type="button" className={tile} onClick={onTips}>
           <BulbIcon size={32} stroke={1.8} className="text-ink" />
           <span className="text-[min(1.125rem,4.5vw)] font-extrabold leading-tight">Tips</span>
           <span className="text-[min(0.875rem,3.8vw)] leading-tight text-ink-soft">How to sit</span>
@@ -291,7 +302,64 @@ function SimpleReading({ last, cat, now, readOnly, fam, nextSession, latestToday
             <span className="text-[min(0.875rem,3.8vw)] leading-tight text-ink-soft">Morning, evening</span>
           </button>
         )}
+      </div></>
+  )
+}
+
+/** Simple blue Today (Lee's second video, Dec 12): one "Latest Reading" card (number, mmHg | date • time, then the
+ *  status row), then the same main button and three tiles as Simple lavender (Lee: "I don't want too much variation").
+ *  Everything else stays in "More for today" below. */
+function SlateReading({ last, cat, now, readOnly, fam, nextSession, latestToday, nextDue, restPlan, onBegin, onOpenReading, onTab, onReminders, onShare }) {
+  const [sit, setSit] = useState(false)
+  const when = last && (last.date === dayKey(now) ? `Today • ${fmtTime(new Date(last.ts))}` : `${fmtDayShort(new Date(last.ts))} • ${fmtTime(new Date(last.ts))}`)
+  return (
+    <div className="space-y-3.5" data-testid="reading-card">
+      {readOnly && <div className="flex"><SyncBadge plain status={fam.status} /></div>}
+      <div className="slate-card rounded-3xl border border-line bg-card elev">
+        {last ? (
+          <button type="button" onClick={() => onOpenReading(last)} data-testid="latest-reading"
+            aria-label={`Latest reading: ${last.sys} over ${last.dia} millimeters of mercury, ${cat.label}, ${whenLabel(last, now)}. Show details.`}
+            className="block w-full rounded-3xl px-4 pb-4 pt-3.5 text-left transition active:scale-[.99]">
+            <span className="flex items-center gap-1.5 text-lg font-bold text-ink">Latest Reading
+              {isDaytime(last.ts) ? <SunSolidIcon size={18} className="text-sun" /> : <MoonSolidIcon size={18} className="text-ink-soft" />}</span>
+            <span className="look-hero mt-1 block text-center font-extrabold leading-none tabular-nums">{last.sys} / {last.dia}</span>
+            <span className="mt-2 flex flex-wrap items-center justify-center gap-x-2.5 gap-y-0.5 text-base font-semibold text-ink-soft" data-testid="reading-ago">
+              <span className="whitespace-nowrap">mmHg</span><span className="h-4 w-px bg-line-strong max-[360px]:hidden" aria-hidden="true" /><span className="whitespace-nowrap">{when}</span>
+            </span>
+            <span className="mt-3.5 block h-px bg-line" aria-hidden="true" />
+            <span className="slate-status mt-3.5 flex items-center gap-3" data-testid="status-line">
+              <span className={`slate-dot flex size-11 shrink-0 items-center justify-center rounded-full ${cat.card}`}><StatusIcon name={cat.icon} size={24} /></span>
+              <span className="min-w-0">
+                <span className={`block text-lg font-extrabold leading-snug ${cat.tint}`}>{cat.label}{cat.plain && <span className="font-bold"> — {cat.plain}</span>}</span>
+              </span>
+            </span>
+          </button>
+        ) : (
+          <div className="px-4 py-5 text-center">
+            <p className="m-0 text-2xl font-extrabold">No readings yet</p>
+            <p className="m-0 mt-1 text-xl">{readOnly ? 'Readings will appear here as soon as they’re logged.' : 'Log your first reading below. It will show up right here.'}</p>
+          </div>
+        )}
       </div>
+
+      {!readOnly && (nextSession ? (
+        <div>
+          {nextSession === 'evening' && latestToday.morning && (
+            <p className="m-0 mb-2 flex items-center justify-center gap-1.5 whitespace-nowrap text-base font-semibold text-done" data-testid="session-done">
+              <CheckIcon size={20} /> Morning reading done
+            </p>
+          )}
+          <button type="button" data-testid="begin-reading" onClick={() => onBegin(nextSession)}
+            className={`look-cta ${nextDue ? 'is-due' : ''} flex min-h-16 w-full items-center justify-center gap-2 rounded-2xl px-2 text-xl font-extrabold leading-tight transition active:scale-[.98] max-[360px]:text-[min(1.25rem,6vw)]`}>
+            {nextSession === 'morning' ? <SunSolidIcon size={22} className="shrink-0" /> : <MoonSolidIcon size={22} className="shrink-0" />}
+            <span className="whitespace-nowrap">Begin {SESSION[nextSession].toLowerCase()} reading</span>
+          </button>
+          <p className="m-0 mt-2 text-center text-lg text-ink-soft">{restPlan === 'aha' ? 'Five' : 'Two'} quiet minutes of rest first.</p>
+        </div>
+      ) : (
+        <DoneLine both={!!latestToday.morning} />
+      ))}
+      <SimpleTiles readOnly={readOnly} onTab={onTab} onReminders={onReminders} onShare={onShare} onTips={() => setSit(true)} />
       {sit && <HowToSitSheet onClose={() => setSit(false)} />}
     </div>
   )
@@ -300,7 +368,7 @@ function SimpleReading({ last, cat, now, readOnly, fam, nextSession, latestToday
 export default function TodayView({
   name, now, readings, latestToday, settings, dark, readOnly, fam, streak, verseUnlocked,
   alertsKey, toast, onLog, onBegin, onEdit, onReminders, onShare, onAbout, onOpenVerse, onOpenReading, onRestPlan, rescueSlot,
-  simple, onTab,
+  simple, look, onTab,
 }) {
   const last = readings.reduce((a, r) => (!a || r.ts > a.ts ? r : a), null)
   const cat = last && CATEGORIES[categorize(last.sys, last.dia)]
@@ -311,14 +379,21 @@ export default function TodayView({
     ? (!latestToday.morning ? 'morning' : !latestToday.evening ? 'evening' : null)
     : (!latestToday.evening ? 'evening' : null)
   // The button brightens once the reading's reminder time has come (morning 8:00, evening 20:00 by default)
+  const [sit, setSit] = useState(false) // Nature: the Tips tile opens How to sit
   const nextDue = !!nextSession && now >= timeToday(settings.reminders?.[nextSession] || (nextSession === 'morning' ? '08:00' : '20:00'))
 
   return (
     <section aria-labelledby="today-h" className="space-y-4">
       {/* No visible app name on Today: the painting and the reading speak for themselves (Lee, Dec 10). Screen readers still hear the date. */}
       {/* Keep the title's space so the reading stays below the moon, with open sky where the name was */}
-      {simple ? (
-        // Rose / Slate (Lee's video, Dec 12): a plain title, and the date under it (orientation for a senior)
+      {simple && look === 'slate' ? (
+        // Simple blue (Lee's second video, Dec 12): the title on the left with a short line under it
+        <div className="pt-1">
+          <h1 id="today-h" tabIndex={-1} className="look-title m-0 font-extrabold leading-tight"><span className="sr-only">Today, {fmtFullDate(now)}</span><span aria-hidden="true">Today</span></h1>
+          <p className="m-0 mt-0.5 text-lg text-ink-soft" aria-hidden="true">Your blood pressure overview</p>
+        </div>
+      ) : simple ? (
+        // Simple lavender (Lee's video, Dec 12): a plain title, and the date under it (orientation for a senior)
         <div className="pt-1 text-center">
           <h1 id="today-h" tabIndex={-1} className="look-title m-0 font-extrabold leading-tight"><span className="sr-only">Today, {fmtFullDate(now)}</span><span aria-hidden="true">Today</span></h1>
           <p className="m-0 mt-0.5 text-lg text-ink-soft" aria-hidden="true">{fmtFullDate(now)}</p>
@@ -345,7 +420,11 @@ export default function TodayView({
         <SevereNow last={last} onRetest={() => onLog(last.session)} />
       )}
 
-      {simple ? (
+      {simple && look === 'slate' ? (
+        <SlateReading last={last} cat={cat} now={now} readOnly={readOnly} fam={fam} nextSession={nextSession} latestToday={latestToday}
+          nextDue={nextDue} restPlan={settings.restPlan}
+          onBegin={onBegin} onOpenReading={onOpenReading} onTab={onTab} onReminders={onReminders} onShare={onShare} />
+      ) : simple ? (
         <SimpleReading last={last} cat={cat} now={now} readOnly={readOnly} fam={fam} nextSession={nextSession} latestToday={latestToday}
           nextDue={nextDue} restPlan={settings.restPlan} onBegin={onBegin} onOpenReading={onOpenReading}
           onTab={onTab} onReminders={onReminders} onShare={onShare} />
@@ -424,6 +503,14 @@ export default function TodayView({
 
       </>)}
 
+      {/* Nature gets the same three tiles as the simple styles, under the main button (Lee, Dec 12: same buttons everywhere) */}
+      {!simple && (
+        <>
+          <SimpleTiles glass readOnly={readOnly} onTab={onTab} onReminders={onReminders} onShare={onShare} onTips={() => setSit(true)} />
+          {sit && <HowToSitSheet onClose={() => setSit(false)} />}
+        </>
+      )}
+
       {last && readOnly && fam.following && (
         <ReactionBar reading={last} who={name} mine={fam.myReactions[last.id] || null} onReact={fam.react} toast={toast} />
       )}
@@ -491,7 +578,7 @@ export default function TodayView({
       </Fold>
 
       {/* Simple styles: a warm word to finish, as in Lee's video (with her streak when she has one) */}
-      {simple && (
+      {simple && look !== 'slate' && (
         <p className="m-0 pt-1 text-center text-lg leading-snug" data-testid="simple-cheer">
           <span className="font-bold"><HeartIcon size={20} className="look-heart mr-1.5 inline-block align-[-0.2em] text-brand" />Small steps. Big difference.</span>
           <span className="block text-ink-soft">{streak > 1 ? `${streak} days in a row. You’re doing great.` : 'You’re doing great.'}</span>

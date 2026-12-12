@@ -11,7 +11,7 @@ export const LOOK_KEY = 'bpdiary.look' // 'nature' | 'rose' | 'slate' (this phon
 export const LOOKS = [
   { v: 'nature', label: 'Sky paintings', note: 'Soft scenes that change with the time of day' },
   { v: 'rose', label: 'Simple lavender', note: 'Plain and extra clear, cream and soft lavender' },
-  { v: 'slate', label: 'Simple blue', note: 'Plain and extra clear, cool gray and blue' },
+  { v: 'slate', label: 'Simple blue', note: 'Plain and extra clear, white and navy blue' },
 ]
 // The page color of each simple style, for the phone's status bar
 export const LOOK_TOP = { rose: { light: '#fbf3ea', dark: '#121212' }, slate: { light: '#f2f4f6', dark: '#0f1318' } }

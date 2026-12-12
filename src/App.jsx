@@ -21,7 +21,7 @@ import RestFirst from './components/RestFirst.jsx'
 import { noticeFollowed, turnOffFamilyNotifications } from './lib/push.js'
 import Reminders from './components/Reminders.jsx'
 import Settings from './components/Settings.jsx'
-import { BowlIcon, CalendarIcon, ChartIcon, ChevronIcon, DoctorIcon, HomeIcon, HomeSolidIcon, MeIcon } from './components/Icons.jsx'
+import { BowlIcon, CalendarIcon, ChartIcon, ChevronIcon, ClockIcon, DoctorIcon, ForkKnifeIcon, HomeIcon, HomeSolidIcon, MeIcon } from './components/Icons.jsx'
 import EatWell from './components/EatWell.jsx'
 import { mealsShareOf } from './lib/recipes.js'
 import { isShared, sharePassage, sharedOf, toggleShared } from './lib/verseShare.js'
@@ -63,6 +63,8 @@ const TABS = [
   { id: 'eat', label: 'Meals', Icon: BowlIcon },
   { id: 'me', label: 'Me', Icon: MeIcon },
 ]
+
+const SLATE_SUB = { history: 'Your blood pressure trends', doctor: 'Your report, doctors and medicines', eat: 'Healthy eating for blood pressure', me: 'Your profile and settings' }
 
 const newId = () => (crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`)
 
@@ -428,7 +430,7 @@ function Diary({ profile, theme, onProfiles, onStopFollowing }) {
   } else {
     content = (
       <TodayView name={settings.name} now={now} readings={readings} latestToday={latest} settings={settings}
-        dark={theme.dark} readOnly={readOnly} fam={fam} streak={streak} simple={theme.simple}
+        dark={theme.dark} readOnly={readOnly} fam={fam} streak={streak} simple={theme.simple} look={theme.look}
         onTab={(t) => { setTab(t); window.scrollTo(0, 0) }}
         verseUnlocked={!!latest.evening && categorize(latest.evening.sys, latest.evening.dia) !== 'crisis'}
         onLog={(s, rested) => setScreen({ type: 'log', session: s, rested })}
@@ -474,7 +476,11 @@ function Diary({ profile, theme, onProfiles, onStopFollowing }) {
         <main className={`relative z-10 mx-auto max-w-xl px-4 pb-[calc(8rem+env(safe-area-inset-bottom)*0.5)] ${tab === 'today' && !screen ? 'pt-2' : theme.simple ? 'pt-1' : 'main-below-art'}`}>
           {/* Simple styles: a big plain page title on every tab (the screen reader title is already in each page) */}
           {theme.simple && !screen && tab !== 'today' && (
-            <p aria-hidden="true" className="look-title m-0 mb-4 px-1 font-extrabold leading-tight">{TABS.find((t) => t.id === tab)?.label}</p>
+            <div aria-hidden="true" className="mb-4 px-1">
+              <p className="look-title m-0 font-extrabold leading-tight">{TABS.find((t) => t.id === tab)?.label}</p>
+              {/* Simple blue: a short line under each title, as in Lee's second video */}
+              {theme.look === 'slate' && <p className="m-0 mt-0.5 text-lg text-ink-soft">{SLATE_SUB[tab]}</p>}
+            </div>
           )}
           {content}
         </main>
@@ -491,6 +497,8 @@ function Diary({ profile, theme, onProfiles, onStopFollowing }) {
                       transition duration-200 ease-out active:scale-95 ${on ? 'nav-on font-extrabold' : 'font-semibold text-ink-soft'}`}>
                     {/* Simple styles use the video's icons: a filled house when Today is chosen, a calendar for History */}
                     {theme.simple && id === 'today' && on ? <HomeSolidIcon size={28} />
+                      : theme.look === 'slate' && id === 'history' ? <ClockIcon size={28} stroke={on ? 2.4 : 1.9} />
+                      : theme.look === 'slate' && id === 'eat' ? <ForkKnifeIcon size={28} stroke={on ? 2.4 : 1.9} />
                       : theme.simple && id === 'history' ? <CalendarIcon size={28} stroke={on ? 2.4 : 1.9} />
                       : <Icon size={28} stroke={on ? 2.6 : 2} />}
                     <span className="nav-label">{label}</span>
