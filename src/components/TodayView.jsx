@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import { StatusIcon } from './StatusChip.jsx'
 import { CATEGORIES, categorize } from '../lib/bpCategories.js'
 import { TRANSLATION, nkjvLink } from '../data/verses.js'
@@ -46,7 +46,7 @@ function dayAndTime(r) {
    Nothing moves with Reduce Motion. */
 const CHECK_KEY = 'bpdiary.doneCheckPlayed'
 const EVERY_OPEN_UNTIL = '2026-12-11'
-function DoneCheck({ play }) {
+function useDoneAnim(play) {
   const [anim] = useState(() => {
     if (!play) return false
     const today = dayKey(new Date())
@@ -57,6 +57,39 @@ function DoneCheck({ play }) {
     } catch { /* private mode: just play it */ }
     return true
   })
+  return anim
+}
+
+/* The words come up with the water (Lee, Dec 11): as the ripple spreads out from the check, each letter surfaces
+   when the wave reaches it, starting faint and a little blurred, a touch above or below the line, then settling
+   into place. Every letter gets its own random strength, drift and timing each time, so there is no pattern.
+   Screen readers get the plain sentence. */
+const RIPPLE_SPEED = 420 // px per second, how fast the reveal travels out from the check
+function RippleText({ text, anim, originRef }) {
+  const ref = useRef(null)
+  useLayoutEffect(() => {
+    if (!anim || !ref.current || !originRef.current) return
+    const o = originRef.current.getBoundingClientRect(), ox = o.left + o.width / 2, oy = o.top + o.height / 2
+    for (const ch of ref.current.querySelectorAll('.rip-ch')) {
+      const r = ch.getBoundingClientRect(), d = Math.hypot(r.left + r.width / 2 - ox, r.top + r.height / 2 - oy)
+      const sign = Math.random() < 0.5 ? -1 : 1
+      ch.style.setProperty('--dl', `${(0.34 + d / RIPPLE_SPEED + (Math.random() - 0.3) * 0.16).toFixed(3)}s`)
+      ch.style.setProperty('--ry', `${(sign * (1.5 + Math.random() * 4.5)).toFixed(1)}px`)
+      ch.style.setProperty('--mo', (0.12 + Math.random() ** 1.3 * 0.6).toFixed(2))
+      ch.style.setProperty('--bl', `${(0.6 + Math.random() * 2.2).toFixed(1)}px`)
+      ch.style.setProperty('--dur', `${(0.55 + Math.random() * 0.6).toFixed(2)}s`)
+    }
+  }, [anim, originRef])
+  if (!anim) return text
+  return (
+    <span ref={ref} className="rip-play">
+      <span className="sr-only">{text}</span>
+      <span aria-hidden="true">{[...text].map((c, i) => <span key={i} className="rip-ch">{c}</span>)}</span>
+    </span>
+  )
+}
+
+function DoneCheck({ anim, checkRef }) {
   // Every ring is different every time, like real water (Lee, Dec 11: "nature is random"): each ring is made of a few
   // broken, overlapping strokes with random lengths, gaps, strength and a slightly different oval, so it is strong
   // in some places and gone in others, with no pattern.
@@ -91,7 +124,7 @@ function DoneCheck({ play }) {
   // each ring also spreads a little more or less, and starts turned its own way (picked once, so it never jumps)
   const [spin] = useState(() => [0, 1, 2].map(() => ({ '--jit': (0.85 + Math.random() * 0.3).toFixed(2), '--tilt': `${Math.round(Math.random() * 360)}deg` })))
   return (
-    <span className={`done-check ${anim ? 'done-check-play' : ''}`} aria-hidden="true">
+    <span ref={checkRef} className={`done-check ${anim ? 'done-check-play' : ''}`} aria-hidden="true">
       {rings.map((layers, i) => (
         <span key={i} className="done-ring" style={spin[i]}>
           <svg viewBox="-12 -12 24 24" width="100%" height="100%" fill="none" stroke="currentColor" overflow="visible">
@@ -107,6 +140,19 @@ function DoneCheck({ play }) {
         <path d="m5 12.5 4.5 4.5L19 7.5" pathLength="1" />
       </svg>
     </span>
+  )
+}
+
+function DoneLine({ both }) {
+  const anim = useDoneAnim(both)
+  const checkRef = useRef(null)
+  return (
+    <p className="m-0 mt-4 text-center text-[min(1.125rem,5.2vw)] font-semibold text-done" data-testid="done-line">
+      <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+        <DoneCheck anim={anim} checkRef={checkRef} />
+        <span>{both ? <RippleText text="Today’s readings are complete." anim={anim} originRef={checkRef} /> : <>Evening reading done.</>}</span></span>
+      {both && <span className="block"><RippleText text="Well done!" anim={anim} originRef={checkRef} /></span>}
+    </p>
   )
 }
 
@@ -277,12 +323,7 @@ export default function TodayView({
           </div>
         ) : (
           // Two lines (Lee, Dec 11): "✓ Today's readings are complete." then "Well done!", the check level with "Today"
-          <p className="m-0 mt-4 text-center text-[min(1.125rem,5.2vw)] font-semibold text-done" data-testid="done-line">
-            <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
-              <DoneCheck play={!!latestToday.morning} />
-              <span>{latestToday.morning ? <>Today&rsquo;s readings are complete.</> : <>Evening reading done.</>}</span></span>
-            {latestToday.morning && <span className="block">Well done!</span>}
-          </p>
+          <DoneLine both={!!latestToday.morning} />
         ))}
       </div>
 

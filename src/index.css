@@ -489,3 +489,11 @@ html:not(.dark) .avatar { background: var(--c-ink); color: #fff; }
 @keyframes done-rise { 0% { opacity: 0; transform: translateY(3px) scale(.3); } 40% { opacity: 1; } 100% { opacity: 1; transform: none; } }
 @keyframes done-draw { to { stroke-dashoffset: 0; } }
 @media (prefers-reduced-motion: reduce) { .done-check-play .done-drop, .done-check-play .done-ring, .done-check-play .done-tick, .done-check-play .done-tick path { animation: none; } }
+/* The words surface with the ripple (see RippleText in TodayView): random start, strength, drift and blur per letter. */
+.rip-ch { display: inline-block; white-space: pre; }
+.rip-play .rip-ch { animation: rip-in var(--dur, .8s) cubic-bezier(.2, .7, .3, 1) var(--dl, .4s) both; }
+@keyframes rip-in {
+  0% { opacity: 0; transform: translateY(var(--ry, 3px)); filter: blur(var(--bl, 1.5px)); }
+  45% { opacity: var(--mo, .4); filter: blur(calc(var(--bl, 1.5px) * .45)); }
+  100% { opacity: 1; transform: none; filter: none; } }
+@media (prefers-reduced-motion: reduce) { .rip-play .rip-ch { animation: none; } }
