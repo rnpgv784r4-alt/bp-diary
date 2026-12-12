@@ -770,6 +770,11 @@ html[data-look='fishing'] .look-simple .fish-status { border: 0; }
 .today-reveal { animation: today-reveal 2.6s cubic-bezier(.45, 0, .25, 1) .7s both; }
 @keyframes today-reveal { from { opacity: 0; transform: translateY(8px); filter: blur(5px); } 60% { filter: blur(.8px); } to { opacity: 1; transform: none; filter: none; } }
 @media (prefers-reduced-motion: reduce) { .today-reveal { animation: none; } }
+/* Fishing trip: Today opens on the painting in full color; the soft paper veil that keeps words readable fades in
+   together with the cards (Lee, Dec 12: "start with the painting a little more vibrant and then fade to this look") */
+body:has(.today-reveal) .fish-scene::after { animation: fish-veil-in 2.6s cubic-bezier(.45, 0, .25, 1) .7s both; }
+@keyframes fish-veil-in { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { body:has(.today-reveal) .fish-scene::after { animation: none; } }
 
 /* The painting reaches the tab bar (Lee, Dec 12: "more gradual and all the way down to the navigation bar", on every
    painting). The painting itself keeps its old size in .scenery-box, fully opaque at its bottom edge; under it the lake
