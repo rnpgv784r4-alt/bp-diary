@@ -463,9 +463,8 @@ html:not(.dark) .scene-root:not(.scene-dark) .btn-glass.is-due { background: col
 .avatar { background: var(--c-brand); color: var(--c-on-brand); }
 html:not(.dark) .avatar { background: var(--c-ink); color: #fff; }
 
-/* Today: the green check lands like a drop of water (Lee, Dec 11; senior-UI pass). See DoneCheck in TodayView.
-   The rings sit BEHIND the words (z-index -1 inside an isolated line), soft and blurred, each later, wider and fainter,
-   spreading farther apart as they go and fading to nothing. At night they take a little moonlight-white. */
+/* Today: the completion ripple (see DoneLine in TodayView for the timeline). */
+/* Today: the check, the falling drop and yesterday's broken, random rings (Lee, Dec 12: "like they were yesterday") */
 [data-testid="done-line"] { isolation: isolate; }
 .done-check { position: relative; display: inline-grid; place-items: center; width: 22px; height: 22px; flex: none; }
 /* Rings are drawn in DoneCheck as broken, uneven strokes, random each time (Lee, Dec 11: "nature is random"). */
@@ -478,22 +477,26 @@ html:not(.dark) .avatar { background: var(--c-ink); color: #fff; }
 .done-check-play .done-ring:nth-child(1) { animation-delay: .28s; --rs: 3.6; --ro: .9; }
 .done-check-play .done-ring:nth-child(2) { animation-delay: .42s; --rs: 4.6; --ro: .65; animation-duration: 1.35s; }
 .done-check-play .done-ring:nth-child(3) { animation-delay: .58s; --rs: 5.6; --ro: .42; animation-duration: 1.45s; }
+.done-check-play .done-ring:nth-child(4) { animation-delay: .74s; --rs: 10; --ro: .7; --rmid: .65; --rb: 1px; animation-duration: 1.7s; }
+.done-check-play .done-ring:nth-child(5) { animation-delay: .92s; --rs: 17; --ro: .62; --rmid: .7; --rb: .8px; animation-duration: 1.95s; }
+.done-check-play .done-ring:nth-child(6) { animation-delay: 1.1s; --rs: 26; --ro: .55; --rmid: .75; --rb: .6px; animation-duration: 2.2s; }
 .done-check-play .done-tick { animation: done-rise .7s .3s cubic-bezier(.34, 1.56, .64, 1) both; }
 .done-check-play .done-tick path { stroke-dasharray: 1; stroke-dashoffset: 1; animation: done-draw .45s .42s cubic-bezier(.65, 0, .35, 1) forwards; }
 @keyframes done-drop { 0% { opacity: 0; transform: translateY(-14px) scale(.8, 1.1); } 25% { opacity: 1; } 88% { opacity: 1; transform: translateY(0) scale(1.15, .75); } 100% { opacity: 0; transform: translateY(0) scale(1.6, .3); } }
 @keyframes done-ring {
   0% { opacity: 0; transform: rotate(var(--tilt, 20deg)) scale(.3); filter: blur(0); }
   8% { opacity: var(--ro); }
-  55% { opacity: calc(var(--ro) * .35); filter: blur(.8px); }
-  100% { opacity: 0; transform: rotate(calc(var(--tilt, 20deg) + 25deg)) scale(calc(var(--rs) * var(--jit, 1))); filter: blur(1.8px); } }
+  55% { opacity: calc(var(--ro) * var(--rmid, .35)); filter: blur(calc(var(--rb, 1.8px) * .45)); }
+  100% { opacity: 0; transform: rotate(calc(var(--tilt, 20deg) + 25deg)) scale(calc(var(--rs) * var(--jit, 1))); filter: blur(var(--rb, 1.8px)); } }
 @keyframes done-rise { 0% { opacity: 0; transform: translateY(3px) scale(.3); } 40% { opacity: 1; } 100% { opacity: 1; transform: none; } }
 @keyframes done-draw { to { stroke-dashoffset: 0; } }
 @media (prefers-reduced-motion: reduce) { .done-check-play .done-drop, .done-check-play .done-ring, .done-check-play .done-tick, .done-check-play .done-tick path { animation: none; } }
-/* The words surface with the ripple (see RippleText in TodayView): random start, strength, drift and blur per letter. */
+/* Feathered reveal: each letter is whole (never clipped) and takes .8 s to come out of a soft blur, so about a word's worth
+   of letters is mid-emergence at the wave front: diffused at the leading edge, settling into crisp type behind the crest. */
+.done-play .rip-ch { animation: done-reveal .8s cubic-bezier(.22, 1, .36, 1) var(--dl, .5s) both; }
 .rip-ch { display: inline-block; white-space: pre; }
-.rip-play .rip-ch { animation: rip-in var(--dur, .8s) cubic-bezier(.2, .7, .3, 1) var(--dl, .4s) both; }
-@keyframes rip-in {
-  0% { opacity: 0; transform: translateY(var(--ry, 3px)); filter: blur(var(--bl, 1.5px)); }
-  45% { opacity: var(--mo, .4); filter: blur(calc(var(--bl, 1.5px) * .45)); }
-  100% { opacity: 1; transform: none; filter: none; } }
-@media (prefers-reduced-motion: reduce) { .rip-play .rip-ch { animation: none; } }
+@keyframes done-reveal {
+  0% { opacity: 0; transform: translateY(5px) scale(.97); filter: blur(4px); }
+  35% { opacity: .6; filter: blur(1.6px); }
+  100% { opacity: 1; transform: none; filter: blur(0); } }
+@media (prefers-reduced-motion: reduce) { .done-play .rip-ch { animation: none; } }

@@ -38,51 +38,34 @@ function dayAndTime(r) {
   const d = new Date(r.ts)
   return `${fmtDayShort(d)} · ${fmtTime(d)}`
 }
-/* The green check lands like a drop of water (Lee, Dec 11; refined as a senior-UI pass):
-   a small drop falls, the rings spread out from where it lands (soft, blurred, behind the words, each one
-   later, wider and fainter), and the check rises out of the middle and settles. About 1.4 seconds.
-   It plays every time Today opens once both of the day's readings are in, for the rest of that day (Lee, Dec 12).
-   Nothing moves with Reduce Motion. */
+/* "Today's readings are complete. / Well done!" lands like one drop on calm water (Lee's brief, Dec 12):
+   0.45–0.60 s  a tiny bright pinpoint flashes exactly where the check sits (the drop),
+   0.48 s       three thin, close, concentric rings spread out from that point: the outer (first) ring is the
+                strongest, the inner ones are softer and fade sooner; all fade out as they travel,
+   0.50–1.10 s  the check and the words are revealed along the same round wave front: each piece appears when
+                the front reaches it, floating up 5 px to 0, scale 0.97 to 1, and a 1.5 px blur that snaps sharp.
+                The front reaches line 1 first and carries straight on down into "Well done!" (from its middle out),
+                so it reads as one continuous ripple.
+   Reveal by letter timing, not a mask: on iPhone a moving element inside a masked parent can freeze (Dec 10 lesson).
+   Plays every time Today opens once both readings are in (Lee, Dec 12). Reduce Motion: everything just shows. */
 function useDoneAnim(play) {
   // Every open of Today, all day, once both readings are in (Lee, Dec 12: "not just once")
   const [anim] = useState(() => !!play)
   return anim
 }
 
-/* The words come up with the water (Lee, Dec 11): as the ripple spreads out from the check, each letter surfaces
-   when the wave reaches it, starting faint and a little blurred, a touch above or below the line, then settling
-   into place. Every letter gets its own random strength, drift and timing each time, so there is no pattern.
-   Screen readers get the plain sentence. */
-const RIPPLE_SPEED = 420 // px per second, how fast the reveal travels out from the check
-function RippleText({ text, anim, originRef }) {
-  const ref = useRef(null)
-  useLayoutEffect(() => {
-    if (!anim || !ref.current || !originRef.current) return
-    const o = originRef.current.getBoundingClientRect(), ox = o.left + o.width / 2, oy = o.top + o.height / 2
-    for (const ch of ref.current.querySelectorAll('.rip-ch')) {
-      const r = ch.getBoundingClientRect(), d = Math.hypot(r.left + r.width / 2 - ox, r.top + r.height / 2 - oy)
-      const sign = Math.random() < 0.5 ? -1 : 1
-      ch.style.setProperty('--dl', `${(0.34 + d / RIPPLE_SPEED + (Math.random() - 0.3) * 0.16).toFixed(3)}s`)
-      ch.style.setProperty('--ry', `${(sign * (1.5 + Math.random() * 4.5)).toFixed(1)}px`)
-      ch.style.setProperty('--mo', (0.12 + Math.random() ** 1.3 * 0.6).toFixed(2))
-      ch.style.setProperty('--bl', `${(0.6 + Math.random() * 2.2).toFixed(1)}px`)
-      ch.style.setProperty('--dur', `${(0.55 + Math.random() * 0.6).toFixed(2)}s`)
-    }
-  }, [anim, originRef])
-  if (!anim) return text
-  return (
-    <span ref={ref} className="rip-play">
-      <span className="sr-only">{text}</span>
-      <span aria-hidden="true">{[...text].map((c, i) => <span key={i} className="rip-ch">{c}</span>)}</span>
-    </span>
-  )
-}
-
+// The wave: starts at the check at WAVE_START and slows as it spreads (ease-out quad, like a ripple on calm water).
+// Line 1 is uncovered over RING_DUR; the same wave then rolls into "Well done!" and spreads from its middle over LINE2_DUR.
+const WAVE_START = 0.5, RING_DUR = 1.3, LINE2_DUR = 0.6 // s: when the words start, how long line 1 takes, then "Well done!"
+const easeInv = (f) => 1 - Math.sqrt(1 - Math.min(f, 0.999)) // when an ease-out-quad front reaches fraction f of its reach
+// How far each ring spreads (x the check's size). The first three are yesterday's; the last three keep going out
+// across the sentence as it is revealed (Lee, Dec 12: "more ripples and wider expansion").
+const RING_SPREAD = [3.6, 4.6, 5.6, 10, 17, 26]
 function DoneCheck({ anim, checkRef }) {
   // Every ring is different every time, like real water (Lee, Dec 11: "nature is random"): each ring is made of a few
   // broken, overlapping strokes with random lengths, gaps, strength and a slightly different oval, so it is strong
   // in some places and gone in others, with no pattern.
-  const [rings] = useState(() => [0, 1, 2].map(() => {
+  const [rings] = useState(() => RING_SPREAD.map((spread) => {
     // thin, broken line (Lee liked how the thin ones worked with the thick ones: kept as they were)
     const dash = []
     let left = 100
@@ -97,7 +80,7 @@ function DoneCheck({ anim, checkRef }) {
     // thick pieces that swell and then thin out to a fine point at each end, like a snake's tail (Lee, Dec 11):
     // the widest part sits off-center, so one end tapers long and the other short
     const tails = Array.from({ length: 2 + Math.floor(Math.random() * 3) }, () => {
-      const a0 = Math.random() * Math.PI * 2, span = (0.35 + Math.random() * 1.2), wmax = 0.5 + Math.random() * 0.9
+      const a0 = Math.random() * Math.PI * 2, span = (0.35 + Math.random() * 1.2), wmax = (0.5 + Math.random() * 0.9) * Math.min(1, 5.6 / spread) // wide rings keep tails as fine as the small ones
       const k = 0.55 + Math.random() * 1.2, N = 24, out = [], inn = []
       for (let n = 0; n <= N; n++) {
         const t = n / N, th = a0 + span * t
@@ -111,7 +94,7 @@ function DoneCheck({ anim, checkRef }) {
     return { thin, tails }
   }))
   // each ring also spreads a little more or less, and starts turned its own way (picked once, so it never jumps)
-  const [spin] = useState(() => [0, 1, 2].map(() => ({ '--jit': (0.85 + Math.random() * 0.3).toFixed(2), '--tilt': `${Math.round(Math.random() * 360)}deg` })))
+  const [spin] = useState(() => RING_SPREAD.map(() => ({ '--jit': (0.85 + Math.random() * 0.3).toFixed(2), '--tilt': `${Math.round(Math.random() * 360)}deg` })))
   return (
     <span ref={checkRef} className={`done-check ${anim ? 'done-check-play' : ''}`} aria-hidden="true">
       {rings.map((layers, i) => (
@@ -134,13 +117,35 @@ function DoneCheck({ anim, checkRef }) {
 
 function DoneLine({ both }) {
   const anim = useDoneAnim(both)
-  const checkRef = useRef(null)
+  const lineRef = useRef(null), checkRef = useRef(null)
+  useLayoutEffect(() => {
+    if (!anim || !lineRef.current || !checkRef.current) return
+    const o = checkRef.current.getBoundingClientRect(), ox = o.left + o.width / 2, oy = o.top + o.height / 2
+    const set = (el, t) => el.style.setProperty('--dl', `${t.toFixed(3)}s`)
+    const mid = (el) => { const r = el.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2] }
+    const l1 = [...lineRef.current.querySelectorAll('[data-wave="1"]')].map((el) => { const [x, y] = mid(el); return { el, x, y, d: Math.hypot(x - ox, y - oy) } })
+    // the reveal's reach: a little past the farthest letter, so the edge is still moving as it passes the full stop
+    const reach = Math.max(160, ...l1.map((c) => c.d * 1.12))
+    let end1 = WAVE_START, y1 = oy
+    for (const c of l1) { const t = WAVE_START + RING_DUR * easeInv(c.d / reach); set(c.el, t); end1 = Math.max(end1, t); y1 = c.y }
+    const l2 = [...lineRef.current.querySelectorAll('[data-wave="2"]')]
+    if (l2.length) {
+      // the same wave rolls on down: it reaches the middle of "Well done!" just before line 1 settles, then spreads both ways
+      const a = l2[0].getBoundingClientRect(), z = l2[l2.length - 1].getBoundingClientRect(), mx = (a.left + z.right) / 2
+      const pts = l2.map((el) => { const [x, y] = mid(el); return { el, d: Math.hypot(x - mx, y - y1) } })
+      const reach2 = Math.max(...pts.map((c) => c.d)) * 1.15
+      for (const c of pts) set(c.el, end1 - 0.15 + LINE2_DUR * easeInv(c.d / reach2))
+    }
+  }, [anim])
+  const letters = (text, line) => anim
+    ? <><span className="sr-only">{text}</span><span aria-hidden="true">{[...text].map((c, i) => <span key={i} className="rip-ch" data-wave={line}>{c}</span>)}</span></>
+    : text
   return (
-    <p className="m-0 mt-4 text-center text-[min(1.125rem,5.2vw)] font-semibold text-done" data-testid="done-line">
+    <p ref={lineRef} className={`m-0 mt-4 text-center text-[min(1.125rem,5.2vw)] font-semibold text-done ${anim ? 'done-play' : ''}`} data-testid="done-line">
       <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
         <DoneCheck anim={anim} checkRef={checkRef} />
-        <span>{both ? <RippleText text="Today’s readings are complete." anim={anim} originRef={checkRef} /> : <>Evening reading done.</>}</span></span>
-      {both && <span className="block"><RippleText text="Well done!" anim={anim} originRef={checkRef} /></span>}
+        <span>{both ? letters('Today’s readings are complete.', '1') : <>Evening reading done.</>}</span></span>
+      {both && <span className="block">{letters('Well done!', '2')}</span>}
     </p>
   )
 }
