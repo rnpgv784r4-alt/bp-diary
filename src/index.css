@@ -887,8 +887,9 @@ body:has(.today-reveal) .fish-scene::after { animation: fish-veil-in 2.4s cubic-
 .app-hidden .moon-glint { animation-play-state: paused; }
 @media (prefers-reduced-motion: reduce) { .moon-glint { animation: none; opacity: .7; } }
 /* Pressing and holding a tab never selects its word (Lee's screenshot, Dec 12) */
-/* Fishing trip runs cooler: while the words are up, the middle and far water rests (clouds and the near water keep going) */
-html.lake-rest:not(.peek) .fish-mid, html.lake-rest:not(.peek) .fish-mid * { animation-play-state: paused; }
+/* Fishing trip runs cooler: while the words are up, the water behind the boat drops only its small second ripple;
+   its swell and ripple lines keep moving (Lee, Dec 13: fully resting it looked too still) */
+html.lake-rest:not(.peek) .fish-mid .fish-wave-in { animation-play-state: paused; }
 /* Hold the Today tab on Today (Sky paintings, Fishing trip): the words fade away and the painting shows on its own, in full
    color; let go and they fade back (Lee, Dec 12). The fades use their own properties, so the opening animations are untouched. */
 .scene-root main { transition: opacity .9s ease; }

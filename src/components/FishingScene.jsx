@@ -63,6 +63,7 @@ const STARS = [[120, 190], [205, 120], [265, 300], [330, 170], [405, 250], [450,
   [245, 470], [380, 420], [610, 430], [790, 140], [840, 230], [760, 420], [95, 300], [560, 70]]
 // Fireflies at night: by the reeds and along the dock
 const SLOW = 1 / 0.9 // clouds and water run 10% slower than first tuned (Lee, Dec 12): every duration and offset is stretched by this
+const MID_BOOST = 1.4 // the water behind the boat sways 40% wider, since only its swell keeps moving once the words are up (Lee, Dec 13: it looked too still)
 const STRIP = 13 // painting pixels per water strip (was 9: fewer strips, so the phone has less to draw and runs cooler; Lee, Dec 12)
 const rnd = (n) => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x) } // steady "random", same every time
 function waterStrips(S) {
@@ -77,7 +78,7 @@ function waterStrips(S) {
       for (const [x0, x1] of xs) {
         const k = W / (x1 - x0) // movement is a share of the strip's own width: scale narrow strips up to match
         out.push({ k: `${y}-${x0}`, y, h, x0, x1, mid: y < S.boat[3] - 60, // everything beyond the water in front of the boat rests while the words are up
-          a: (a * k).toFixed(3), t: ((3.1 + rnd(i) * 0.5) * SLOW * far).toFixed(2), d: ((-(1 - f) * 6 - rnd(i + 7) * 0.35) * SLOW).toFixed(2), // swell rolling to shore
+          a: (a * k * (y < S.boat[3] - 60 ? MID_BOOST : 1)).toFixed(3), t: ((3.1 + rnd(i) * 0.5) * SLOW * far).toFixed(2), d: ((-(1 - f) * 6 - rnd(i + 7) * 0.35) * SLOW).toFixed(2), // swell rolling to shore
           a2: (a * 0.45 * k).toFixed(3), t2: ((5.5 + rnd(i + 3) * 4) * SLOW * far).toFixed(2), d2: (-rnd(i + 11) * 9 * SLOW).toFixed(2) }) // its own little ripple
       }
     }
@@ -177,8 +178,8 @@ function RandomBirds({ night }) {
 
 export default function FishingScene({ night }) {
   const S = night ? SCENES.night : SCENES.day
-  // To keep the phone cool (Lee, Dec 12): once the words are up, the water in the middle and far part of the lake rests.
-  // The clouds and the water in front of the boat keep moving, and everything moves again while the Today tab is held.
+  // To keep the phone cool (Lee, Dec 12): once the words are up, the water behind the boat drops its small second ripple
+  // but keeps its swell and ripple lines moving (Lee, Dec 13: resting it fully looked too still). Holding the Today tab runs everything.
   useEffect(() => {
     const t = setTimeout(() => document.documentElement.classList.add('lake-rest'), 4500)
     return () => { clearTimeout(t); document.documentElement.classList.remove('lake-rest') }
