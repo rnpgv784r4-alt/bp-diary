@@ -51,6 +51,9 @@ const SCENES = {
     waterTop: 830, waterBottom: 1510,
     boat: [478, 1111, 900, 1277],
     rises: [[260, 895], [520, 875], [760, 915], [380, 965], [620, 1010], [860, 1045], [300, 1030]],
+    // Where the dark shore reflections sit (left: the trees above the dock; right: under the cabin): a soft, still
+    // shade there keeps the water dark and the white ripple lines dimmer (Lee, Dec 13). [center x, center y, half width, half height, strength]
+    shade: [[262, 965, 165, 175, 0.42], [716, 1005, 112, 150, 0.42]], // the right one sits a little low, so the cabin windows still glow on the water
     poles: [22, 839, 407, 1067],
     lap: [[520, 1236], [700, 1262], [860, 1268]],
     reedsTop: 1280,
@@ -275,6 +278,12 @@ export default function FishingScene({ night }) {
             </span>
           )
         }))}
+
+        {/* Darker water over the shore reflections (night): soft at the edges, never moving, so it costs nothing */}
+        {(S.shade || []).map(([cx, cy, rx, ry, a], i) => (
+          <span key={`sh${i}`} className="fish-shade" style={{ left: `${((cx - rx) / W) * 100}%`, top: `${((cy - ry) / H) * 100}%`,
+            width: `${((2 * rx) / W) * 100}%`, height: `${((2 * ry) / H) * 100}%`, '--a': a }} />
+        ))}
 
         {/* Now and then a fish rises in a different part of the lake (Lee, Dec 13) */}
         <FishRises S={S} />

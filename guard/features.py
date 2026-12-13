@@ -324,6 +324,7 @@ CHECKS = [
     ('Fishing trip: wind patches on the far lake sway wider (Lee, Dec 13)', C + 'FishingScene.jsx', 'const gustAt = (i)'),
     ('Fishing trip: ripple lines behind the boat drift faster and cross (FAR_PACE)', C + 'FishingScene.jsx', 'FAR_PACE'),
     ('Fishing trip: a fish rises now and then, rings only, never jumps (Lee, Dec 13)', C + 'FishingScene.jsx', 'function FishRises'),
+    ('Night Fishing trip: darker water over the shore reflections, white lines dimmer there (Lee, Dec 13)', 'index.css', '.fish-shade { position: absolute; pointer-events: none;'),
     ('Medicines show and save in normal case, not pill-bottle ALL CAPS (Dec 13)', 'lib/meds.js', 'export function normalCase'),
     ('Normal case never starts a Meals medicine review', 'lib/medReview.js', 'sameMedSig(last, sig)'),
     ('Tab bar is a floating box like Facebook, squarer corners (Lee, Dec 13)', 'index.css', '.tabbox-in { pointer-events: auto; border-radius: 14px;'),

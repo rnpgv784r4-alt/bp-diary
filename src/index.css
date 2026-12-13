@@ -754,6 +754,9 @@ html.dark[data-look='slate'], html.dark[data-look='slate'] .scene-root {
 @keyframes fish-wave { from { transform: translate3d(calc(var(--a) * -1), 0, 0); } to { transform: translate3d(var(--a), 0, 0); } }
 @keyframes fish-wave2 { from { transform: translate3d(calc(var(--a2) * -1), 0, 0); } to { transform: translate3d(var(--a2), 0, 0); } }
 .fish-ripples { position: absolute; overflow: hidden; opacity: var(--o); pointer-events: none; }
+/* Night shore reflections (Dec 13): a soft dark oval that dims the white ripple lines and deepens the water there */
+.fish-shade { position: absolute; pointer-events: none;
+  background: radial-gradient(closest-side, rgb(8 14 28 / var(--a)) 0%, rgb(8 14 28 / calc(var(--a) * .7)) 55%, rgb(8 14 28 / 0) 100%); }
 /* A fish rising (Dec 13): a dark dimple, then rings spreading and fading; thin lines that stay thin as they grow */
 .fish-rise { position: absolute; transform: translate(-50%, -50%); overflow: visible; pointer-events: none; }
 .fish-rise ellipse { fill: none; vector-effect: non-scaling-stroke; transform-box: fill-box; transform-origin: center; }
