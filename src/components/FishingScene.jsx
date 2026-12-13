@@ -63,7 +63,7 @@ const STARS = [[120, 190], [205, 120], [265, 300], [330, 170], [405, 250], [450,
   [245, 470], [380, 420], [610, 430], [790, 140], [840, 230], [760, 420], [95, 300], [560, 70]]
 // Fireflies at night: by the reeds and along the dock
 const SLOW = 1 / 0.9 // clouds and water run 10% slower than first tuned (Lee, Dec 12): every duration and offset is stretched by this
-const STRIP = 9 // painting pixels per water strip
+const STRIP = 13 // painting pixels per water strip (was 9: fewer strips, so the phone has less to draw and runs cooler; Lee, Dec 12)
 const rnd = (n) => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x) } // steady "random", same every time
 function waterStrips(S) {
   const out = [], span = S.waterBottom - S.waterTop
@@ -76,7 +76,7 @@ function waterStrips(S) {
       const i = Math.round(y / STRIP)
       for (const [x0, x1] of xs) {
         const k = W / (x1 - x0) // movement is a share of the strip's own width: scale narrow strips up to match
-        out.push({ k: `${y}-${x0}`, y, h, x0, x1,
+        out.push({ k: `${y}-${x0}`, y, h, x0, x1, mid: y < S.boat[3] - 60, // everything beyond the water in front of the boat rests while the words are up
           a: (a * k).toFixed(3), t: ((3.1 + rnd(i) * 0.5) * SLOW * far).toFixed(2), d: ((-(1 - f) * 6 - rnd(i + 7) * 0.35) * SLOW).toFixed(2), // swell rolling to shore
           a2: (a * 0.45 * k).toFixed(3), t2: ((5.5 + rnd(i + 3) * 4) * SLOW * far).toFixed(2), d2: (-rnd(i + 11) * 9 * SLOW).toFixed(2) }) // its own little ripple
       }
@@ -94,6 +94,7 @@ function rippleBands(S) {
   }
   return out
 }
+const REED_LIFT = 105 // the reeds stand this many painting px higher, so they sway above the tab bar instead of behind it (Lee, Dec 12)
 // Reed clumps: [left, right, seconds per sway, start offset]
 const REEDS = [[0, 300, 5.2, 0], [240, 540, 6.1, -2.3], [480, 760, 4.7, -1.1]]
 const FLIES = [[90, 1250], [160, 1330], [240, 1290], [310, 1390], [140, 1440], [380, 1330], [60, 1380], [270, 1470], [430, 1420], [200, 1210]]
@@ -176,6 +177,12 @@ function RandomBirds({ night }) {
 
 export default function FishingScene({ night }) {
   const S = night ? SCENES.night : SCENES.day
+  // To keep the phone cool (Lee, Dec 12): once the words are up, the water in the middle and far part of the lake rests.
+  // The clouds and the water in front of the boat keep moving, and everything moves again while the Today tab is held.
+  useEffect(() => {
+    const t = setTimeout(() => document.documentElement.classList.add('lake-rest'), 4500)
+    return () => { clearTimeout(t); document.documentElement.classList.remove('lake-rest') }
+  }, [night])
   return (
     <div className={`fish-scene ${night ? 'is-night' : 'is-day'}`} aria-hidden="true" data-testid="fishing-scene">
       <div className="fish-box">
@@ -200,7 +207,7 @@ export default function FishingScene({ night }) {
             Two motions per strip: a slow swell that rolls down toward the shore, and a smaller one with its own speed,
             so the pattern never repeats in an obvious way. Far water moves less than near water. */}
         {waterStrips(S).map((w) => (
-          <span key={w.k} className="fish-wave" style={{ left: `${(w.x0 / W) * 100}%`, width: `${((w.x1 - w.x0) / W) * 100}%`,
+          <span key={w.k} className={`fish-wave ${w.mid ? 'fish-mid' : ''}`} style={{ left: `${(w.x0 / W) * 100}%`, width: `${((w.x1 - w.x0) / W) * 100}%`,
             top: `${(w.y / H) * 100}%`, height: `${(w.h / H) * 100 + 0.03}%`, '--a': `${w.a}%`, '--d': `${w.d}s`, '--t': `${w.t}s` }}>
             <span className="fish-wave-in" style={{ backgroundImage: `url(${base}scenes/${S.img})`,
               backgroundSize: `${(W / (w.x1 - w.x0)) * 100}% ${(H / w.h) * 100}%`,
@@ -213,10 +220,10 @@ export default function FishingScene({ night }) {
         {rippleBands(S).flatMap(([y0, y1, xs]) => xs.map(([x0, x1]) => {
           const f = ((y0 + y1) / 2 - S.waterTop) / (S.waterBottom - S.waterTop), g = Math.min(1, f / 0.9), tile = (16 + 36 * g).toFixed(1) // nearest band = the size and speed the whole lake had
           return (
-            <span key={`rp${y0}-${x0}`} className="fish-ripples" style={{ ...at(x0, y0), width: `${((x1 - x0) / W) * 100}%`, height: `${((y1 - y0) / H) * 100}%`,
+            <span key={`rp${y0}-${x0}`} className={`fish-ripples ${(y0 + y1) / 2 < S.boat[3] - 60 ? 'fish-mid' : ''}`} style={{ ...at(x0, y0), width: `${((x1 - x0) / W) * 100}%`, height: `${((y1 - y0) / H) * 100}%`,
               '--tile': `${tile}vw`, '--o': 1 }}>
               <span className="fish-ripples-in a" style={{ backgroundImage: `url(${base}scenes/fish-ripples-${night ? 'night' : 'day'}.webp)`, '--s': `${((92 - 34.5 * g) * SLOW).toFixed(1)}s` }} />
-              <span className="fish-ripples-in b" style={{ backgroundImage: `url(${base}scenes/fish-ripples-${night ? 'night' : 'day'}.webp)`, '--s': `${((62 - 22.5 * g) * SLOW).toFixed(1)}s` }} />
+              {g > 0.45 && <span className="fish-ripples-in b" style={{ backgroundImage: `url(${base}scenes/fish-ripples-${night ? 'night' : 'day'}.webp)`, '--s': `${((62 - 22.5 * g) * SLOW).toFixed(1)}s` }} />}
             </span>
           )
         }))}
@@ -282,7 +289,7 @@ export default function FishingScene({ night }) {
         {/* The reeds sway in the breeze, three clumps each in its own rhythm, bending from the roots */}
         {REEDS.map(([x0, x1, t, d], i) => (
           <span key={`r${i}`} className="fish-reeds" style={{ left: `${(x0 / W) * 100}%`, width: `${((x1 - x0) / W) * 100}%`,
-            top: `${(S.reedsTop / H) * 100}%`, backgroundImage: `url(${base}scenes/fish-reeds-${night ? 'night' : 'day'}-${i + 1}.webp)`,
+            top: `${((S.reedsTop - REED_LIFT) / H) * 100}%`, bottom: `${(REED_LIFT / H) * 100}%`, backgroundImage: `url(${base}scenes/fish-reeds-${night ? 'night' : 'day'}-${i + 1}b.webp)`,
             '--t': `${t}s`, '--d': `${d}s` }} />
         ))}
 
