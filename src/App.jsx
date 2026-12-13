@@ -96,6 +96,18 @@ function Diary({ profile, theme, onProfiles, onStopFollowing }) {
     } })
 
   const [tab, setTab] = useState('today')
+  // The tab bar's real height (it grows with large text and includes its own home-indicator padding), so the end of
+  // every page can scroll clear of it with room to spare, instead of guessing a fixed size (Dec 13)
+  const [navH, setNavH] = useState(null)
+  const navObs = useRef(null)
+  const navRef = useCallback((el) => {
+    navObs.current?.disconnect()
+    navObs.current = null
+    if (!el) return
+    const measure = () => setNavH(Math.ceil(el.getBoundingClientRect().height))
+    measure()
+    if (typeof ResizeObserver === 'function') { navObs.current = new ResizeObserver(measure); navObs.current.observe(el) }
+  }, [])
   // iPhone bug (Lee, Dec 12: "the tabs get stuck like this every once in a while"): after the keyboard closes, iOS
   // sometimes keeps the shorter screen, so the tab bar sits where the keyboard's top edge was. Nudging the scroll
   // position makes the phone measure the full screen again. Runs after typing, after the app comes back, and on tab changes.
@@ -512,7 +524,8 @@ function Diary({ profile, theme, onProfiles, onStopFollowing }) {
           onShare={tab === 'today' && !screen && !(theme.simple && !readOnly) ? () => setSheet({ type: 'share' }) : undefined} // simple styles: the bell takes this spot; Share stays in More for today
           onHome={tab === 'today' && !screen ? undefined : () => { setSheet(null); goHome(); window.scrollTo(0, 0) }}
           shared={readOnly} music={music} />
-        <main className={`relative z-10 mx-auto max-w-xl px-4 pb-[calc(8rem+env(safe-area-inset-bottom)*0.5)] ${tab === 'today' && !screen ? 'pt-2' : theme.simple ? 'pt-1' : 'main-below-art'}`}>
+        <main style={navH ? { '--tabbar-h': `${navH}px` } : undefined}
+          className={`relative z-10 mx-auto max-w-xl px-4 pb-[calc(var(--tabbar-h,5.7rem)+24px)] ${tab === 'today' && !screen ? 'pt-2' : theme.simple ? 'pt-1' : 'main-below-art'}`}>
           {/* Simple styles: a big plain page title on every tab (the screen reader title is already in each page) */}
           {theme.simple && !screen && tab !== 'today' && (
             <div aria-hidden="true" className={`mb-4 px-1 ${theme.look === 'fishing' ? 'text-center' : ''}`}>
@@ -525,7 +538,7 @@ function Diary({ profile, theme, onProfiles, onStopFollowing }) {
         </main>
 
         {!screen && (
-          <nav aria-label="Main"
+          <nav aria-label="Main" ref={navRef}
             className="tabbar-noselect fixed bottom-0 left-0 right-0 z-50 border-t border-line bg-card/95 pb-[calc(env(safe-area-inset-bottom)*0.5)] backdrop-blur-xl print:hidden">
             <div className="mx-auto grid max-w-xl grid-cols-5 gap-0.5 px-1 pb-1.5 pt-1.5">
               {TABS.map(({ id, label, Icon }) => {

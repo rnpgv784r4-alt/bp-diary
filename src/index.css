@@ -414,25 +414,50 @@ html:not(.dark) .scene-morning .hist-head::before { content: ''; position: absol
   inset: 0; border-radius: 1rem; background: color-mix(in srgb, var(--c-card) 55%, transparent); /* see-through (Lee, Dec 11) */
   -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); box-shadow: 0 6px 18px -12px rgb(60 50 30 / .35); }
 
-/* Page intro on the painting, "Option A" (Lee, Dec 10; Meals and History added the same night).
+/* Page intro on the painting, "Option A" (Lee, Dec 10; Meals and History added the same night; Dec 13: the Doctor
+   screen spec's values, one set of tokens for every dark sky: night, late dusk and Night mode).
    .intro-sub = mist subtitle + scrim; .intro-ink = the same mist color and lift, no scrim (History date and average lines): on dark skies the subtitle gets a cool mist color,
    a faint lift, and a soft navy scrim that fades in just below the title and mutes the mountain ridge
    only behind the words. No edge, no box. The title keeps the primary off-white. */
-:root { --intro-title-ink: #fbf8f2; --intro-sub-ink: #d8e0e8; --intro-scrim: 10 18 32; }
+:root {
+  --intro-title-ink: #fbf8f2;
+  --intro-sub-ink: #d8e0e8;                                                    /* cool off-white, not pure white */
+  --intro-sub-lift: 0 1px 2px rgb(5 8 22 / .65), 0 0 12px rgb(5 8 22 / .35);  /* reads clearly, never heavy */
+  --intro-scrim: 11 16 38;                                                     /* #0b1026, the night sky's own navy */
+  --intro-scrim-peak: .55;                                                     /* 30% → 72% of the band */
+  /* how far the scrim reaches past the words, and where it holds at full strength */
+  --intro-scrim-above: .35rem;  --intro-scrim-below: .9rem;  --intro-scrim-side: 1rem;
+  --intro-scrim-in: 30%;  --intro-scrim-out: 72%;
+}
+/* Doctor's intro (Dec 13): the scrim starts at the base of the mountains, just under the name, runs the full width of
+   the screen, and fades out just past the last line. The moon, stars and upper ridge stay untouched.
+   Its stops are tied to the words, not to percentages: at the normal text size they land on the spec's 30% and 72%,
+   and with large text (more lines) the full-strength band grows with the words instead of sliding off them. */
+.intro-scrim-deep { --intro-scrim-above: 2.3em; --intro-scrim-below: 1.15em; --intro-scrim-side: calc(50vw - 50%);
+  --intro-scrim-hold-gap: 1.1em;  /* the band starts fading about one line above the last line's end */
+  --intro-scrim-in: var(--intro-scrim-above); --intro-scrim-out: calc(100% - var(--intro-scrim-below) - var(--intro-scrim-hold-gap)); }
+/* Late dusk: the lavender mist behind the last line is much lighter than the night sky, so the band holds at full
+   strength to the last line and is a little deeper there: 2.9:1 → 5.0:1 (night stays at the spec's .55, 12.4:1) */
+.scene-late-dusk .intro-scrim-deep { --intro-scrim-peak: .65; --intro-scrim-hold-gap: 0px; }
 .scene-dark .intro-title, .dark .intro-title { color: var(--intro-title-ink); }
 .scene-dark .intro-sub, .dark .intro-sub { position: relative; isolation: isolate; color: var(--intro-sub-ink);
-  text-shadow: 0 1px 2px rgb(6 12 24 / .55), 0 0 10px rgb(6 12 24 / .35); }
+  text-shadow: var(--intro-sub-lift); }
 .scene-dark .intro-ink, .dark .intro-ink { color: var(--intro-sub-ink);
-  text-shadow: 0 1px 2px rgb(6 12 24 / .55), 0 0 10px rgb(6 12 24 / .35); }
+  text-shadow: var(--intro-sub-lift); }
 .scene-dark .intro-ink b, .dark .intro-ink b { color: inherit; }
 /* History's date on a dark sky: the same white as the name in the header (Lee, Dec 11: "too gray" at dusk) */
 .scene-dark .hist-head h2.intro-ink, .dark .hist-head h2.intro-ink { color: #fff; text-shadow: 0 1px 14px rgb(10 18 28 / .75), 0 0 4px rgb(10 18 28 / .6); }
 .scene-dark .intro-sub::before, .dark .intro-sub::before { content: ''; position: absolute; z-index: -1; pointer-events: none;
-  inset: -0.35rem -1rem -0.9rem;
-  background: linear-gradient(to bottom, rgb(var(--intro-scrim) / 0) 0%, rgb(var(--intro-scrim) / .5) 28%,
-    rgb(var(--intro-scrim) / .5) 72%, rgb(var(--intro-scrim) / 0) 100%);
+  inset: calc(-1 * var(--intro-scrim-above)) calc(-1 * var(--intro-scrim-side)) calc(-1 * var(--intro-scrim-below));
+  background: linear-gradient(to bottom, rgb(var(--intro-scrim) / 0) 0%, rgb(var(--intro-scrim) / var(--intro-scrim-peak)) var(--intro-scrim-in),
+    rgb(var(--intro-scrim) / var(--intro-scrim-peak)) var(--intro-scrim-out), rgb(var(--intro-scrim) / 0) 100%);
   -webkit-mask-image: linear-gradient(to right, transparent 0, #000 10%, #000 90%, transparent 100%);
           mask-image: linear-gradient(to right, transparent 0, #000 10%, #000 90%, transparent 100%); }
+/* The medications card's "+ 9 more" (Dec 13): the action lavender at night (#aab4f2, the Doctor tab's own color),
+   slate indigo by day, so it stays readable on the light cards too */
+.med-more { color: var(--c-brand-ink); font-weight: 600; white-space: nowrap; }
+/* full width: no soft side edges, the band simply runs off both sides of the screen */
+.scene-dark .intro-scrim-deep::before, .dark .intro-scrim-deep::before { -webkit-mask-image: none; mask-image: none; }
 
 /* Header after scrolling: frosted see-through glass (not a solid bar), so the sky shows behind it (Lee, Dec 10) */
 .header-glass { background: color-mix(in srgb, var(--c-paper) 55%, transparent);
