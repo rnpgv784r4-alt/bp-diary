@@ -37,9 +37,9 @@ const SCENES = {
     loons: [[260, 905, 0], [420, 935, -50]],
   },
   night: {
-    img: 'fishing-night-3.webp', // the night painting with its clouds washed soft (clouds drift above) and open water under the dock
+    img: 'fishing-night-4.webp', // the night painting with its clouds washed soft (clouds drift above) and open water under the dock
     sky: 480,
-    top: 500, topImg: 'fish-sky-night-top.webp', // the night clouds drift too (Lee, Dec 12), passing behind the still moon
+    top: 500, topImg: 'fish-sky-night-top2.webp', // the night clouds drift too, with the ragged wash along the top (Lee, Dec 12), passing behind the still moon
     moon: [578, 176, 223, 223],
     clouds: [['night-1', 140, 38, 140, -50, 0.7], ['night-2', 330, 32, 180, -20, 0.55], ['night-3', 450, 26, 220, -120, 0.45]],
     water: [[835, 1505, [[0, 948]]]],

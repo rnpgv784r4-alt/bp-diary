@@ -12,14 +12,6 @@ try {
         var sky = m >= noon + half + 40 || m < noon - half - 45;
         var d = p === 'dark' || (p !== 'light' && sky);
         if (d) document.documentElement.classList.add('dark');
-        // The iPhone paints the band behind the time and battery once, as the app opens (iOS 26.1), so give the page its
-        // real top color now, before the first paint (same colors as LOOK_TOP in src/lib/theme.js; Sky paintings: the last one used)
-        var look = JSON.parse(localStorage.getItem('bpdiary.look') || '"nature"');
-        var TOP = { rose: ['#fbf5f0', '#241c35'], slate: ['#f5f6f8', '#0b1631'], fishing: ['#fdfdfd', '#849cb2'] };
-        var top = TOP[look] ? TOP[look][d ? 1 : 0] : (localStorage.getItem('bpdiary.topColor') || (d ? '#131e28' : '#f7f3eb'));
-        if (TOP[look]) document.documentElement.setAttribute('data-look', look);
-        document.documentElement.style.backgroundColor = top;
-        var meta = document.querySelector('meta[name="theme-color"]'); if (meta) meta.setAttribute('content', top);
       } catch (e) {}
 
 // Safety net: if the app hasn't drawn anything after a few seconds, show what went wrong instead of a white page.

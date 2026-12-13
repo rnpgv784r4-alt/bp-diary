@@ -32,7 +32,7 @@ export default function Scenery({ scene, tall }) {
   // gradual veil eases everything into the page color, landing exactly at the tab bar (Lee, Dec 12).
   const top = SCENES[scene]
   return (
-    <div aria-hidden="true" className={`scenery scenery-reach ${tall ? 'scenery-tall' : 'scenery-short'} ${tall && top.sky ? 'scenery-long' : ''} ${!tall && !dropOf(scene, false) ? 'scenery-dayfade' : ''} print:hidden`}>
+    <div aria-hidden="true" className={`scenery scenery-reach ${tall ? 'scenery-tall' : 'scenery-short'} ${!tall && top.noMoon ? 'scenery-nightsmall' : ''} ${tall && top.sky ? 'scenery-long' : ''} ${!tall && !dropOf(scene, false) ? 'scenery-dayfade' : ''} print:hidden`}>
       <div className="scenery-box" style={dropOf(scene, tall) ? { background: `linear-gradient(${top.sky} 0%, ${top.sky} 30%, transparent 55%)` } : undefined}>
         {shown.map((k, i) => {
           const sc = SCENES[k]
@@ -57,15 +57,18 @@ export default function Scenery({ scene, tall }) {
           <div className="mist-layer mist-b" />
         </div>
         <Birds key={scene} scene={scene} tall={tall} />
+        {/* Other tabs at night: the painting melts into the page the way it did on Dec 11 (Lee, Dec 12: today it was "a washed out mess") */}
+        {!tall && top.noMoon && <div className="scenery-nightfade" />}
       </div>
       {/* The lake carries on under the painting: its own bottom, mirrored like a reflection and softened */}
-      <div className={`scenery-mirror ${top.dark ? 'is-dark' : ''}`} style={{
+      {/* (not on the other tabs at night: mirroring the mist there clouded the forest, Lee Dec 12 "washed out mess") */}
+      {!(!tall && top.noMoon) && <div className={`scenery-mirror ${top.dark ? 'is-dark' : ''}`} style={{
         // other tabs at night show the layered mountains + mist, so the reflection mirrors those same layers
         backgroundImage: !tall && top.noMoon ? `url(${top.noMoon.mist}), url(${top.noMoon.mountains})` : `url(${(!tall && top.short) || top.src})`,
         backgroundPosition: !tall && top.noMoon ? `${top.noMoon.pos.split(' ')[0]} 100%` : `${(tall && top.tall ? top.tall.x : top.x) || '50%'} 100%`,
         // where the painting ends and how tall it is drawn: Today's night painting has its own size; a "drop" sits lower
         ...(tall && top.tall ? { '--ph': top.tall.height, '--pb': `calc(${top.tall.top} + ${top.tall.height} + env(safe-area-inset-top))` }
-          : dropOf(scene, tall) ? { '--ph': `calc(var(--box-h) * ${1 - parseFloat(dropOf(scene, tall)) / 100})` } : null) }} />
+          : dropOf(scene, tall) ? { '--ph': `calc(var(--box-h) * ${1 - parseFloat(dropOf(scene, tall)) / 100})` } : null) }} />}
       {/* Night on Today: a path of moonlight on the water under the moon, widening toward you and shimmering
           (Lee, Dec 12: "a path in the moonlight before the foreground covers it up") */}
       {tall && top.sky && (

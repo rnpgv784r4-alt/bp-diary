@@ -35,7 +35,7 @@ export const SCENES = {
     // Other tabs: the daytime mountains at night, same height and place as by day (day frame, sunrise position 20% 62%),
     // a soft moon rising behind the far ridges and lighting the ridges the sun lights by day,
     // between the drifting cloud layers (far sky and middle clouds behind, front clouds ahead), valley mist fading into the page (Lee, Dec 11)
-    noMoon: { moon: './scenes/night-day-moon.webp', mountains: './scenes/night-day-mountains.webp', mist: './scenes/night-day-mist.webp', pos: '20% 62%' },
+    noMoon: { moon: './scenes/night-day-moon.webp', mountains: './scenes/night-day-mountains-2.webp', mist: './scenes/night-day-mist.webp', pos: '20% 62%' },
     // (mid layer: the 3 painted stars were cut out so nothing drifts across the moon, Lee Dec 11)
     // Layers so the painted clouds drift (far sky, middle clouds, front clouds), with fixed mountains and moon. Strips repeat every 748 px.
     layers: { w: 1008, h: 678, period: 748, far: './scenes/night-layer-far.webp', mid: './scenes/night-layer-mid-nostars.webp',

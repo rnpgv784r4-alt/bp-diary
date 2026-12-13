@@ -815,6 +815,13 @@ body:has(.today-reveal) .fish-scene::after { animation: fish-veil-in 2.4s cubic-
   -webkit-mask-composite: source-over; mask-composite: add; }
 .scenery-mirror { position: absolute; left: 0; right: 0; top: calc(var(--pb, var(--box-h)) - 2px); height: var(--ph, var(--box-h));
   background-repeat: no-repeat; background-size: auto var(--ph, var(--box-h)); transform: scaleY(-1); }
+/* Other tabs at night: the mountains drawn at the size they had on Dec 11, so the pines on the right, the ridge and the moon
+   all sit where they did (Lee, Dec 12: "I don't see the trees I saw last night") */
+.scenery-nightsmall { --box-h: calc(clamp(14rem, 33svh, 21rem) + env(safe-area-inset-top)); }
+.scenery-nightfade { position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(to bottom, transparent 0%, transparent 30%, color-mix(in srgb, var(--c-paper) 15%, transparent) 42%,
+    color-mix(in srgb, var(--c-paper) 35%, transparent) 54%, color-mix(in srgb, var(--c-paper) 55%, transparent) 66%,
+    color-mix(in srgb, var(--c-paper) 72%, transparent) 78%, color-mix(in srgb, var(--c-paper) 88%, transparent) 90%, var(--c-paper) 100%); }
 .scenery-veil-all { position: absolute; inset: 0; pointer-events: none;
   background: linear-gradient(to bottom, transparent 0%, transparent 34%,
     color-mix(in srgb, var(--c-paper) 2%, transparent) 40%, color-mix(in srgb, var(--c-paper) 7%, transparent) 46%,
