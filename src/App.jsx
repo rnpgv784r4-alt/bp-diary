@@ -12,6 +12,8 @@ import { MusicCard, useMusic } from './components/Music.jsx'
 import HistoryView from './components/HistoryView.jsx'
 import TodayView from './components/TodayView.jsx'
 import WeeklyReport from './components/WeeklyReport.jsx'
+import FamilyAlerts from './components/FamilyAlerts.jsx'
+import OwnerAlerts from './components/OwnerAlerts.jsx'
 import FishingScene from './components/FishingScene.jsx'
 import AboutTracker from './components/AboutTracker.jsx'
 import AppearanceSheet from './components/AppearanceSheet.jsx'
@@ -20,7 +22,7 @@ import ReadingDetails from './components/ReadingDetails.jsx'
 import Welcome from './components/Welcome.jsx'
 import ReadingForm from './components/ReadingForm.jsx'
 import RestFirst from './components/RestFirst.jsx'
-import { noticeFollowed, turnOffFamilyNotifications } from './lib/push.js'
+import { noticeFollowed, repairFamilyNotifications, repairFollowerNotices, turnOffFamilyNotifications } from './lib/push.js'
 import Reminders from './components/Reminders.jsx'
 import Settings from './components/Settings.jsx'
 import { BowlIcon, CalendarIcon, ChartIcon, ChevronIcon, ClockIcon, DoctorIcon, ForkKnifeIcon, HomeIcon, HomeSolidIcon, MeIcon } from './components/Icons.jsx'
@@ -260,6 +262,24 @@ function Diary({ profile, theme, onProfiles, onStopFollowing }) {
     if (changed) writeJSON(KEYS.notified, notified)
   }, [now, readings, settings.reminders, today, due.join()]) // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Keep notifications working: on open and whenever the app comes back on screen (at most every 10 minutes),
+  // re-register this phone's notification address, or turn the switch off if the phone has none (Dec 13)
+  useEffect(() => {
+    const code = fam.sync?.code
+    if (!code) return undefined
+    const flag = readOnly ? `${KEYS.sync}.alerts` : `${KEYS.sync}.ownerAlerts`
+    let last = 0
+    const run = () => {
+      if (document.visibilityState !== 'visible' || Date.now() - last < 10 * 60 * 1000 || !readJSON(flag, false)) return
+      last = Date.now()
+      const job = readOnly ? repairFamilyNotifications(code) : fam.sync.ownerKey ? repairFollowerNotices(code, fam.sync.ownerKey) : null
+      job?.then((r) => { if (r === 'off') writeJSON(flag, false) })
+    }
+    run()
+    document.addEventListener('visibilitychange', run)
+    return () => document.removeEventListener('visibilitychange', run)
+  }, [fam.sync?.code, fam.sync?.ownerKey, readOnly]) // eslint-disable-line react-hooks/exhaustive-deps
+
   // Opened from the evening "thank you" notification? Show her verse. Cuff readings may still be
   // coming in, so wait a few seconds for tonight's reading before opening it.
   const [verseAsked, setVerseAsked] = useState(() => new URLSearchParams(location.search).get('verse') === '1')
@@ -462,6 +482,8 @@ function Diary({ profile, theme, onProfiles, onStopFollowing }) {
       <section aria-labelledby="me-h">
         <h1 id="me-h" tabIndex={-1} className="sr-only">{settings.name || 'Family member'}</h1>
         <FamilySharing fam={fam} name={settings.name} toast={toast} onStopFollowing={onStopFollowing} />
+        {/* Notifications on Me too, above Appearance (Lee, Dec 13); also on Today under "More for today" */}
+        {fam.sync?.code && <div className="mb-3"><FamilyAlerts code={fam.sync.code} storageKey={`${KEYS.sync}.alerts`} name={settings.name} toast={toast} /></div>}
         <Appearance theme={theme} />
         <MusicCard music={music} />
       </section>
@@ -474,6 +496,7 @@ function Diary({ profile, theme, onProfiles, onStopFollowing }) {
         onDoctors={() => { setTab('doctor'); window.scrollTo(0, 0) }}
         topSlot={fam.sharing ? <FollowersCard followers={fam.followers} onInvite={inviteFamily} /> : null}
         musicSlot={<MusicCard music={music} />}
+        notifySlot={fam.sharing && fam.sync?.code && fam.sync?.ownerKey ? <OwnerAlerts fam={fam} alertsKey={`${KEYS.sync}.ownerAlerts`} toast={toast} /> : null}
         familySlot={<div id="family-sharing"><FamilySharing fam={fam} name={settings.name} toast={toast} alertsKey={`${KEYS.sync}.ownerAlerts`}
           onShareCode={inviteFamily} />
           <CuffCard fam={fam} readings={readings} toast={toast}

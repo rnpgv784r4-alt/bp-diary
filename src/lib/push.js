@@ -120,3 +120,67 @@ export async function sendWeeklyTest(ownerKey) {
   if (data?.empty) throw new Error('There were no readings last week to report.')
   return data?.sent || 0
 }
+
+/*
+ * Self-repair (Dec 13, 2026). An iPhone can quietly replace or drop a web app's notification address (after an iOS
+ * update, re-adding the Home Screen app, or cleared website data). The server deletes an address Apple says is gone,
+ * but the app only remembered that "Turn on" was once tapped, so it kept saying notifications were on while nothing
+ * arrived (family reported this Dec 13). Now, whenever the app opens or comes back on screen, a phone that should get
+ * notifications re-registers its current address. No address, or notifications blocked: the app says so and shows
+ * "Turn on notifications" again. Nothing here asks for permission; that still needs a tap.
+ */
+async function liveSubscription() {
+  if (!pushSupported() || Notification.permission !== 'granted') return null
+  const reg = await navigator.serviceWorker.ready
+  return (await reg.pushManager.getSubscription()) || null
+}
+
+/** 'ok' (re-registered), 'off' (no working notifications on this phone) or 'error' (couldn't reach the server). */
+export async function repairFamilyNotifications(code) {
+  try {
+    const sub = await liveSubscription()
+    if (!sub) return 'off'
+    const j = sub.toJSON()
+    await rpc('follow_push', { p_code: normCode(code), p_endpoint: j.endpoint, p_p256dh: j.keys.p256dh, p_auth: j.keys.auth })
+    return 'ok'
+  } catch { return 'error' }
+}
+
+export async function repairFollowerNotices(code, ownerKey) {
+  try {
+    const sub = await liveSubscription()
+    if (!sub) return 'off'
+    const j = sub.toJSON()
+    await rpc('owner_push', { p_code: normCode(code), p_owner_key: ownerKey, p_endpoint: j.endpoint, p_p256dh: j.keys.p256dh, p_auth: j.keys.auth })
+    return 'ok'
+  } catch { return 'error' }
+}
+
+/** "Send a test to this phone": 'sent', 'gone' (this phone's address no longer works; turn on again), 'missing'
+ *  (not registered for this family), 'limited' (too many tests this hour) or 'error'. */
+export async function sendTestNotification(code) {
+  try {
+    const sub = await liveSubscription()
+    if (!sub) return 'gone'
+    const { data, error } = await supabase.functions.invoke('notify-family', { body: { action: 'ping', code: normCode(code), endpoint: sub.endpoint } })
+    if (error) return 'error'
+    if (data?.gone) { await sub.unsubscribe().catch(() => {}); return 'gone' } // let go of the dead address
+    if (data?.missing) return 'missing'
+    if (data?.limited) return 'limited'
+    return data?.ok ? 'sent' : 'error'
+  } catch { return 'error' }
+}
+
+/** "Reset notifications on this phone" (from a tap): sign off, throw away this phone's address, make a fresh one and
+ *  sign up again. For a phone where the test is accepted but nothing ever shows up. */
+export async function resetFamilyNotifications(code) {
+  if (pushSupported()) {
+    const reg = await navigator.serviceWorker.ready
+    const old = await reg.pushManager.getSubscription()
+    if (old) {
+      await rpc('unfollow_push', { p_code: normCode(code), p_endpoint: old.endpoint }).catch(() => {})
+      await old.unsubscribe().catch(() => {})
+    }
+  }
+  return turnOnFamilyNotifications(code)
+}

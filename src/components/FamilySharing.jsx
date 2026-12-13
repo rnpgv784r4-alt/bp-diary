@@ -1,7 +1,4 @@
 import { useState } from 'react'
-import { turnOffFollowerNotices, turnOnFollowerNotices } from '../lib/push.js'
-import WeeklySwitch from './WeeklySwitch.jsx'
-import { useStoredState } from '../lib/storage.js'
 import { fmtCode } from '../lib/sync.js'
 import SyncBadge from './SyncBadge.jsx'
 import { btnPrimary, btnSecondary, card } from './ui.js'
@@ -19,7 +16,6 @@ const why = (e) =>
 export default function FamilySharing({ fam, name, toast, onStopFollowing, alertsKey, onShareCode }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  const [followAlerts, setFollowAlerts] = useStoredState(alertsKey || 'bpdiary.ownerAlerts.unused', false)
   if (!fam.available) return null
 
   const run = async (fn, ok) => {
@@ -106,25 +102,10 @@ export default function FamilySharing({ fam, name, toast, onStopFollowing, alert
       <div className="space-y-3">
         <button type="button" className={btnPrimary} onClick={shareCode}>Share the code</button>
         {alertsKey && (
-          <div className="rounded-2xl border-2 border-sage/40 bg-sunk p-4">
-            <p className="m-0 text-lg font-bold text-sage-ink">
-              {followAlerts ? 'You’ll be told when someone follows' : 'Get a notification when someone follows you'}
-            </p>
-            <button type="button" disabled={busy}
-              className="mt-1 min-h-11 text-base font-bold text-sage-ink underline underline-offset-4 disabled:opacity-60"
-              onClick={() => run(async () => {
-                if (followAlerts) {
-                  await turnOffFollowerNotices(fam.sync.code, fam.sync.ownerKey)
-                  setFollowAlerts(false)
-                } else {
-                  await turnOnFollowerNotices(fam.sync.code, fam.sync.ownerKey)
-                  setFollowAlerts(true)
-                }
-              }, followAlerts ? 'Follow notifications off' : 'Follow notifications on')}>
-              {followAlerts ? 'Turn off' : 'Turn on'}
-            </button>
-            {followAlerts && <WeeklySwitch code={fam.sync.code} ownerKey={fam.sync.ownerKey} toast={toast} />}
-          </div>
+          // Her notifications moved to their own card on Me, above Appearance (Lee, Dec 13)
+          <p className="m-0 rounded-2xl bg-sunk p-4 text-base text-ink-soft">
+            Notifications for new followers and your Sunday weekly report are now in their own card on Me, above Appearance.
+          </p>
         )}
         <button type="button" className={btnSecondary} disabled={busy}
           onClick={() => window.confirm('Make a new code? The old code will stop working, and family will need the new one.') &&
@@ -133,7 +114,7 @@ export default function FamilySharing({ fam, name, toast, onStopFollowing, alert
         </button>
         <button type="button" className={btnSecondary} disabled={busy}
           onClick={() => window.confirm('Stop sharing? Your readings will be removed from the family copy. They stay on this phone.') &&
-            run(async () => { await fam.disable(); setFollowAlerts(false) }, 'Family sharing is off')}>
+            run(fam.disable, 'Family sharing is off')}>
           Stop sharing
         </button>
       </div>

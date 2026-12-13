@@ -12,7 +12,7 @@ const textCls =
   'min-h-14 w-full rounded-2xl border-2 border-field-line bg-field px-4 text-xl font-semibold text-ink focus:border-accent focus:outline-none focus:ring-4 focus:ring-accent/20'
 const numCls = `${textCls} text-center font-extrabold`
 
-export default function Settings({ settings, setSettings, readings, setReadings, favorites, setFavorites, toast, onReminders, theme, familySlot, topSlot, musicSlot, onDoctors, familyOn }) {
+export default function Settings({ settings, setSettings, readings, setReadings, favorites, setFavorites, toast, onReminders, theme, familySlot, topSlot, musicSlot, notifySlot, onDoctors, familyOn }) {
   const [typedRef, setTypedRef] = useState('')
   const sendFamily = (v) => {
     const on = !isShared(settings, v.ref)
@@ -66,6 +66,7 @@ export default function Settings({ settings, setSettings, readings, setReadings,
       <h1 id="me-h" tabIndex={-1} className="sr-only">Me</h1>{/* no visible page title (Lee, Dec 10) */}
       {topSlot}
 
+      {notifySlot}{/* her notifications, above Appearance (Lee, Dec 13) */}
       {theme && <Appearance theme={theme} />}
       {musicSlot}
 

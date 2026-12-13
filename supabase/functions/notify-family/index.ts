@@ -1926,6 +1926,28 @@ export async function handle(req) {
       return reply(200, { ok: true, sent: await flushDue(req) })
     }
 
+    // "Send a test to this phone" (Dec 13): proves notifications reach this phone. An address Apple says is gone is
+    // removed, and the phone is told, so it shows "Turn on notifications" again.
+    if (body?.action === 'ping') {
+      const { code, endpoint } = body
+      if (typeof code !== 'string' || code.length > 40 || typeof endpoint !== 'string' || endpoint.length > 1000) return reply(400, { error: 'bad request' })
+      const job = await rpc('bp_ping_job', { p_code: code, p_endpoint: endpoint })
+      if (!job) return reply(200, { ok: false, missing: true })
+      if (job.limited) return reply(200, { ok: false, limited: true })
+      const keys = await loadKeys()
+      const origin = req.headers.get('origin') || ''
+      const subject = /^https:\/\//.test(origin) ? origin : 'mailto:bp-diary@users.noreply.github.com'
+      const who = String(job.name || '').trim().slice(0, 40)
+      const res = await sendPush(job, { type: 'family', tag: 'bp-test', title: '✅ Notifications work on this phone',
+        body: who ? `You'll get ${who}'s readings and the Sunday weekly report here.` : "You'll get readings and the Sunday weekly report here." }, keys, subject).catch(() => ({ ok: false }))
+      // Apple or Google refusing the address for any lasting reason (400, 403, 404, 410) means it is dead, even when
+      // they don't say "gone": drop it so the phone makes a fresh one (Dec 13: three family iPhones from Dec 3 had
+      // silently stopped getting notifications while their addresses stayed on the list).
+      const dead = res.gone || [400, 403, 404, 410].includes(res.status)
+      if (dead) await rpc('bp_push_drop', { p_endpoints: [endpoint] }).catch(() => {})
+      return reply(200, { ok: !!res.ok, gone: !!dead, status: res.status || 0 })
+    }
+
     // Sundays from Supabase Cron (or by hand). Sends only on Sunday from 9 AM Chicago time, once a week, so it needs no key.
     if (body?.action === 'weekly') {
       return reply(200, await sendWeekly(req))

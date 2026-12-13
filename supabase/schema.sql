@@ -1203,6 +1203,38 @@ revoke all on function public.bp_weekly_owner(text, date) from public, anon, aut
 grant execute on function public.bp_weekly_due(date, date) to service_role;
 grant execute on function public.bp_weekly_owner(text, date) to service_role;
 
+-- Server only: "Send a test to this phone" (Dec 13). The phone's own address, if it is registered for this family.
+-- Max 5 tests an hour per phone (ping_log), so it can't be used to flood anyone.
+create table if not exists public.ping_log (
+  endpoint text not null,
+  at       timestamptz not null default now()
+);
+alter table public.ping_log enable row level security;
+create index if not exists ping_log_endpoint on public.ping_log (endpoint, at);
+
+create or replace function public.bp_ping_job(p_code text, p_endpoint text)
+returns jsonb
+language plpgsql security definer
+set search_path = ''
+as $$
+declare
+  out jsonb;
+begin
+  select jsonb_build_object('endpoint', s.endpoint, 'p256dh', s.p256dh, 'auth', s.auth, 'name', f.display_name) into out
+  from public.push_subs s join public.families f on f.id = s.family_id
+  where f.share_code_hash = public.bp_hash(p_code) and s.endpoint = p_endpoint;
+  if out is null then return null; end if;
+  if (select count(*) from public.ping_log l where l.endpoint = p_endpoint and l.at > now() - interval '1 hour') >= 5 then
+    return jsonb_build_object('limited', true);
+  end if;
+  insert into public.ping_log (endpoint) values (p_endpoint);
+  delete from public.ping_log where at < now() - interval '1 day';
+  return out;
+end;
+$$;
+revoke all on function public.bp_ping_job(text, text) from public, anon, authenticated;
+grant execute on function public.bp_ping_job(text, text) to service_role;
+
 -- Every minute, send the alerts whose wait is over (Supabase Cron = pg_cron + pg_net).
 -- Keep this block last: if it fails, everything above is already in place, and the function
 -- also sends due alerts whenever it runs for any other reason.
