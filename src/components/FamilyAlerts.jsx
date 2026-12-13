@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useStoredState } from '../lib/storage.js'
 import { turnOffFamilyNotifications, turnOnFamilyNotifications } from '../lib/push.js'
 import { btnPrimary } from './ui.js'
+import WeeklySwitch from './WeeklySwitch.jsx'
 
 /** On a family member's phone: get a notification whenever they save or change a reading. */
 export default function FamilyAlerts({ code, storageKey, name, toast }) {
@@ -47,6 +48,7 @@ export default function FamilyAlerts({ code, storageKey, name, toast }) {
           : `${btnPrimary} mt-4 disabled:opacity-60`}>
         {busy ? 'One moment…' : on ? 'Turn off notifications' : 'Turn on notifications'}
       </button>
+      {on && <WeeklySwitch code={code} name={name} toast={toast} />}
     </section>
   )
 }

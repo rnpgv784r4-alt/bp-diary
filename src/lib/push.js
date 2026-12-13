@@ -96,3 +96,27 @@ export function noticeFollowed(code, follower) {
       .catch(() => {})
   } catch { /* optional */ }
 }
+
+/** Weekly report on Sundays (Dec 13): is it on for this phone? null when this phone has no notifications for the family. */
+export async function getWeekly(code) {
+  const endpoint = await currentEndpoint()
+  if (!endpoint) return null
+  const on = await rpc('get_weekly', { p_code: normCode(code), p_endpoint: endpoint })
+  return on === null || on === undefined ? null : !!on
+}
+
+/** Turns the Sunday weekly report on or off for this phone only. */
+export async function setWeekly(code, on) {
+  const endpoint = await currentEndpoint()
+  if (!endpoint) throw new Error('Turn on notifications first.')
+  await rpc('set_weekly', { p_code: normCode(code), p_endpoint: endpoint, p_on: !!on })
+  return !!on
+}
+
+/** Her phone: send last week's report to her own phones now, to see what it looks like. Returns how many phones got it. */
+export async function sendWeeklyTest(ownerKey) {
+  const { data, error } = await supabase.functions.invoke('notify-family', { body: { action: 'weekly_test', ownerKey } })
+  if (error) throw new Error('Couldn’t send the test. Try again.')
+  if (data?.empty) throw new Error('There were no readings last week to report.')
+  return data?.sent || 0
+}

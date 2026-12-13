@@ -11,6 +11,7 @@ import Header from './components/Header.jsx'
 import { MusicCard, useMusic } from './components/Music.jsx'
 import HistoryView from './components/HistoryView.jsx'
 import TodayView from './components/TodayView.jsx'
+import WeeklyReport from './components/WeeklyReport.jsx'
 import FishingScene from './components/FishingScene.jsx'
 import AboutTracker from './components/AboutTracker.jsx'
 import AppearanceSheet from './components/AppearanceSheet.jsx'
@@ -453,6 +454,8 @@ function Diary({ profile, theme, onProfiles, onStopFollowing }) {
       doctorsSlot={<>
         <MyDoctors settings={settings} setSettings={setSettings} toast={toast} readOnly={readOnly} who={settings.name} />
         <MyMeds settings={settings} setSettings={setSettings} toast={toast} readOnly={readOnly} who={settings.name} scanCreds={fam.scanCreds} />
+        {/* Last week's report stays here all week; on Sunday it is also at the top of Today (Lee, Dec 13) */}
+        <WeeklyReport readings={readings} now={now} name={settings.name} self={!readOnly} target={settings.target} compact />
       </>} />
   } else if (tab === 'me' && readOnly) {
     content = (

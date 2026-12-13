@@ -1,4 +1,6 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import WeeklyReport, { weeklyOnToday } from './WeeklyReport.jsx'
+import { weeklyReport } from '../lib/weekly.js'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { StatusIcon } from './StatusChip.jsx'
 import { CATEGORIES, categorize } from '../lib/bpCategories.js'
 import { TRANSLATION, nkjvLink } from '../data/verses.js'
@@ -483,6 +485,10 @@ export default function TodayView({
     return () => io.disconnect()
   }, [look])
 
+  // Sunday: last week's report sits at the top of Today until "Done for this week" (Lee, Dec 13)
+  const [weeklyTick, setWeeklyTick] = useState(0)
+  const showWeekly = useMemo(() => weeklyOnToday(now, weeklyReport(readings, now)), [now, readings, weeklyTick]) // eslint-disable-line react-hooks/exhaustive-deps
+
   return (
     // Fishing trip and Sky paintings: the painting shows alone for 0.7 s, then everything on Today fades in over 2.6 s,
     // every visit (Lee, Dec 12). The simple looks have no painting, so they show at once.
@@ -514,6 +520,11 @@ export default function TodayView({
           <div aria-hidden="true" className="h-[min(2.3rem,11.5vw)]" />
           <h1 id="today-h" tabIndex={-1} className="sr-only">Today, {fmtFullDate(now)}</h1>
         </div>
+      )}
+
+      {showWeekly && (
+        <WeeklyReport readings={readings} now={now} name={name} self={!readOnly} target={settings.target}
+          onHistory={() => onTab?.('history')} onDone={() => setWeeklyTick((n) => n + 1)} />
       )}
 
       {/* Right after a reading (typed or from the cuff): get ready for the second one, then the average */}

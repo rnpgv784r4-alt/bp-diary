@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { turnOffFollowerNotices, turnOnFollowerNotices } from '../lib/push.js'
+import WeeklySwitch from './WeeklySwitch.jsx'
 import { useStoredState } from '../lib/storage.js'
 import { fmtCode } from '../lib/sync.js'
 import SyncBadge from './SyncBadge.jsx'
@@ -122,6 +123,7 @@ export default function FamilySharing({ fam, name, toast, onStopFollowing, alert
               }, followAlerts ? 'Follow notifications off' : 'Follow notifications on')}>
               {followAlerts ? 'Turn off' : 'Turn on'}
             </button>
+            {followAlerts && <WeeklySwitch code={fam.sync.code} ownerKey={fam.sync.ownerKey} toast={toast} />}
           </div>
         )}
         <button type="button" className={btnSecondary} disabled={busy}

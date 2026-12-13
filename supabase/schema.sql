@@ -1105,6 +1105,104 @@ grant execute on function public.bp_alert_release(text, text[]) to service_role;
 grant execute on function public.bp_alert_due() to service_role;
 grant execute on function public.bp_family_subs(text) to service_role;
 
+-- ------------------------------------------------------------------ weekly report (Dec 13, 2026) ----
+-- Sunday 9 AM (Central): last week's report as one notification to every phone that follows her, and to her own
+-- phones. Each phone can turn it off (push_subs.weekly). weekly_sent makes sure a family gets it once a week.
+alter table public.push_subs add column if not exists weekly boolean not null default true;
+
+create table if not exists public.weekly_sent (
+  family_id uuid not null references public.families(id) on delete cascade,
+  week      date not null,                -- the Sunday the reported week starts
+  sent_at   timestamptz not null default now(),
+  primary key (family_id, week)
+);
+alter table public.weekly_sent enable row level security;
+
+-- This phone: weekly report on or off (anyone with the family code and this phone's own push address).
+create or replace function public.set_weekly(p_code text, p_endpoint text, p_on boolean)
+returns boolean
+language sql security definer
+set search_path = ''
+as $$
+  update public.push_subs s set weekly = coalesce(p_on, true)
+  from public.families f
+  where f.share_code_hash = public.bp_hash(p_code) and s.family_id = f.id and s.endpoint = p_endpoint
+  returning s.weekly
+$$;
+
+create or replace function public.get_weekly(p_code text, p_endpoint text)
+returns boolean
+language sql stable security definer
+set search_path = ''
+as $$
+  select s.weekly from public.push_subs s join public.families f on f.id = s.family_id
+  where f.share_code_hash = public.bp_hash(p_code) and s.endpoint = p_endpoint
+$$;
+
+-- Server only: every family with at least one phone that wants the report and hasn't had this week's yet.
+-- Claims the week (so a second run sends nothing), then returns name, the readings from p_from on, and phones.
+create or replace function public.bp_weekly_due(p_week date, p_from date)
+returns jsonb
+language plpgsql security definer
+set search_path = ''
+as $$
+declare
+  out jsonb;
+begin
+  with fams as (
+    insert into public.weekly_sent (family_id, week)
+    select distinct s.family_id, p_week from public.push_subs s where s.weekly
+    on conflict do nothing
+    returning family_id
+  )
+  select coalesce(jsonb_agg(jsonb_build_object(
+    'name', (select f.display_name from public.families f where f.id = fams.family_id),
+    'readings', coalesce((
+      select jsonb_agg(jsonb_build_object('id', r.id, 'session', r.session, 'day', r.day, 'taken_at', r.taken_at,
+                                          'systolic', r.systolic, 'diastolic', r.diastolic, 'tags', r.tags) order by r.taken_at)
+      from public.readings r where r.family_id = fams.family_id and r.day >= p_from and not r.deleted), '[]'::jsonb),
+    'subs', coalesce((
+      select jsonb_agg(jsonb_build_object('endpoint', s.endpoint, 'p256dh', s.p256dh, 'auth', s.auth, 'role', s.role))
+      from public.push_subs s where s.family_id = fams.family_id and s.weekly), '[]'::jsonb)
+  )), '[]'::jsonb) into out from fams;
+  delete from public.weekly_sent where week < p_week - 70; -- keep ten weeks
+  return out;
+end;
+$$;
+
+-- Server only: her own phones and readings, for "Send a test to my phone" (any day).
+create or replace function public.bp_weekly_owner(p_owner_key text, p_from date)
+returns jsonb
+language plpgsql stable security definer
+set search_path = ''
+as $$
+declare
+  fid uuid := public.bp_family_by_key(p_owner_key);
+begin
+  if fid is null then
+    raise exception 'not allowed' using errcode = '42501';
+  end if;
+  return jsonb_build_object(
+    'name', (select f.display_name from public.families f where f.id = fid),
+    'readings', coalesce((
+      select jsonb_agg(jsonb_build_object('id', r.id, 'session', r.session, 'day', r.day, 'taken_at', r.taken_at,
+                                          'systolic', r.systolic, 'diastolic', r.diastolic, 'tags', r.tags) order by r.taken_at)
+      from public.readings r where r.family_id = fid and r.day >= p_from and not r.deleted), '[]'::jsonb),
+    'subs', coalesce((
+      select jsonb_agg(jsonb_build_object('endpoint', s.endpoint, 'p256dh', s.p256dh, 'auth', s.auth, 'role', s.role))
+      from public.push_subs s where s.family_id = fid and s.role = 'owner'), '[]'::jsonb));
+end;
+$$;
+
+revoke all on function public.set_weekly(text, text, boolean) from public;
+revoke all on function public.get_weekly(text, text) from public;
+grant execute on function public.set_weekly(text, text, boolean) to anon, authenticated;
+grant execute on function public.get_weekly(text, text) to anon, authenticated;
+revoke all on function public.bp_weekly_due(date, date) from public, anon, authenticated;
+revoke all on function public.bp_weekly_owner(text, date) from public, anon, authenticated;
+grant execute on function public.bp_weekly_due(date, date) to service_role;
+grant execute on function public.bp_weekly_owner(text, date) to service_role;
+
 -- Every minute, send the alerts whose wait is over (Supabase Cron = pg_cron + pg_net).
 -- Keep this block last: if it fails, everything above is already in place, and the function
 -- also sends due alerts whenever it runs for any other reason.
@@ -1116,6 +1214,18 @@ select cron.schedule(
   $cron$ select net.http_post(
     url := 'https://hfovdlyuriixnzentfnr.supabase.co/functions/v1/notify-family',
     body := '{"action":"flush"}'::jsonb,
+    headers := '{"Content-Type":"application/json"}'::jsonb
+  ) $cron$
+);
+
+-- Sundays at 14:00 and 15:00 UTC: one of them is 9 AM in Chicago (daylight time or standard time). The function
+-- sends on Sunday from 9 AM Chicago time, and weekly_sent stops a second send that week.
+select cron.schedule(
+  'bp-weekly-report',
+  '0 14,15 * * 0',
+  $cron$ select net.http_post(
+    url := 'https://hfovdlyuriixnzentfnr.supabase.co/functions/v1/notify-family',
+    body := '{"action":"weekly"}'::jsonb,
     headers := '{"Content-Type":"application/json"}'::jsonb
   ) $cron$
 );

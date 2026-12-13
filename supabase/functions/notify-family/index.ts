@@ -111,6 +111,279 @@ async function sendPush(sub, payload, keys, subject) {
   return { ok: res.ok, gone: res.status === 404 || res.status === 410, status: res.status }
 }
 
+// ---- weekly report: generated from src/lib by guard/sync_weekly.py, do not edit by hand ----
+const WEEKLY = (() => {
+// from src/lib/dates.js
+const pad = (n) => String(n).padStart(2, '0')
+
+/** Local calendar day, e.g. "2026-12-02". */
+const dayKey = (d = new Date()) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
+
+const keyToDate = (k) => {
+  const [y, m, d] = k.split('-').map(Number)
+  return new Date(y, m - 1, d)
+}
+
+const addDays = (d, n) => {
+  const x = new Date(d)
+  x.setDate(x.getDate() + n)
+  return x
+}
+
+const fmtLongDate = (d) => d.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })
+const fmtShortDate = (d) => d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })
+const fmtDate = (d) => d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
+const fmtTime = (d) => d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })
+
+/** Today at the given "HH:MM". */
+const timeToday = (hhmm) => {
+  const [h, m] = hhmm.split(':').map(Number)
+  const d = new Date()
+  d.setHours(h, m, 0, 0)
+  return d
+}
+
+/** "20:00" -> "8:00 PM" */
+const fmtClock = (hhmm) => fmtTime(timeToday(hhmm))
+
+/** "just now", "5 min ago", "2 hr ago", "Dec 1" */
+function fmtAgo(ts, now = Date.now()) {
+  if (!ts) return ''
+  const m = Math.round((now - ts) / 60000)
+  if (m < 1) return 'just now'
+  if (m < 60) return `${m} min ago`
+  const h = Math.round(m / 60)
+  if (h < 24) return `${h} hr ago`
+  return new Date(ts).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
+}
+
+/** "Wednesday, Dec 2, 2026" */
+const fmtFullDate = (d) => d.toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric', year: 'numeric' })
+/** "Tue, Dec 1" */
+const fmtDayShort = (d) => d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })
+/** "Nov 26" */
+const fmtMonthDay = (d) => d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
+const startOfDay = (d) => { const x = new Date(d); x.setHours(0, 0, 0, 0); return x }
+
+// from src/lib/checks.js
+/**
+ * A "check" is one sitting: the readings taken in the same morning or evening session within
+ * a few minutes of each other. The American Heart Association suggests two readings one minute
+ * apart, averaged. Grouping is worked out from the times, so nothing extra is stored and it works
+ * for typed readings and cuff readings alike.
+ */
+const CHECK_GAP_MS = 10 * 60 * 1000
+
+const mean = (list, f) => Math.round(list.reduce((a, r) => a + r[f], 0) / list.length)
+
+function groupChecks(readings) {
+  const sorted = [...(readings || [])].filter((r) => r && r.ts).sort((a, b) => a.ts.localeCompare(b.ts))
+  const groups = []
+  for (const r of sorted) {
+    const g = groups[groups.length - 1]
+    const prev = g?.[g.length - 1]
+    if (prev && prev.date === r.date && prev.session === r.session && Date.parse(r.ts) - Date.parse(prev.ts) <= CHECK_GAP_MS) g.push(r)
+    else groups.push([r])
+  }
+  return groups.map((list) => {
+    const pulses = list.filter((r) => r.pulse)
+    return {
+      readings: list,
+      date: list[0].date,
+      session: list[0].session,
+      ts: list[list.length - 1].ts,
+      sys: mean(list, 'sys'),
+      dia: mean(list, 'dia'),
+      pulse: pulses.length ? mean(pulses, 'pulse') : null,
+    }
+  })
+}
+
+/** The check a reading belongs to. */
+function checkOf(readings, reading) {
+  if (!reading) return null
+  return groupChecks(readings).find((c) => c.readings.some((r) => r.id === reading.id)) || null
+}
+
+/** Average across checks, so two readings taken one minute apart count once. */
+function checkAvg(readings, field) {
+  const checks = groupChecks(readings)
+  return checks.length ? mean(checks, field) : null
+}
+
+// from src/lib/periods.js
+/**
+ * Morning and evening averages for the History screen (Dec 13, 2026).
+ *
+ * Which period a reading belongs to:
+ *  1. Its own Morning/Evening choice. Every saved reading has one: the reading form sets it (a new reading defaults
+ *     to Evening from 3 PM on), cuff readings are filed by the same 3 PM rule, and it can be corrected any time by
+ *     editing the reading and tapping Morning or Evening. Family sync only accepts readings that have it.
+ *  2. Only if a reading somehow has neither (an old or damaged record): its LOCAL clock time on the phone viewing it,
+ *     before 3:00 PM = morning, from 3:00 PM on = evening. This is worked out for display only; the record itself is
+ *     never changed.
+ *
+ * Averages count each check once (two readings a minute apart = one check, as everywhere else in the app), skip
+ * readings without valid numbers, and are null (never 0) when a period has no readings.
+ */
+
+const EVENING_FROM_HOUR = 15 // 3:00 PM local time
+
+const valid = (r) => r && Number.isFinite(r.sys) && Number.isFinite(r.dia) && r.sys > 0 && r.dia > 0
+
+/** 'morning' or 'evening' for one reading (see the rules above); null if it can't be placed at all. */
+function periodOf(r) {
+  if (r?.session === 'morning' || r?.session === 'evening') return r.session
+  const t = Date.parse(r?.ts)
+  if (!Number.isFinite(t)) return null
+  return new Date(t).getHours() < EVENING_FROM_HOUR ? 'morning' : 'evening'
+}
+
+/** The readings of one period ('all', 'morning' or 'evening'), valid numbers only, in their original order. */
+function readingsIn(list, period) {
+  return (list || []).filter((r) => valid(r) && (period === 'all' || periodOf(r) === period))
+}
+
+/** { n, sys, dia } for one period. n = readings counted; sys/dia = null when there are none. */
+function periodStats(list, period) {
+  const rs = readingsIn(list, period)
+  return { n: rs.length, sys: rs.length ? checkAvg(rs, 'sys') : null, dia: rs.length ? checkAvg(rs, 'dia') : null }
+}
+
+// from src/lib/weekly.js
+/**
+ * The Sunday weekly report (Lee, Dec 13, 2026): facts from the past week only, for her and everyone who follows her.
+ *
+ * - The week is the last full Sunday–Saturday before the day it is shown (on Sunday Dec 13: Dec 6–12), in local time.
+ * - Averages count each check once (as everywhere in the app); morning/evening use lib/periods.js.
+ * - "Checks done" = how many of the 14 morning/evening slots have at least one reading.
+ * - It says whether to call her doctor (see assess() below) and why, from fixed, sourced rules. It never diagnoses
+ *   or tells anyone to change a medicine.
+ */
+
+
+/** { from, to, key } of the last full Sunday–Saturday week before `now` (key = the Sunday it starts, YYYY-MM-DD). */
+function lastWeek(now = new Date()) {
+  const today = startOfDay(now)
+  const to = addDays(today, -(today.getDay() === 0 ? 1 : today.getDay() + 1)) // the Saturday before today
+  const from = addDays(to, -6)
+  return { from, to, key: dayKey(from) }
+}
+
+const inWeek = (list, from, to) => {
+  const a = dayKey(from), b = dayKey(to)
+  return readingsIn(list, 'all').filter((r) => r.date >= a && r.date <= b)
+}
+const avg = (list) => (list.length ? { sys: checkAvg(list, 'sys'), dia: checkAvg(list, 'dia') } : null)
+const ownTarget = (t) => (t && Number.isFinite(t.sys) && Number.isFinite(t.dia) && !(t.sys === 120 && t.dia === 80) ? t : null)
+
+/** Everything the weekly card and the Sunday notification show. null when the week has no readings. */
+/** `target`: her own target from Me, when it was changed from the 120/80 default (her doctor's goal); else the AHA line. */
+function weeklyReport(readings, now = new Date(), target = null) {
+  const { from, to, key } = lastWeek(now)
+  const list = inWeek(readings, from, to)
+  if (!list.length) return null
+  const before = avg(inWeek(readings, addDays(from, -7), addDays(to, -7)))
+  const week = avg(list)
+  const am = periodStats(list, 'morning'), pm = periodStats(list, 'evening')
+  const checks = groupChecks(list)
+  const hi = [...checks].sort((x, y) => y.sys - x.sys || y.dia - x.dia)[0]
+  const lo = [...checks].sort((x, y) => x.sys - y.sys || x.dia - y.dia)[0]
+  const slots = new Set(list.map((r) => `${r.date}|${readingsIn([r], 'morning').length ? 'm' : 'e'}`))
+  const change = before ? { sys: week.sys - before.sys, dia: week.dia - before.dia } : null
+
+  const advice = assess({ week, am, pm, checks, change, list, slotsDone: slots.size, own: ownTarget(target) })
+  return {
+    key, from, to, label: `${fmtMonthDay(from)} – ${fmtMonthDay(to)}`,
+    week, before, change, am, pm,
+    highest: { ...hi, day: keyToDate(hi.date) }, lowest: { ...lo, day: keyToDate(lo.date) },
+    slotsDone: slots.size, slotsTotal: 14, readings: list.length, advice, notes: advice.reasons,
+  }
+}
+
+/*
+ * Should she call her doctor? (Lee, Dec 13) Fixed rules, so the same numbers always give the same advice and every
+ * verdict says why. Sources: American Heart Association blood pressure categories (Stage 1 130–139 or 80–89, Stage 2
+ * 140+/90+, severe 180+/120+), below 90/60 counted as low, and her own target when she has set one. It names what to
+ * ask her doctor; it never names a cause or a medicine change.
+ */
+const LEVELS = {
+  today: { rank: 3, headline: 'Call her doctor today' },
+  week: { rank: 2, headline: 'Call her doctor this week' },
+  visit: { rank: 1, headline: 'Share at her next visit' },
+  ok: { rank: 0, headline: 'No call needed this week' },
+}
+const bp = (x) => `${x.sys}/${x.dia}`
+function assess({ week, am, pm, checks, change, list, slotsDone, own }) {
+  let level = 'ok'
+  const reasons = [], questions = []
+  const raise = (l) => { if (LEVELS[l].rank > LEVELS[level].rank) level = l }
+  const stage2 = (x) => x.sys >= 140 || x.dia >= 90
+  const stage1 = (x) => x.sys >= 130 || x.dia >= 80
+
+  const severe = checks.filter((c) => c.sys >= 180 || c.dia >= 120)
+  if (severe.length) { raise('today'); reasons.push(`${severe.length} ${severe.length === 1 ? 'check was' : 'checks were'} 180/120 or higher (severe range).`) }
+
+  const periods = [['Weekly', week], ['Morning', am.n ? am : null], ['Evening', pm.n ? pm : null]].filter(([, x]) => x)
+  const s2 = periods.filter(([, x]) => stage2(x))
+  if (s2.length) {
+    raise('week')
+    reasons.push(`${s2.map(([l, x]) => `${l} average ${bp(x)}`).join(', ')}: in the Stage 2 high range (140/90 or higher).`)
+  } else {
+    const s1 = periods.filter(([, x]) => stage1(x))
+    if (s1.length) { raise('visit'); reasons.push(`${s1.map(([l, x]) => `${l} average ${bp(x)}`).join(', ')}: in the Stage 1 high range (130/80 or higher).`) }
+  }
+  if (own) {
+    const over = periods.filter(([, x]) => x.sys > own.sys || x.dia > own.dia)
+    if (over.length) { raise(over.some(([, x]) => x.sys >= own.sys + 10 || x.dia >= own.dia + 10) ? 'week' : 'visit'); reasons.push(`Above her target of ${own.sys}/${own.dia}.`) }
+  }
+  if (change && change.sys >= 10 && stage1(week)) { raise('week'); reasons.push(`Up ${change.sys}/${change.dia} from the week before.`); questions.push('Ask whether her plan should change, since her average went up this week.') }
+  else if (change && change.sys >= 5) reasons.push(`Up ${change.sys}/${change.dia} from the week before.`)
+
+  const lows = checks.filter((c) => c.sys < 90 || c.dia < 60)
+  const dizzyLow = lows.some((c) => c.readings.some((r) => (r.tags || []).includes('dizzy')))
+  if (lows.length >= 2 || dizzyLow) { raise('week'); reasons.push(`${lows.length} ${lows.length === 1 ? 'check was' : 'checks were'} below 90/60${dizzyLow ? ', and she felt dizzy' : ''}.`) }
+  else if (lows.length) reasons.push('1 check was below 90/60.')
+  if (lows.length) questions.push('Ask whether her low readings could make her dizzy or unsteady.')
+
+  const dizzy = list.filter((r) => (r.tags || []).includes('dizzy')).length
+  if (dizzy && !dizzyLow) reasons.push(`She marked "Felt dizzy" ${dizzy === 1 ? 'once' : `${dizzy} times`}.`)
+
+  if (am.n && pm.n && am.sys - pm.sys >= 10) {
+    raise('visit')
+    reasons.push(`Mornings averaged ${am.sys - pm.sys} higher than evenings.`)
+    questions.push('Ask whether her medicine schedule covers the morning hours, and whether a 24-hour blood pressure monitor would help.')
+  }
+  if (slotsDone < 8) { raise('visit'); reasons.push(`Only ${slotsDone} of 14 checks were done, so the picture is incomplete.`) }
+  if (level === 'ok') reasons.push('Her averages were under 130/80 and no check was very high or low.')
+  if (level !== 'ok') questions.push('Bring this week\'s numbers or the doctor report from the Doctor tab.')
+  return { level, headline: LEVELS[level].headline, reasons, questions }
+}
+
+/** "4/2 higher than the week before", "about the same as the week before", or null with no earlier week. */
+function changeText(change) {
+  if (!change) return null
+  const { sys, dia } = change
+  if (Math.abs(sys) <= 2 && Math.abs(dia) <= 2) return 'About the same as the week before'
+  if (sys >= 0 && dia >= 0) return `${sys}/${dia} higher than the week before`
+  if (sys <= 0 && dia <= 0) return `${-sys}/${-dia} lower than the week before`
+  return `${sys > 0 ? `Top ${sys} higher` : `Top ${-sys} lower`}, bottom ${dia > 0 ? `${dia} higher` : `${-dia} lower`} than the week before`
+}
+
+/** The Sunday notification: { title, body }, e.g. "Sheri's week: Call her doctor this week" / "Average 138/84 · mornings 145/87 · evenings 131/80". */
+function weeklyPush(rep, name, self = false) {
+  if (!rep) return null
+  const head = self ? rep.advice.headline.replace('her doctor', 'your doctor').replace('her next', 'your next') : rep.advice.headline
+  const parts = [`Average ${rep.week.sys}/${rep.week.dia}`]
+  if (rep.am.n) parts.push(`mornings ${rep.am.sys}/${rep.am.dia}`)
+  if (rep.pm.n) parts.push(`evenings ${rep.pm.sys}/${rep.pm.dia}`)
+  return { title: `${self || !name ? 'Your week' : `${name}'s week`}: ${head}`, body: parts.join(' · ') }
+}
+
+return { weeklyReport, weeklyPush, lastWeek, dayKey, addDays }
+})()
+// ---- end of generated weekly report ----
+
 // ------------------------------------------------------------ wording ----
 const category = (s, d) =>
   s > 180 || d > 120 ? 'Severe' : s >= 140 || d >= 90 ? 'High: Stage 2' : s >= 130 || d >= 80 ? 'High: Stage 1'
@@ -232,6 +505,44 @@ async function flushDue(req) {
     }
   }
   return sent
+}
+
+/** Chicago wall-clock time as a Date whose UTC fields read like local time (the function runs in UTC). */
+export function chicagoNow(at = new Date()) {
+  const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: 'America/Chicago', hourCycle: 'h23',
+    year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }).formatToParts(at).map((x) => [x.type, x.value]))
+  return new Date(Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour, +p.minute))
+}
+const asReadings = (rows) => (Array.isArray(rows) ? rows : []).map((r) => ({ id: r.id, ts: r.taken_at, date: String(r.day).slice(0, 10),
+  session: r.session, sys: r.systolic, dia: r.diastolic, tags: r.tags || [] }))
+
+/** The Sunday notification for one phone: her own phones read "Your week…", family phones "Sheri's week…". */
+export function weeklyMessage(rows, name, role, now) {
+  const rep = WEEKLY.weeklyReport(asReadings(rows), now)
+  const who = (name || '').trim().slice(0, 40)
+  const m = rep && WEEKLY.weeklyPush(rep, who, role === 'owner')
+  return m && { type: 'family', tag: `bp-weekly-${rep.key}`, title: m.title, body: m.body, url: './?weekly=show' }
+}
+
+/** Sending is open on Sunday from 9 AM to midnight, Chicago time. */
+export const weeklyOpen = (now) => now.getUTCDay() === 0 && now.getUTCHours() >= 9
+
+/** Sunday from 9 AM Chicago (Supabase Cron runs at 14:00 and 15:00 UTC; the first run at or after 9 AM sends).
+ *  Once per family per week (weekly_sent), so a later run that Sunday, or a call by hand, only catches up. */
+async function sendWeekly(req, at = new Date()) {
+  const now = chicagoNow(at)
+  if (!weeklyOpen(now)) return { skipped: true }
+  const wk = WEEKLY.lastWeek(now)
+  const fams = await rpc('bp_weekly_due', { p_week: wk.key, p_from: WEEKLY.dayKey(WEEKLY.addDays(wk.from, -7)) })
+  let sent = 0
+  for (const f of Array.isArray(fams) ? fams : []) {
+    for (const role of ['follower', 'owner']) {
+      const subs = (f.subs || []).filter((s) => s.role === role)
+      const msg = subs.length && weeklyMessage(f.readings, f.name, role, now)
+      if (msg) { await sendToAll(subs, msg, req).catch(() => null); sent += subs.length }
+    }
+  }
+  return { ok: true, week: wk.key, sent }
 }
 
 export function followedMessage(follower) {
@@ -1613,6 +1924,24 @@ export async function handle(req) {
     // Every minute from Supabase Cron. Only sends alerts whose wait is already over, so it needs no key.
     if (body?.action === 'flush') {
       return reply(200, { ok: true, sent: await flushDue(req) })
+    }
+
+    // Sundays from Supabase Cron (or by hand). Sends only on Sunday from 9 AM Chicago time, once a week, so it needs no key.
+    if (body?.action === 'weekly') {
+      return reply(200, await sendWeekly(req))
+    }
+
+    // From her phone: "Send a test to my phone" (last week's report, to her own phones only, any day).
+    if (body?.action === 'weekly_test') {
+      const { ownerKey } = body
+      if (typeof ownerKey !== 'string' || ownerKey.length > 80) return reply(400, { error: 'bad request' })
+      const now = chicagoNow()
+      const wk = WEEKLY.lastWeek(now)
+      const job = await rpc('bp_weekly_owner', { p_owner_key: ownerKey, p_from: WEEKLY.dayKey(WEEKLY.addDays(wk.from, -7)) })
+      const msg = weeklyMessage(job?.readings, job?.name, 'owner', now)
+      if (!msg) return reply(200, { ok: true, sent: 0, empty: true })
+      const res = await sendToAll(job?.subs || [], msg, req)
+      return reply(200, { ok: true, sent: res?.sent || 0 })
     }
 
     // Once, from Mom's phone after the update: tell family how alerts work now.
