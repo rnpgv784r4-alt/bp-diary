@@ -18,13 +18,14 @@ const base = import.meta.env.BASE_URL || './'
 
 const SCENES = {
   day: {
-    img: 'fishing-day-2.webp', // the painting with its upper clouds washed soft, so the lifted clouds above can drift freely
+    img: 'fishing-day-3.webp', // the painting with its upper clouds washed soft (clouds drift above) and open water under the dock (the dock is its own layer)
     sky: 640, // the painting's own sky (down to here) drifts, in two layers
-    top: 560, // the big watercolor clouds at the top, lifted off whole: they drift clearly (Lee, Dec 12)
+    top: 560, topImg: 'fish-sky-day-top.webp', // the big watercolor clouds at the top, lifted off whole: they drift clearly (Lee, Dec 12)
     // [image, top y, width %, seconds per pass, start offset (s), opacity]
     clouds: [['day-1', 170, 36, 120, -30, 0.75], ['day-2', 300, 30, 150, -90, 0.6], ['day-3', 420, 26, 190, -40, 0.45]],
     // Open water, as [top, bottom, [[left, right], ...]]: everywhere except the dock and the boat (the poles sit on their own layer above it)
-    water: [[885, 1095, [[0, 948]]], [1095, 1168, [[425, 948]]], [1168, 1336, [[428, 478]]], [1336, 1505, [[0, 948]]]],
+    water: [[885, 1505, [[0, 948]]]], // the whole lake ripples, right up to the dock and under the boat (Lee, Dec 12: no still box by the dock)
+    dock: [0, 1060, 500, 270],        // the dock, lantern, tackle box and rope: a still layer above the rippling water
     waterTop: 880, waterBottom: 1510,
     boat: [480, 1160, 917, 1337],     // the rowboat, cut out so it can rock on the water
     poles: [12, 890, 407, 1117],      // the fishing poles, lantern top and post tops: a still layer above the rippling water
@@ -36,10 +37,14 @@ const SCENES = {
     loons: [[260, 905, 0], [420, 935, -50]],
   },
   night: {
-    img: 'fishing-night.webp',
+    img: 'fishing-night-3.webp', // the night painting with its clouds washed soft (clouds drift above) and open water under the dock
     sky: 480,
+    top: 500, topImg: 'fish-sky-night-top.webp', // the night clouds drift too (Lee, Dec 12), passing behind the still moon
+    moon: [578, 176, 223, 223],
     clouds: [['night-1', 140, 38, 140, -50, 0.7], ['night-2', 330, 32, 180, -20, 0.55], ['night-3', 450, 26, 220, -120, 0.45]],
-    water: [[835, 1045, [[0, 948]]], [1045, 1120, [[425, 948]]], [1120, 1282, [[428, 482]]], [1282, 1505, [[0, 948]]]],
+    water: [[835, 1505, [[0, 948]]]],
+    dock: [0, 1010, 500, 270],
+    fire: [474, 530],                 // a little campfire on the mountainside, smoke drifting (Lee, Dec 12: it was a star)
     waterTop: 830, waterBottom: 1510,
     boat: [478, 1111, 900, 1277],
     poles: [22, 839, 407, 1067],
@@ -54,7 +59,7 @@ const SCENES = {
 
 // Stars at night: spread over the sky, kept away from the moon (689, 287)
 const STARS = [[120, 190], [205, 120], [265, 300], [330, 170], [405, 250], [450, 110], [520, 330], [585, 175], [150, 420],
-  [245, 470], [380, 420], [610, 430], [790, 140], [840, 230], [760, 420], [470, 520], [95, 300], [560, 70]]
+  [245, 470], [380, 420], [610, 430], [790, 140], [840, 230], [760, 420], [95, 300], [560, 70]]
 // Fireflies at night: by the reeds and along the dock
 const STRIP = 9 // painting pixels per water strip
 const rnd = (n) => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x) } // steady "random", same every time
@@ -169,7 +174,9 @@ export default function FishingScene({ night }) {
             backgroundImage: `url(${base}scenes/fish-sky-${night ? 'night' : 'day'}-${part}.webp)` }} />
         ))}
         {S.top && <span className="fish-sky top" style={{ height: `${(S.top / H) * 100}%`,
-          backgroundImage: `url(${base}scenes/fish-sky-day-top.webp)` }} />}
+          backgroundImage: `url(${base}scenes/${S.topImg})` }} />}
+        {S.moon && <img src={`${base}scenes/fish-moon-night.webp`} alt="" className="fish-moon" decoding="async"
+          style={{ ...at(S.moon[0], S.moon[1]), width: `${(S.moon[2] / W) * 100}%` }} />}
 
         {/* The water: thin strips of the painting itself sway sideways, so every reflection on the lake ripples.
             Two motions per strip: a slow swell that rolls down toward the shore, and a smaller one with its own speed,
@@ -196,6 +203,9 @@ export default function FishingScene({ night }) {
           )
         }))}
 
+        {/* The dock stays put while the water ripples right up to it and under it */}
+        <span className="fish-layer" style={{ ...at(S.dock[0], S.dock[1]), width: `${(S.dock[2] / W) * 100}%`,
+          aspectRatio: `${S.dock[2]} / ${S.dock[3]}`, backgroundImage: `url(${base}scenes/fish-dock-${night ? 'night' : 'day'}.webp)` }} />
         {/* The fishing poles (and the lantern and post tops that rise above the dock) stay still above the moving water */}
         <span className="fish-layer" style={{ ...at(S.poles[0], S.poles[1]), width: `${((S.poles[2] - S.poles[0]) / W) * 100}%`,
           aspectRatio: `${S.poles[2] - S.poles[0]} / ${S.poles[3] - S.poles[1]}`, backgroundImage: `url(${base}scenes/fish-poles-${night ? 'night' : 'day'}.webp)` }} />
@@ -217,6 +227,29 @@ export default function FishingScene({ night }) {
             '--x1': `${((92 - 6 - w) / w) * 100}%` }} />
         ))}
 
+        {/* A little campfire far off on the mountainside: a flickering flame and a thread of smoke drifting up and away */}
+        {S.fire && (
+          <span className="fish-fire" style={at(S.fire[0], S.fire[1])}>
+            <span className="fish-fire-glow" /><span className="fish-flame a" /><span className="fish-flame b" />
+            <svg className="fish-smoke" viewBox="0 0 90 150" aria-hidden="true">
+              <defs>
+                <linearGradient id="smoke-fade" x1="0" y1="1" x2="0" y2="0">
+                  <stop offset="0" stopColor="#d4dbe6" stopOpacity=".32" /><stop offset=".35" stopColor="#c9d2df" stopOpacity=".14" />
+                  <stop offset=".75" stopColor="#c0cad8" stopOpacity="0" />
+                </linearGradient>
+                <filter id="smoke-soft" x="-60%" y="-30%" width="220%" height="160%"><feGaussianBlur stdDeviation="3" /></filter>
+              </defs>
+              {/* a faint steady column right above the fire, and thin wisps that keep rising off it, leaning with the breeze,
+                  spreading and fading as they go: overlapping, so the smoke flows instead of puffing */}
+              <path className="col" filter="url(#smoke-soft)" fill="url(#smoke-fade)"
+                d="M18 150c-2-10 0-19 4-28 5-10 11-18 18-27 6-8 10-16 11-26 3 10 2 19-2 28-5 10-12 18-18 27-5 8-9 16-9 26Z" />
+              {[0, 1, 2, 3, 4].map((k) => (
+                <path key={k} className="wisp" filter="url(#smoke-soft)" fill="#cfd7e3" style={{ '--k': k }}
+                  d="M20 150c-1-8 1-15 5-22 4-8 9-14 13-21 3-6 5-12 5-19 2 7 2 14-1 21-3 8-8 14-12 21-4 7-7 13-6 20Z" />
+              ))}
+            </svg>
+          </span>
+        )}
         {night && STARS.map(([x, y], i) => (
           <span key={i} className="fish-star" style={{ ...at(x, y), '--d': `${(i * 0.77) % 5}s`, '--t': `${3 + (i % 4)}s`, '--s': `${i % 3 === 0 ? 3 : 2}px` }} />
         ))}

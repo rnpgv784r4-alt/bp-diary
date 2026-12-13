@@ -129,6 +129,7 @@ function Diary({ profile, theme, onProfiles, onStopFollowing }) {
     // (the app's screens cover it everywhere else, so nothing else changes)
     document.documentElement.style.backgroundColor = top
     document.body.style.backgroundColor = top
+    try { if (!theme.simple) localStorage.setItem('bpdiary.topColor', top) } catch { /* private mode */ } // for theme-init.js next launch
   }, [sceneKey, theme.dark, theme.simple, theme.look])
   const [screen, setScreen] = useState(null) // { type: 'log' | 'result' | 'reminders' | 'blessing', ... }
   const [toastMsg, setToastMsg] = useState('')

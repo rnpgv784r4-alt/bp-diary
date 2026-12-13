@@ -15,7 +15,7 @@ export const LOOKS = [
   { v: 'fishing', label: 'Fishing trip', note: 'A watercolor lake with a dock and a rowboat' },
 ]
 // The page color of each simple style, for the phone's status bar
-export const LOOK_TOP = { rose: { light: '#fbf5f0', dark: '#241c35' }, slate: { light: '#f5f6f8', dark: '#0b1631' }, fishing: { light: '#fdfdfd', dark: '#91a6bc' } }
+export const LOOK_TOP = { rose: { light: '#fbf5f0', dark: '#241c35' }, slate: { light: '#f5f6f8', dark: '#0b1631' }, fishing: { light: '#fdfdfd', dark: '#849cb2' } } // night: the light blue of the painting's top edge, so the iPhone's status-bar band runs into the painting
 
 /** Day / Night mode. Automatic (the default) follows the sky: Night from late dusk until sunrise. */
 export function useTheme() {

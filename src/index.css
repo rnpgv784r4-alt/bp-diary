@@ -640,6 +640,7 @@ html.dark[data-look='slate'], html.dark[data-look='slate'] .scene-root {
 .fish-sky.lo { animation: fish-sky-lo 86s ease-in-out -50s infinite alternate; }
 /* The big clouds at the top drift clearly from side to side, slowly (Lee, Dec 12: "animate the watercolor clouds drifting at the top") */
 .fish-sky.top { animation: fish-sky-top 48s ease-in-out -12s infinite alternate; }
+.fish-moon { position: absolute; display: block; height: auto; pointer-events: none; } /* stays still while the clouds drift behind it */
 @keyframes fish-sky-top { from { transform: translate3d(-7%, 0, 0); } to { transform: translate3d(7%, 0, 0); } }
 @keyframes fish-sky-hi { from { transform: translate3d(-3%, 0, 0); } to { transform: translate3d(3%, 0, 0); } }
 @keyframes fish-sky-lo { from { transform: translate3d(-1.4%, 0, 0); } to { transform: translate3d(1.4%, 0, 0); } }
@@ -660,6 +661,30 @@ html.dark[data-look='slate'], html.dark[data-look='slate'] .scene-root {
 .fish-flap.fast { animation-duration: .22s; }
 @keyframes fish-beat { 0%, 100% { transform: scaleY(1); } 50% { transform: scaleY(-.6); } }
 /* the lantern and the cabin windows: an uneven, gentle flicker (never a pulse) */
+/* the little campfire on the far mountainside (night) */
+.fish-fire { position: absolute; width: .42%; aspect-ratio: 1; margin: -.42% 0 0 -.21%; pointer-events: none; } /* half again (Lee) */
+.fish-fire-glow { position: absolute; left: 50%; top: 70%; width: 520%; aspect-ratio: 1; transform: translate(-50%, -50%); border-radius: 50%;
+  background: radial-gradient(closest-side, rgb(255 170 70 / .45), rgb(255 120 40 / .15) 50%, transparent); animation: fire-glow 2.3s ease-in-out infinite alternate; }
+.fish-flame { position: absolute; left: 50%; bottom: 0; width: 70%; height: 120%; margin-left: -35%; border-radius: 50% 50% 45% 45% / 70% 70% 30% 30%;
+  background: radial-gradient(ellipse at 50% 85%, #fff3b0 0%, #ffc24d 35%, #ff7a1f 70%, transparent 72%); transform-origin: 50% 100%;
+  animation: fire-flick .9s ease-in-out infinite alternate; }
+.fish-flame.b { width: 50%; margin-left: -10%; height: 90%; animation-duration: .67s; animation-delay: -.3s; opacity: .85; }
+@keyframes fire-flick { 0% { transform: scale(1, 1) skewX(0deg); } 35% { transform: scale(.9, 1.15) skewX(-4deg); } 70% { transform: scale(1.05, .9) skewX(3deg); } 100% { transform: scale(.95, 1.08) skewX(-2deg); } }
+@keyframes fire-glow { from { opacity: .75; transform: translate(-50%, -50%) scale(.92); } to { opacity: 1; transform: translate(-50%, -50%) scale(1.06); } }
+/* the smoke: very faint, flowing up off the fire and leaning away on the breeze, thinning out as it rises (Lee, Dec 12) */
+.fish-smoke { position: absolute; left: -300%; bottom: 60%; width: 1800%; height: auto; overflow: visible; transform-origin: 20% 100%;
+  animation: smoke-sway 11s ease-in-out infinite alternate; }
+.fish-smoke .col { animation: smoke-breathe 5s ease-in-out infinite alternate; }
+.fish-smoke .wisp { opacity: 0; transform-box: fill-box; transform-origin: 30% 100%;
+  animation: smoke-wisp 5s cubic-bezier(.3, .2, .6, 1) calc(var(--k) * -1s) infinite; }
+@keyframes smoke-wisp {
+  0% { transform: translate3d(0, 0, 0) scale(.55, .6) rotate(0deg); opacity: 0; }
+  14% { opacity: .2; }
+  45% { opacity: .11; }
+  100% { transform: translate3d(38%, -95%, 0) scale(1.5, 1.35) rotate(9deg); opacity: 0; } }
+@keyframes smoke-sway { from { transform: skewX(-4deg); } to { transform: skewX(5deg); } }
+@keyframes smoke-breathe { from { opacity: .7; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .fish-flame, .fish-fire-glow, .fish-smoke, .fish-smoke .col, .fish-smoke .wisp { animation: none; } }
 .fish-glow { position: absolute; border-radius: 50%; transform: translate(-50%, -50%); pointer-events: none; }
 .fish-glow.lantern { width: 22%; aspect-ratio: 1; opacity: var(--g);
   background: radial-gradient(closest-side, rgb(255 196 92 / .55), rgb(255 170 60 / .22) 45%, transparent 100%);
@@ -755,6 +780,19 @@ html[data-look='fishing'] .look-simple .fish-status { border: 0; }
 .today-reveal { animation: today-reveal 2.6s cubic-bezier(.45, 0, .25, 1) .7s both; }
 @keyframes today-reveal { from { opacity: 0; transform: translateY(8px); filter: blur(5px); } 60% { filter: blur(.8px); } to { opacity: 1; transform: none; filter: none; } }
 @media (prefers-reduced-motion: reduce) { .today-reveal { animation: none; } }
+/* Night Fishing trip (Lee's UX notes, Dec 12) */
+/* a soft dark glow behind the greeting and the reading, so the words stay crisp over moonlit water and the lantern */
+html.dark[data-look='fishing'] .fish-scrim { position: relative; isolation: isolate; }
+html.dark[data-look='fishing'] .fish-scrim::before { content: ''; position: absolute; inset: -1.25rem -0.75rem; z-index: -1; pointer-events: none;
+  background: radial-gradient(closest-side, rgb(9 18 32 / .6), rgb(9 18 32 / .4) 55%, transparent); }
+/* a quicker opening at night: the words arrive almost at once, then the painting softens behind them */
+html.dark[data-look='fishing'] .today-reveal { animation-duration: 1.6s; animation-delay: .15s; }
+html.dark body:has(.today-reveal) .fish-scene::after { animation-delay: 1.2s; animation-duration: 2s; }
+/* the cards under the reading rise softly into place as they scroll into view */
+.fish-later { opacity: 0; transform: translate3d(0, 18px, 0); transition: opacity .8s cubic-bezier(.25, .6, .3, 1), transform .8s cubic-bezier(.25, .6, .3, 1); }
+.fish-later.is-in { opacity: 1; transform: none; }
+@media (prefers-reduced-motion: reduce) { .fish-later { opacity: 1; transform: none; transition: none; } }
+
 /* Fishing trip: Today opens on the painting in full color; the soft paper veil that keeps words readable fades in
    together with the cards (Lee, Dec 12: "start with the painting a little more vibrant and then fade to this look") */
 body:has(.today-reveal) .fish-scene::after { animation: fish-veil-in 2.4s cubic-bezier(.45, 0, .25, 1) 2.3s both; } /* starts as the words are nearly in, not with them (Lee) */

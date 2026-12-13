@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { StatusIcon } from './StatusChip.jsx'
 import { CATEGORIES, categorize } from '../lib/bpCategories.js'
 import { TRANSLATION, nkjvLink } from '../data/verses.js'
@@ -330,7 +330,7 @@ function FishingReading({ last, cat, now, readOnly, fam, nextSession, latestToda
     <div className="space-y-3.5" data-testid="reading-card">
       {readOnly && <div className="flex justify-center"><SyncBadge plain status={fam.status} /></div>}
       {/* No box: the reading sits right on the painting, with a soft halo so it stays easy to read (Lee, Dec 12) */}
-      <div className="fish-on-art fish-open">
+      <div className="fish-on-art fish-open fish-scrim">
         {last ? (
           <button type="button" onClick={() => onOpenReading(last)} data-testid="latest-reading"
             aria-label={`Latest reading: ${last.sys} over ${last.dia} millimeters of mercury, ${cat.label}, ${whenLabel(last, now)}. Show details.`}
@@ -342,7 +342,7 @@ function FishingReading({ last, cat, now, readOnly, fam, nextSession, latestToda
               </span>
             </span>
             <span className="look-hero mt-2 block font-extrabold leading-none tabular-nums">{last.sys} / {last.dia}</span>
-            <span className="mt-1 block text-lg font-semibold text-ink-soft">mmHg</span>
+            <span className="mt-2.5 block text-lg font-semibold leading-none text-ink-soft">mmHg</span>
             <span className="fish-status mt-2 block" data-testid="status-line">
               <span className={`inline-flex items-center gap-1.5 text-[min(1.75rem,8vw)] font-extrabold leading-tight ${cat.tint}`}>
                 {cat.label}<StatusIcon name={cat.icon} size={26} />
@@ -373,10 +373,10 @@ function FishingReading({ last, cat, now, readOnly, fam, nextSession, latestToda
           <p className="fish-on-art m-0 mt-2 text-center text-lg font-semibold text-ink">{restPlan === 'aha' ? 'Five' : 'Two'} quiet minutes of rest first.</p>
         </div>
       ) : (
-        <div className="fish-on-art fish-open px-3 pb-3"><DoneLine both={!!latestToday.morning} shift={2.6} /></div>
+        <div className="fish-on-art fish-open fish-scrim px-3 pb-3"><DoneLine both={!!latestToday.morning} shift={2.6} /></div>
       ))}
 
-      <SimpleTiles readOnly={readOnly} onTab={onTab} onReminders={onReminders} onShare={onShare} onTips={() => setSit(true)} />
+      <div className="fish-later"><SimpleTiles readOnly={readOnly} onTab={onTab} onReminders={onReminders} onShare={onShare} onTips={() => setSit(true)} /></div>
       {sit && <HowToSitSheet onClose={() => setSit(false)} />}
     </div>
   )
@@ -458,15 +458,28 @@ export default function TodayView({
   const [sit, setSit] = useState(false) // Nature: the Tips tile opens How to sit
   const nextDue = !!nextSession && now >= timeToday(settings.reminders?.[nextSession] || (nextSession === 'morning' ? '08:00' : '20:00'))
 
+  // Fishing trip: the cards under the reading slide softly into place as they scroll into view (Lee, Dec 12)
+  const todayRef = useRef(null)
+  useEffect(() => {
+    if (look !== 'fishing' || !todayRef.current) return undefined
+    const els = [...todayRef.current.querySelectorAll('.fish-later')]
+    if (!('IntersectionObserver' in window)) { els.forEach((el) => el.classList.add('is-in')); return undefined }
+    const io = new IntersectionObserver((entries) => entries.forEach((e) => {
+      if (e.isIntersecting) { e.target.classList.add('is-in'); io.unobserve(e.target) }
+    }), { rootMargin: '0px 0px -12% 0px', threshold: 0.12 })
+    els.forEach((el) => io.observe(el))
+    return () => io.disconnect()
+  }, [look])
+
   return (
     // Fishing trip and Sky paintings: the painting shows alone for 0.7 s, then everything on Today fades in over 2.6 s,
     // every visit (Lee, Dec 12). The simple looks have no painting, so they show at once.
-    <section aria-labelledby="today-h" className={`space-y-4 ${look === 'fishing' || !simple ? 'today-reveal' : ''}`}>
+    <section ref={todayRef} aria-labelledby="today-h" className={`space-y-4 ${look === 'fishing' || !simple ? 'today-reveal' : ''}`}>
       {/* No visible app name on Today: the painting and the reading speak for themselves (Lee, Dec 10). Screen readers still hear the date. */}
       {/* Keep the title's space so the reading stays below the moon, with open sky where the name was */}
       {look === 'fishing' ? (
         // Fishing trip (Lee's third video, Dec 12): a greeting on the painting, centered
-        <div className="pt-1 text-center">
+        <div className="fish-scrim pt-1 text-center">
           <h1 id="today-h" tabIndex={-1} className="fish-on-art m-0 font-sans text-[min(1.75rem,8vw)] font-extrabold leading-tight">
             <span className="sr-only">Today, {fmtFullDate(now)}. </span>{greeting(now)}{name ? `, ${name}` : ''}
           </h1>
@@ -608,7 +621,7 @@ export default function TodayView({
       {/* Everything else for today, tucked away so Today shows one reading, its status and one button */}
       <Fold id="today-more" headingId="today-more-h" title="More for today"
         summary={readOnly ? 'Next reading, reminders, about' : 'Morning and evening, log without resting, rest timer, reminders, streak'}
-        className="mt-2" bodyClass="space-y-4 px-4 pb-5">
+        className={`mt-2 ${look === 'fishing' ? 'fish-later' : ''}`} bodyClass="space-y-4 px-4 pb-5">
         {/* The answer to "When do I take the next one?" */}
         {readOnly && fam.sync?.code && alertsKey && (
           <FamilyAlerts code={fam.sync.code} storageKey={alertsKey} name={name} toast={toast} />
