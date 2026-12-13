@@ -796,8 +796,8 @@ html.dark[data-look='fishing'] .fish-scrim { position: relative; isolation: isol
 html.dark[data-look='fishing'] .fish-scrim::before { content: ''; position: absolute; inset: -1.25rem -0.75rem; z-index: -1; pointer-events: none;
   background: radial-gradient(closest-side, rgb(9 18 32 / .6), rgb(9 18 32 / .4) 55%, transparent); }
 /* a quicker opening at night: the words arrive almost at once, then the painting softens behind them */
-html.dark[data-look='fishing'] .today-reveal { animation-duration: 1.6s; animation-delay: .15s; }
-html.dark body:has(.today-reveal) .fish-scene::after { animation-delay: 1.2s; animation-duration: 2s; }
+html.dark[data-look='fishing'] .today-reveal { animation-duration: 1.6s; animation-delay: .7s; } /* 0.7 s (Lee, Dec 12) */
+html.dark body:has(.today-reveal) .fish-scene::after { animation-delay: 1.75s; animation-duration: 2s; }
 /* the cards under the reading rise softly into place as they scroll into view */
 .fish-later { opacity: 0; transform: translate3d(0, 18px, 0); transition: opacity .8s cubic-bezier(.25, .6, .3, 1), transform .8s cubic-bezier(.25, .6, .3, 1); }
 .fish-later.is-in { opacity: 1; transform: none; }
