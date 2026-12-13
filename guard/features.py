@@ -314,6 +314,7 @@ CHECKS = [
     ('One smooth veil to the page color on every painting, no per-layer fades', C + 'Scenery.jsx', '<div className="scenery-veil-all" />'),
     ('Night on Today: a path of moonlight on the water', C + 'Scenery.jsx', 'className="moon-path"'),
     ('Fishing trip: the big top clouds drift', C + 'FishingScene.jsx', 'fish-clouds-day.webp'),
+    ('Hold the Today tab on Today: the words fade away, the painting shows alone', '../src/App.jsx', 'onPointerDown: peekStart'),
     ('Night Fishing trip: the page behind the painting is the sky blue (iPhone band)', 'index.css', "html.dark[data-look='fishing'] .scene-root, html.dark[data-look='fishing'] .fish-scene { background-color: #2c4560; }"),
     ('Updates: the page is always fetched fresh (no-store) and reloads once if its files are gone', '../public/sw.js', "cache: 'no-store'"),
     ('Every look: the same Latest reading row (label left, time and sun or moon right)', C + 'TodayView.jsx', 'function LatestRow('),

@@ -136,6 +136,20 @@ function Diary({ profile, theme, onProfiles, onStopFollowing }) {
   const [now, setNow] = useState(() => new Date())
   const [sheet, setSheet] = useState(null) // { type: 'appearance' | 'share' | 'reading', reading? }
   const toastTimer = useRef(null)
+  // Sky paintings and Fishing trip: hold the Today tab while on Today and the words fade away so the painting shows on its
+  // own; let go and they fade back (Lee, Dec 12). A quick tap does nothing: the fade starts after a short hold.
+  const peekTimer = useRef(null)
+  const peekEnd = useCallback(() => {
+    clearTimeout(peekTimer.current)
+    document.documentElement.classList.remove('peek')
+    window.removeEventListener('pointerup', peekEnd); window.removeEventListener('pointercancel', peekEnd); window.removeEventListener('blur', peekEnd)
+  }, [])
+  const peekStart = useCallback(() => {
+    clearTimeout(peekTimer.current)
+    peekTimer.current = setTimeout(() => document.documentElement.classList.add('peek'), 180)
+    window.addEventListener('pointerup', peekEnd); window.addEventListener('pointercancel', peekEnd); window.addEventListener('blur', peekEnd)
+  }, [peekEnd])
+  useEffect(() => peekEnd, [peekEnd])
 
   const toast = useCallback((msg) => {
     setToastMsg(msg)
@@ -518,6 +532,8 @@ function Diary({ profile, theme, onProfiles, onStopFollowing }) {
                 const on = tab === id
                 return (
                   <button key={id} type="button" onClick={() => setTab(id)} aria-current={on ? 'page' : undefined}
+                    {...(id === 'today' && on && (!theme.simple || theme.look === 'fishing')
+                      ? { onPointerDown: peekStart, onContextMenu: (e) => e.preventDefault() } : null)}
                     className={`flex min-h-16 flex-col items-center justify-center gap-0.5 rounded-2xl px-1 py-1.5 leading-tight
                       transition duration-200 ease-out active:scale-95 ${on ? 'nav-on font-extrabold' : 'font-semibold text-ink-soft'}`}>
                     {/* Simple styles use the video's icons: a filled house when Today is chosen, a calendar for History */}

@@ -862,4 +862,11 @@ body:has(.today-reveal) .fish-scene::after { animation: fish-veil-in 2.4s cubic-
 .app-hidden .moon-glint { animation-play-state: paused; }
 @media (prefers-reduced-motion: reduce) { .moon-glint { animation: none; opacity: .7; } }
 /* Pressing and holding a tab never selects its word (Lee's screenshot, Dec 12) */
+/* Hold the Today tab on Today (Sky paintings, Fishing trip): the words fade away and the painting shows on its own, in full
+   color; let go and they fade back (Lee, Dec 12). The fades use their own properties, so the opening animations are untouched. */
+.scene-root main { transition: opacity .9s ease; }
+html.peek .scene-root main { opacity: 0; pointer-events: none; transition-duration: .6s; }
+.fish-scene::after { transition: filter .9s ease; }
+html.peek .fish-scene::after { filter: opacity(0); transition-duration: .6s; }
+@media (prefers-reduced-motion: reduce) { .scene-root main, .fish-scene::after { transition-duration: .01s; } }
 .tabbar-noselect, .tabbar-noselect * { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
