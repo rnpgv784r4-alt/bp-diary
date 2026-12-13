@@ -62,6 +62,7 @@ const SCENES = {
 const STARS = [[120, 190], [205, 120], [265, 300], [330, 170], [405, 250], [450, 110], [520, 330], [585, 175], [150, 420],
   [245, 470], [380, 420], [610, 430], [790, 140], [840, 230], [760, 420], [95, 300], [560, 70]]
 // Fireflies at night: by the reeds and along the dock
+const SLOW = 1 / 0.9 // clouds and water run 10% slower than first tuned (Lee, Dec 12): every duration and offset is stretched by this
 const STRIP = 9 // painting pixels per water strip
 const rnd = (n) => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x) } // steady "random", same every time
 function waterStrips(S) {
@@ -70,15 +71,26 @@ function waterStrips(S) {
     for (let y = y0; y < y1; y += STRIP) {
       const h = Math.min(STRIP, y1 - y), f = (y - S.waterTop) / span // 0 far shore … 1 near shore
       const fade = Math.min(1, (y - S.waterTop) / 12, (S.waterBottom - y) / 70) // still right at the far shore line and the paper edge
-      const a = (0.75 + 0.55 * f) * Math.max(0, fade) // strong all the way up to the cabin's reflection (Lee, Dec 12), a little more near the shore
+      const far = 1 + 0.6 * (1 - f) // far water sways more slowly than near water (Lee, Dec 12: the far water looked faster)
+      const a = (0.45 + 0.85 * f) * Math.max(0, fade) // strong all the way up to the cabin's reflection (Lee, Dec 12), a little more near the shore
       const i = Math.round(y / STRIP)
       for (const [x0, x1] of xs) {
         const k = W / (x1 - x0) // movement is a share of the strip's own width: scale narrow strips up to match
         out.push({ k: `${y}-${x0}`, y, h, x0, x1,
-          a: (a * k).toFixed(3), t: (3.1 + rnd(i) * 0.5).toFixed(2), d: (-(1 - f) * 6 - rnd(i + 7) * 0.35).toFixed(2), // swell rolling to shore
-          a2: (a * 0.45 * k).toFixed(3), t2: (5.5 + rnd(i + 3) * 4).toFixed(2), d2: (-rnd(i + 11) * 9).toFixed(2) }) // its own little ripple
+          a: (a * k).toFixed(3), t: ((3.1 + rnd(i) * 0.5) * SLOW * far).toFixed(2), d: ((-(1 - f) * 6 - rnd(i + 7) * 0.35) * SLOW).toFixed(2), // swell rolling to shore
+          a2: (a * 0.45 * k).toFixed(3), t2: ((5.5 + rnd(i + 3) * 4) * SLOW * far).toFixed(2), d2: (-rnd(i + 11) * 9 * SLOW).toFixed(2) }) // its own little ripple
       }
     }
+  }
+  return out
+}
+// The ripple lines in bands by distance, so far ripples are finer and drift more slowly than near ones (since the lake
+// became one piece in v107 the whole lake had used one size and speed, which made the far water look too fast)
+function rippleBands(S) {
+  const n = 7, out = []
+  for (let k = 0; k < n; k++) {
+    const y0 = S.waterTop + ((S.waterBottom - S.waterTop) * k) / n, y1 = S.waterTop + ((S.waterBottom - S.waterTop) * (k + 1)) / n
+    out.push([Math.round(y0), Math.round(y1) + 1, [[0, W]]])
   }
   return out
 }
@@ -198,13 +210,13 @@ export default function FishingScene({ night }) {
         ))}
         {/* Fine ripple lines drifting across the open water toward the shore (two layers at different speeds),
             smaller and slower far away, larger near the shore */}
-        {S.water.flatMap(([y0, y1, xs]) => xs.map(([x0, x1]) => {
-          const f = ((y0 + y1) / 2 - S.waterTop) / (S.waterBottom - S.waterTop), tile = (26 + 52 * f).toFixed(1)
+        {rippleBands(S).flatMap(([y0, y1, xs]) => xs.map(([x0, x1]) => {
+          const f = ((y0 + y1) / 2 - S.waterTop) / (S.waterBottom - S.waterTop), g = Math.min(1, f / 0.9), tile = (16 + 36 * g).toFixed(1) // nearest band = the size and speed the whole lake had
           return (
             <span key={`rp${y0}-${x0}`} className="fish-ripples" style={{ ...at(x0, y0), width: `${((x1 - x0) / W) * 100}%`, height: `${((y1 - y0) / H) * 100}%`,
               '--tile': `${tile}vw`, '--o': 1 }}>
-              <span className="fish-ripples-in a" style={{ backgroundImage: `url(${base}scenes/fish-ripples-${night ? 'night' : 'day'}.webp)`, '--s': `${(70 - 25 * f).toFixed(0)}s` }} />
-              <span className="fish-ripples-in b" style={{ backgroundImage: `url(${base}scenes/fish-ripples-${night ? 'night' : 'day'}.webp)`, '--s': `${(47 - 15 * f).toFixed(0)}s` }} />
+              <span className="fish-ripples-in a" style={{ backgroundImage: `url(${base}scenes/fish-ripples-${night ? 'night' : 'day'}.webp)`, '--s': `${((92 - 34.5 * g) * SLOW).toFixed(1)}s` }} />
+              <span className="fish-ripples-in b" style={{ backgroundImage: `url(${base}scenes/fish-ripples-${night ? 'night' : 'day'}.webp)`, '--s': `${((62 - 22.5 * g) * SLOW).toFixed(1)}s` }} />
             </span>
           )
         }))}
@@ -229,7 +241,7 @@ export default function FishingScene({ night }) {
         {/* Drifting watercolor clouds, each its own speed and height, fading in and out inside the painted sky */}
         {S.clouds.map(([img, y, w, dur, off, o]) => (
           <div key={img} className="fish-cloud" style={{ top: `${(y / H) * 100}%`, width: `${w}%`,
-            backgroundImage: `url(${base}scenes/fish-cloud-${img}.webp)`, '--dur': `${dur}s`, '--off': `${off}s`, '--o': o,
+            backgroundImage: `url(${base}scenes/fish-cloud-${img}.webp)`, '--dur': `${(dur * SLOW).toFixed(1)}s`, '--off': `${(off * SLOW).toFixed(1)}s`, '--o': o,
             '--x1': `${((92 - 6 - w) / w) * 100}%` }} />
         ))}
 
