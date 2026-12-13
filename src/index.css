@@ -784,6 +784,10 @@ html[data-look='fishing'] .look-simple .fish-status { border: 0; }
 @keyframes today-reveal { from { opacity: 0; transform: translateY(8px); filter: blur(5px); } 60% { filter: blur(.8px); } to { opacity: 1; transform: none; filter: none; } }
 @media (prefers-reduced-motion: reduce) { .today-reveal { animation: none; } }
 /* Night Fishing trip (Lee's UX notes, Dec 12) */
+/* The iPhone colors the band behind the time from the page's own background (Lee's 8:03 PM screenshot: the band was exactly
+   the page-paper blue, not the color the app asks for). The painting covers the whole page, so at night the page behind it
+   takes the painting's top blue: the band then continues the sky. */
+html.dark[data-look='fishing'] .scene-root, html.dark[data-look='fishing'] .fish-scene { background-color: #2c4560; }
 /* night: the very top of the painting eases into the band color the iPhone paints behind the time (LOOK_TOP), so they meet without a line */
 .is-night.fish-scene::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 1.5rem; z-index: 1; pointer-events: none;
   background: linear-gradient(#2c4560, rgb(44 69 96 / 0)); }
