@@ -1,6 +1,6 @@
 /* BP Diary service worker: works offline and shows reminder notifications.
  * Bump VERSION whenever you publish changes so phones pick up the new version. */
-const VERSION = 'bpdiary-v109'
+const VERSION = 'bpdiary-v110'
 const SHELL = ['./', './index.html', './theme-init.js', './manifest.json', './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png']
 
 self.addEventListener('install', (event) => {
@@ -23,8 +23,11 @@ self.addEventListener('fetch', (event) => {
 
   // Pages: network first so updates arrive; fall back to the saved copy when offline.
   if (req.mode === 'navigate') {
+    // Always ask the server itself for the page, never the phone's 10-minute web cache (Dec 12: right after an update the
+    // phone kept an old page whose files were already gone, so the app would not start until that copy ran out).
     event.respondWith(
-      fetch(req)
+      fetch(req.url, { cache: 'no-store', credentials: 'same-origin' })
+        .then((res) => (res.redirected ? fetch(req) : res))
         .then((res) => {
           // Only the app itself is saved as the offline page (not the guide pages).
           const path = new URL(req.url).pathname

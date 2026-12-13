@@ -18,6 +18,12 @@ try {
 (function () {
   var errs = [];
   window.addEventListener('error', function (e) {
+    // One of the app's own files failed to load (an update landed while an old page was open): load the page again, once.
+    try {
+      var u = (e.target && (e.target.src || e.target.href)) || '';
+      var last = +sessionStorage.getItem('bpdiary.assetReload') || 0;
+      if (u.indexOf('/assets/') > -1 && Date.now() - last > 30000) { sessionStorage.setItem('bpdiary.assetReload', String(Date.now())); location.reload(); return; }
+    } catch (x) {}
     errs.push((e.message || (e.target && (e.target.src || e.target.href)) || 'load error') + (e.filename ? ' @ ' + e.filename.split('/').pop() + ':' + e.lineno : ''));
   }, true);
   window.addEventListener('unhandledrejection', function (e) { errs.push('promise: ' + (e.reason && (e.reason.message || e.reason))); });

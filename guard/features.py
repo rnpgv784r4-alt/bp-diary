@@ -314,6 +314,7 @@ CHECKS = [
     ('One smooth veil to the page color on every painting, no per-layer fades', C + 'Scenery.jsx', '<div className="scenery-veil-all" />'),
     ('Night on Today: a path of moonlight on the water', C + 'Scenery.jsx', 'className="moon-path"'),
     ('Fishing trip: the big top clouds drift', C + 'FishingScene.jsx', 'fish-clouds-day.webp'),
+    ('Updates: the page is always fetched fresh (no-store) and reloads once if its files are gone', '../public/sw.js', "cache: 'no-store'"),
     ('Every look: the same Latest reading row (label left, time and sun or moon right)', C + 'TodayView.jsx', 'function LatestRow('),
     ('Sky paintings at night (other tabs): drawn at the Dec 11 size (pines on the right show)', 'index.css', '.scenery-nightsmall {'),
     ('Sky paintings at night (other tabs): the painting melts into the page like Dec 11', C + 'Scenery.jsx', 'scenery-nightfade'),
