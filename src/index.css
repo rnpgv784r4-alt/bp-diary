@@ -823,6 +823,11 @@ html[data-look='fishing'] .look-simple .fish-status { border: 0; }
    the page-paper blue, not the color the app asks for). The painting covers the whole page, so at night the page behind it
    takes the painting's top blue: the band then continues the sky. */
 html.dark[data-look='fishing'] .scene-root, html.dark[data-look='fishing'] .fish-scene { background-color: #2c4560; }
+/* Night Fishing trip: the pale-blue paper (#91a6bc) is only for the painting's edges and the status band. Everything that
+   sits on "paper" as a surface (medicine and doctor cards, sheets, the welcome screen, choice buttons) takes the dark
+   night surface instead, so light words never sit on a light box (Lee, Dec 13: "uncomfortable to look at") */
+html.dark[data-look='fishing'] .bg-paper:not(.scene-root) { background-color: var(--c-sunk); }
+html.dark[data-look='fishing'] .bg-paper\/60 { background-color: color-mix(in srgb, var(--c-sunk) 60%, transparent); }
 /* night: the very top of the painting eases into the band color the iPhone paints behind the time (LOOK_TOP), so they meet without a line */
 .is-night.fish-scene::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 1.5rem; z-index: 1; pointer-events: none;
   background: linear-gradient(#2c4560, rgb(44 69 96 / 0)); }

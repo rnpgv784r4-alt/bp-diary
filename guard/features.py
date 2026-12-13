@@ -320,6 +320,7 @@ CHECKS = [
     ('Normal case never starts a Meals medicine review', 'lib/medReview.js', 'sameMedSig(last, sig)'),
     ('Tab bar is a floating box like Facebook, squarer corners (Lee, Dec 13)', 'index.css', '.tabbox-in { pointer-events: auto; border-radius: 14px;'),
     ('Chosen tab sits in its own soft box', 'index.css', '.tabbox-in > button { border-radius: 10px; }'),
+    ('Night Fishing trip: surfaces on paper are dark, never pale blue under light words (Lee, Dec 13)', 'index.css', "html.dark[data-look='fishing'] .bg-paper:not(.scene-root) { background-color: var(--c-sunk); }"),
     ('Tab box: same space above and below as at the sides, 13 px (Lee, Dec 13)', 'index.css', 'min-height: 0; padding-top: 6.75px; padding-bottom: 6.2px;'),
     ('Doctor: full-width deep scrim behind the intro (PR #10)', 'index.css', '.intro-scrim-deep'),
     ('Medications card: first 4 names, then + N more (PR #10)', 'index.css', '.med-more'),
