@@ -155,8 +155,9 @@ function DoneLine({ both, shift = 0 }) { // shift: seconds to wait first (Fishin
   return (
     <p ref={lineRef} className={`m-0 mt-4 text-center text-[min(1.125rem,5.2vw)] font-semibold text-done ${anim ? 'done-play' : ''}`} data-testid="done-line"
       style={shift ? { '--done-shift': `${shift}s` } : undefined}>
-      <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
-        <DoneCheck anim={anim} ringsOn={ringsOn} checkRef={checkRef} />
+      {/* The words sit on the center line (so "Well done!" lines up under them); the check hangs to their left */}
+      <span className="relative inline-block whitespace-nowrap">
+        <span className="absolute bottom-0 right-full top-0 mr-1.5 flex items-center"><DoneCheck anim={anim} ringsOn={ringsOn} checkRef={checkRef} /></span>
         <span>{both ? letters('Today’s readings are complete.', '1') : <>Evening reading done.</>}</span></span>
       {both && <span className="block">{letters('Well done!', '2')}</span>}
     </p>
@@ -356,8 +357,9 @@ function FishingReading({ last, cat, now, readOnly, fam, nextSession, latestToda
             <span className="look-hero mt-2 block font-extrabold leading-none tabular-nums">{last.sys} / {last.dia}</span>
             <span className="mt-2.5 block text-lg font-semibold leading-none text-ink-soft">mmHg</span>
             <span className="fish-status mt-2 block" data-testid="status-line">
-              <span className={`inline-flex items-center gap-1.5 text-[min(1.75rem,8vw)] font-extrabold leading-tight ${cat.tint}`}>
-                {cat.label}<StatusIcon name={cat.icon} size={26} />
+              {/* The word itself sits on the center line; its icon hangs beside it without pushing it over (Lee, Dec 12: balance) */}
+              <span className={`relative inline-block text-[min(1.75rem,8vw)] font-extrabold leading-tight ${cat.tint}`}>
+                {cat.label}<span className="absolute bottom-0 left-full top-0 ml-1.5 flex items-center"><StatusIcon name={cat.icon} size={26} /></span>
               </span>
               {cat.plain && <span className="mt-0.5 block text-lg text-ink-soft">{cat.plain}</span>}
             </span>
@@ -573,8 +575,8 @@ export default function TodayView({
             {/* One line: the status word (with its icon) in its own color, then plain guidance in the page color (Lee, Dec 11).
                 The word and icon never split; the guidance wraps after them if the text is very large. */}
             <span className="mt-3 block text-lg leading-snug text-ink [text-wrap:balance] max-[360px]:mt-5 max-[360px]:text-[min(1.125rem,5.8vw)]" data-testid="status-line">
-              <span className={`inline-flex items-center gap-1 whitespace-nowrap align-[-0.15em] font-extrabold ${cat.tint}`}>
-                <StatusIcon name={cat.icon} size={20} />{cat.label}
+              <span className={`relative inline-block whitespace-nowrap font-extrabold ${cat.tint}`}>
+                <span className="absolute bottom-0 right-full top-0 mr-1 flex items-center"><StatusIcon name={cat.icon} size={20} /></span>{cat.label}
               </span>
               {/* No dot and no period (Lee, Dec 11): the guidance always sits on its own line under the status word */}
               {cat.plain && <span className="block">{cat.plain}</span>}
