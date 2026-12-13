@@ -48,6 +48,7 @@
   --c-cr-bg: #a8101f;  --c-cr-ink: #ffffff;  --c-cr-bd: #6e0a14;
   --c-lo-bg: #dde7fa;  --c-lo-ink: #22488f;  --c-lo-bd: #92ade3;
   --c-star: #b45309;  --c-sun: #a86200;
+  --c-moon: #6d5bc4; /* soft lavender crescent (History: evening average), 4.5:1 on white */
 
   color-scheme: light;
 }
@@ -83,6 +84,7 @@
   --c-s2-bg: #47201f;  --c-s2-ink: #ffaaa5;  --c-s2-bd: #985051;
   --c-lo-bg: #1d2d4c;  --c-lo-ink: #a9c4ff;  --c-lo-bd: #4d6aa3;
   --c-star: #f2b45a;  --c-sun: #f2c46a;
+  --c-moon: #c9bdf6;
   --pill-bg: rgb(16 30 40 / .62); --pill-ink: #f4efe4; --pill-line: rgb(200 220 225 / .3);
   color-scheme: dark;
 }
@@ -113,6 +115,7 @@
   --color-on-brand: var(--c-on-brand);
   --color-star: var(--c-star);
   --color-sun: var(--c-sun);
+  --color-moon: var(--c-moon);
   --color-brand-ink: var(--c-brand-ink);
   --color-brand-soft: var(--c-sunk);
   --color-brand-line: var(--c-line-strong);
@@ -751,6 +754,15 @@ html.dark[data-look='slate'], html.dark[data-look='slate'] .scene-root {
 @keyframes fish-wave { from { transform: translate3d(calc(var(--a) * -1), 0, 0); } to { transform: translate3d(var(--a), 0, 0); } }
 @keyframes fish-wave2 { from { transform: translate3d(calc(var(--a2) * -1), 0, 0); } to { transform: translate3d(var(--a2), 0, 0); } }
 .fish-ripples { position: absolute; overflow: hidden; opacity: var(--o); pointer-events: none; }
+/* A fish rising (Dec 13): a dark dimple, then rings spreading and fading; thin lines that stay thin as they grow */
+.fish-rise { position: absolute; transform: translate(-50%, -50%); overflow: visible; pointer-events: none; }
+.fish-rise ellipse { fill: none; vector-effect: non-scaling-stroke; transform-box: fill-box; transform-origin: center; }
+.fish-rise .dimple { fill: rgb(22 38 44 / .42); animation: fish-dimple 1.6s ease-out both; }
+.fish-rise .ring { stroke: rgb(22 38 44 / .66); stroke-width: 2; animation: fish-ring 3.4s cubic-bezier(.2,.6,.3,1) both; }
+.is-night .fish-rise .dimple { fill: rgb(2 8 20 / .40); }
+.is-night .fish-rise .ring { stroke: rgb(2 8 20 / .55); }
+@keyframes fish-dimple { 0% { transform: scale(.2); opacity: 0; } 15% { opacity: 1; } 100% { transform: scale(1.4); opacity: 0; } }
+@keyframes fish-ring { 0% { transform: scale(.12); opacity: 0; } 12% { opacity: 1; } 100% { transform: scale(1); opacity: 0; } }
 .fish-ripples-in { position: absolute; left: 0; top: calc(var(--tile) * -1); width: 100%; height: calc(100% + var(--tile));
   background-size: var(--tile) var(--tile); background-repeat: repeat; will-change: transform;
   animation: fish-ripple-drift var(--s) linear infinite; }

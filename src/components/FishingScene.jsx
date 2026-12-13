@@ -4,7 +4,7 @@
  *
  * Everything that moves sits in one box that covers the screen exactly like the painting does, so every position
  * is a percentage of the painting (948 × 1659): drifting watercolor clouds, twinkling stars, a flickering lantern
- * and cabin windows, a fish that jumps now and then, loons gliding on the water, an eagle and a few geese by day,
+ * and cabin windows, a fish rising now and then (rings only, it never jumps), loons gliding on the water, an eagle and a few geese by day,
  * and fireflies and a bat at night.
  *
  * Motion is CSS transforms and opacity only (smooth sub-pixel movement, no masks on any parent: the iPhone lesson).
@@ -36,6 +36,8 @@ const SCENES = {
     lantern: [176, 1140, 0.55],
     windows: [],
     loons: [[260, 905, 0], [420, 935, -50]],
+    // Where a fish sometimes rises (open water only: not by the far shore, the dock, the boat or the reeds)
+    rises: [[260, 945], [520, 925], [760, 965], [380, 1015], [620, 1065], [860, 1100], [300, 1080]],
   },
   night: {
     img: 'fishing-night-5.webp', // the night painting with its clouds washed soft (clouds drift above) and open water under the dock
@@ -48,6 +50,7 @@ const SCENES = {
     fire: [474, 530],                 // a little campfire on the mountainside, smoke drifting (Lee, Dec 12: it was a star)
     waterTop: 830, waterBottom: 1510,
     boat: [478, 1111, 900, 1277],
+    rises: [[260, 895], [520, 875], [760, 915], [380, 965], [620, 1010], [860, 1045], [300, 1030]],
     poles: [22, 839, 407, 1067],
     lap: [[520, 1236], [700, 1262], [860, 1268]],
     reedsTop: 1280,
@@ -64,6 +67,11 @@ const STARS = [[120, 190], [205, 120], [265, 300], [330, 170], [405, 250], [450,
 // Fireflies at night: by the reeds and along the dock
 const SLOW = 1 / 0.9 // clouds and water run 10% slower than first tuned (Lee, Dec 12): every duration and offset is stretched by this
 const MID_BOOST = 1.4 // the water behind the boat sways 40% wider, since only its swell keeps moving once the words are up (Lee, Dec 13: it looked too still)
+const FAR_PACE = 0.8 // ripple lines behind the boat drift a little faster (80% of the time per tile) and cross, yet stay slower than the near water
+const GUST = 1.2 // a wind patch sways up to 2.2× as wide as the calm water around it
+// How windy each strip of the far lake is: 0 = calm, up to 1 in the middle of a patch. Two slow waves of different
+// lengths make 5 patches of uneven size, never more than 4 calm strips in a row, so it never looks like regular stripes; about half the far strips are in one.
+const gustAt = (i) => { const g = 0.6 * Math.sin(i * 0.85 + 6.3) + 0.4 * Math.sin(i * 0.17); return g > 0.05 ? Math.min(1, (g - 0.05) / 0.6) : 0 }
 const STRIP = 13 // painting pixels per water strip (was 9: fewer strips, so the phone has less to draw and runs cooler; Lee, Dec 12)
 const rnd = (n) => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x) } // steady "random", same every time
 function waterStrips(S) {
@@ -74,11 +82,14 @@ function waterStrips(S) {
       const fade = Math.min(1, (y - S.waterTop) / 12, (S.waterBottom - y) / 70) // still right at the far shore line and the paper edge
       const far = 1 + 0.6 * (1 - f) // far water sways more slowly than near water (Lee, Dec 12: the far water looked faster)
       const a = (0.45 + 0.85 * f) * Math.max(0, fade) // strong all the way up to the cabin's reflection (Lee, Dec 12), a little more near the shore
-      const i = Math.round(y / STRIP)
+      const i = Math.round(y / STRIP), mid = y < S.boat[3] - 60
+      // Wind patches on the far lake (Lee, Dec 13: "not all of it needs to move, just enough so it looks natural"):
+      // a few bands of livelier water behind the boat sway wider; the water between stays calm
+      const gust = mid ? gustAt(i) : 0
       for (const [x0, x1] of xs) {
         const k = W / (x1 - x0) // movement is a share of the strip's own width: scale narrow strips up to match
-        out.push({ k: `${y}-${x0}`, y, h, x0, x1, mid: y < S.boat[3] - 60, // everything beyond the water in front of the boat rests while the words are up
-          a: (a * k * (y < S.boat[3] - 60 ? MID_BOOST : 1)).toFixed(3), t: ((3.1 + rnd(i) * 0.5) * SLOW * far).toFixed(2), d: ((-(1 - f) * 6 - rnd(i + 7) * 0.35) * SLOW).toFixed(2), // swell rolling to shore
+        out.push({ k: `${y}-${x0}`, y, h, x0, x1, mid, // beyond the water in front of the boat, the small ripple rests while the words are up
+          a: (a * k * (mid ? MID_BOOST * (1 + GUST * gust) : 1)).toFixed(3), t: ((3.1 + rnd(i) * 0.5) * SLOW * far).toFixed(2), d: ((-(1 - f) * 6 - rnd(i + 7) * 0.35) * SLOW).toFixed(2), // swell rolling to shore
           a2: (a * 0.45 * k).toFixed(3), t2: ((5.5 + rnd(i + 3) * 4) * SLOW * far).toFixed(2), d2: (-rnd(i + 11) * 9 * SLOW).toFixed(2) }) // its own little ripple
       }
     }
@@ -176,6 +187,41 @@ function RandomBirds({ night }) {
   )
 }
 
+/* A fish rising now and then (Lee, Dec 13): it sips an insect off the top without surfacing, so all you see is a soft
+   dark dimple and two or three rings spreading out and fading. A different spot of open water each time, smaller far
+   away, flattened by distance; a short pause or a long one between rises. Three short animations while a ring shows. */
+function FishRises({ S }) {
+  const [rise, setRise] = useState(null)
+  useEffect(() => {
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return undefined
+    let t, last = -1
+    const next = (first) => {
+      t = setTimeout(() => {
+        let k = Math.floor(Math.random() * S.rises.length)
+        if (k === last) k = (k + 1 + Math.floor(Math.random() * (S.rises.length - 1))) % S.rises.length
+        last = k
+        const [x, y] = S.rises[k], f = (y - S.waterTop) / (S.waterBottom - S.waterTop) // 0 far … 1 near
+        setRise({ id: Date.now(), x: x + rand(-40, 40), y: y + rand(-12, 12), w: 5 + 6 * f + rand(-0.5, 0.8), flat: 0.24 + 0.12 * f, rings: Math.random() < 0.5 ? 2 : 3 })
+      }, first ? rand(3000, 8000) : rand(5000, 16000))
+    }
+    next(true)
+    window.__fishRiseDone = () => { setRise(null); next(false) }
+    return () => { clearTimeout(t); window.__fishRiseDone = null }
+  }, [S])
+  if (!rise) return null
+  const r = rise
+  return (
+    <svg key={r.id} className="fish-rise" viewBox="-50 -50 100 100" preserveAspectRatio="none" aria-hidden="true"
+      style={{ left: `${(r.x / W) * 100}%`, top: `${(r.y / H) * 100}%`, width: `${r.w}%`, aspectRatio: `1 / ${r.flat}` }}
+      onAnimationEnd={(e) => { if (e.target.classList?.contains('last')) window.__fishRiseDone?.() }}>
+      <ellipse className="dimple" rx="9" ry="9" />
+      {Array.from({ length: r.rings }, (_, i) => (
+        <ellipse key={i} className={`ring ${i === r.rings - 1 ? 'last' : ''}`} rx="46" ry="46" style={{ animationDelay: `${0.15 + i * 0.55}s` }} />
+      ))}
+    </svg>
+  )
+}
+
 export default function FishingScene({ night }) {
   const S = night ? SCENES.night : SCENES.day
   // To keep the phone cool (Lee, Dec 12): once the words are up, the water behind the boat drops its small second ripple
@@ -220,14 +266,18 @@ export default function FishingScene({ night }) {
             smaller and slower far away, larger near the shore */}
         {rippleBands(S).flatMap(([y0, y1, xs]) => xs.map(([x0, x1]) => {
           const f = ((y0 + y1) / 2 - S.waterTop) / (S.waterBottom - S.waterTop), g = Math.min(1, f / 0.9), tile = (16 + 36 * g).toFixed(1) // nearest band = the size and speed the whole lake had
+          const behind = (y0 + y1) / 2 < S.boat[3] - 60, pace = behind ? FAR_PACE : 1 // behind the boat the lines drift faster and cross (Lee, Dec 13: too still)
           return (
-            <span key={`rp${y0}-${x0}`} className={`fish-ripples ${(y0 + y1) / 2 < S.boat[3] - 60 ? 'fish-mid' : ''}`} style={{ ...at(x0, y0), width: `${((x1 - x0) / W) * 100}%`, height: `${((y1 - y0) / H) * 100}%`,
+            <span key={`rp${y0}-${x0}`} className={`fish-ripples ${behind ? 'fish-mid' : ''}`} style={{ ...at(x0, y0), width: `${((x1 - x0) / W) * 100}%`, height: `${((y1 - y0) / H) * 100}%`,
               '--tile': `${tile}vw`, '--o': 1 }}>
-              <span className="fish-ripples-in a" style={{ backgroundImage: `url(${base}scenes/fish-ripples-${night ? 'night' : 'day'}.webp)`, '--s': `${((92 - 34.5 * g) * SLOW).toFixed(1)}s` }} />
-              {g > 0.45 && <span className="fish-ripples-in b" style={{ backgroundImage: `url(${base}scenes/fish-ripples-${night ? 'night' : 'day'}.webp)`, '--s': `${((62 - 22.5 * g) * SLOW).toFixed(1)}s` }} />}
+              <span className="fish-ripples-in a" style={{ backgroundImage: `url(${base}scenes/fish-ripples-${night ? 'night' : 'day'}.webp)`, '--s': `${((92 - 34.5 * g) * SLOW * pace).toFixed(1)}s` }} />
+              {(g > 0.45 || behind) && <span className="fish-ripples-in b" style={{ backgroundImage: `url(${base}scenes/fish-ripples-${night ? 'night' : 'day'}.webp)`, '--s': `${((62 - 22.5 * g) * SLOW * pace).toFixed(1)}s` }} />}
             </span>
           )
         }))}
+
+        {/* Now and then a fish rises in a different part of the lake (Lee, Dec 13) */}
+        <FishRises S={S} />
 
         {/* The dock stays put while the water ripples right up to it and under it */}
         <span className="fish-layer" style={{ ...at(S.dock[0], S.dock[1]), width: `${(S.dock[2] / W) * 100}%`,

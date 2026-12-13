@@ -5,9 +5,10 @@ import { CATEGORIES, categorize } from '../lib/bpCategories.js'
 import { addDays, fmtFullDate, fmtMonthDay, fmtTime, keyToDate, startOfDay } from '../lib/dates.js'
 import { tagLabel } from '../lib/summaryText.js'
 import BpChart, { BottomMark, TopMark } from './BpChart.jsx'
-import { ChevronIcon, MoonSolidIcon, SunSolidIcon } from './Icons.jsx'
+import { ChevronIcon, MoonSolidIcon, SunriseIcon } from './Icons.jsx'
 import { bestStreak } from '../lib/streak.js'
 import { checkAvg } from '../lib/checks.js'
+import { periodStats, readingsIn } from '../lib/periods.js'
 
 /** Stops on the zoom dial: slide or tap − / + to show fewer or more days. */
 const RANGES = [
@@ -22,6 +23,8 @@ const RANGES = [
 const AVG_WORD = { d3: '3-day', week: 'Weekly', d14: '2-week', month: 'Monthly', d90: '3-month', d180: '6-month', year: 'Yearly' }
 const DAY = 86400000
 const SESSION = { morning: 'Morning', evening: 'Evening' }
+/** The graph's filter (Dec 13): all readings, or only morning or only evening ones. */
+const PARTS = [['all', 'All readings'], ['morning', 'Morning'], ['evening', 'Evening']]
 
 function rangeText(start, end) {
   const sameYear = start.getFullYear() === end.getFullYear()
@@ -34,6 +37,7 @@ export default function HistoryView({ readings, now, onOpenReading, reactions = 
   const best = useMemo(() => bestStreak(readings), [readings])
   const [rangeId, setRangeId] = useState('week')
   const [selected, setSelected] = useState(null)
+  const [part, setPart] = useState('all') // the graph's filter: all readings, morning or evening
   const range = RANGES.find((r) => r.id === rangeId)
 
   const start = startOfDay(addDays(now, -(range.days - 1)))
@@ -50,9 +54,13 @@ export default function HistoryView({ readings, now, onOpenReading, reactions = 
   // One point per day (up to 3 months), or per week beyond that, so the chart stays readable
   // at any zoom. Each point is the average of that day's checks (two readings a minute apart count once).
   const aggregated = range.days > 90
+  // The graph shows all readings, or only the morning or evening ones (its filter); the cards above always use all.
+  const chartList = useMemo(() => (part === 'all' ? list : readingsIn(list, part)), [list, part])
+  const am = useMemo(() => periodStats(list, 'morning'), [list])
+  const pm = useMemo(() => periodStats(list, 'evening'), [list])
   const points = useMemo(() => {
     const buckets = new Map()
-    for (const r of list) {
+    for (const r of chartList) {
       const i = aggregated ? Math.floor((Date.parse(r.ts) - start.getTime()) / (7 * DAY)) : r.date
       if (!buckets.has(i)) buckets.set(i, [])
       buckets.get(i).push(r)
@@ -65,7 +73,7 @@ export default function HistoryView({ readings, now, onOpenReading, reactions = 
         sys: checkAvg(rs, 'sys'), dia: checkAvg(rs, 'dia'), n: rs.length, from, to, readings: rs,
       }
     }).sort((a, b) => a.t - b.t)
-  }, [list, aggregated]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [chartList, aggregated]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Lowest and highest reading in view (by the top number)
   const lowest = list.reduce((m, r) => (!m || r.sys < m.sys ? r : m), null)
@@ -81,10 +89,12 @@ export default function HistoryView({ readings, now, onOpenReading, reactions = 
     return [...by.entries()]
   }, [list])
 
-  const summary = list.length
-    ? `Blood pressure chart, ${rangeText(start, end)}. ${list.length} readings. Average ${checkAvg(list, 'sys')} over ${checkAvg(list, 'dia')}. ` +
+  const partWord = part === 'all' ? '' : `${SESSION[part].toLowerCase()} `
+  const summary = chartList.length
+    ? `Blood pressure chart${part === 'all' ? '' : `, ${partWord}readings only`}, ${rangeText(start, end)}. ${chartList.length} readings. Average ${checkAvg(chartList, 'sys')} over ${checkAvg(chartList, 'dia')}. ` +
       'Each reading is also listed below.'
-    : `No readings between ${rangeText(start, end)}.`
+    : `No ${partWord}readings between ${rangeText(start, end)}.`
+  const pickPart = (p) => { setPart(p); setSelected(null) }
 
   return (
     <section aria-labelledby="hist-h" className="space-y-4">
@@ -113,6 +123,30 @@ export default function HistoryView({ readings, now, onOpenReading, reactions = 
                 </div>
               ))}
             </div>
+            {/* Morning and evening averages side by side (Dec 13), for the same days as everything above.
+                A period with no readings says so; it is never shown as 0. */}
+            <div className="mt-2 grid grid-cols-2 gap-2">
+              {[['morning', 'Morning', am, SunriseIcon, 'text-sun'], ['evening', 'Evening', pm, MoonSolidIcon, 'text-moon']].map(([k, label, st, Icon, tint]) => (
+                <div key={k} role="group" data-testid={`avg-${k}`}
+                  aria-label={st.n ? `${label} average ${st.sys} over ${st.dia}, from ${st.n} ${st.n === 1 ? 'reading' : 'readings'}` : `${label} average: not enough data`}
+                  className="card-solid flex flex-col items-center rounded-2xl bg-card px-2 py-3 elev">
+                  <span className="stat-label flex items-center gap-1.5 whitespace-nowrap text-[min(1rem,4.2vw)] font-bold text-ink-soft" aria-hidden="true">
+                    <span className={tint}><Icon size={22} /></span>{label} average
+                  </span>
+                  {st.n ? (
+                    <>
+                      <span className="mt-1 block whitespace-nowrap text-[min(2rem,8.4vw)] font-extrabold leading-tight tabular-nums" aria-hidden="true">{st.sys}/{st.dia}</span>
+                      <span className="block text-[min(1rem,4.3vw)] text-ink-soft" aria-hidden="true">{st.n} {st.n === 1 ? 'reading' : 'readings'}</span>
+                    </>
+                  ) : (
+                    <span className="mt-2 block text-[min(1.125rem,4.6vw)] font-bold leading-snug text-ink-soft" aria-hidden="true">Not enough data</span>
+                  )}
+                </div>
+              ))}
+            </div>
+            <p className="intro-ink m-0 mt-2 text-[min(0.95rem,4vw)] leading-snug text-ink-soft">
+              Comparing morning and evening readings may help your healthcare provider better understand your blood pressure patterns.
+            </p>
           </>
         )}
       </div>
@@ -136,9 +170,24 @@ export default function HistoryView({ readings, now, onOpenReading, reactions = 
       ) : (
         <>
         {/* One clean chart card: chart, one-row legend and the tap-to-inspect strip, all on one screen */}
-        <div className="card-solid rounded-3xl bg-card px-3 pb-3 pt-2 elev">
-          <BpChart points={points} start={start.getTime()} end={end.getTime()}
-            selectedKey={selected} onSelect={setSelected} ariaLabel={summary} />
+        <div className="card-solid rounded-3xl bg-card px-3 pb-3 pt-3 elev">
+          {/* Which readings the graph shows (Dec 13): all, only morning or only evening */}
+          <div role="group" aria-label="Show on the graph" className="mb-2 grid grid-cols-3 gap-1 rounded-2xl bg-sunk p-1">
+            {PARTS.map(([k, l]) => (
+              <button key={k} type="button" aria-pressed={part === k} onClick={() => pickPart(k)}
+                className={`min-h-11 rounded-xl px-1 text-[min(1.05rem,4.4vw)] font-bold leading-tight transition ${part === k ? 'bg-brand text-on-brand' : 'text-ink'}`}>
+                {l}
+              </button>
+            ))}
+          </div>
+          {chartList.length ? (
+            <BpChart points={points} start={start.getTime()} end={end.getTime()}
+              selectedKey={selected} onSelect={setSelected} ariaLabel={summary} />
+          ) : (
+            <p className="m-0 flex min-h-40 items-center justify-center px-4 text-center text-lg font-bold text-ink-soft" aria-live="polite">
+              No {partWord}readings in these days.
+            </p>
+          )}
           {/* legend: shape tells top from bottom, color tells how it compares */}
           <p className="m-0 mt-1 flex flex-nowrap items-center justify-center gap-x-4 whitespace-nowrap text-[min(0.8rem,3.9vw)] font-bold text-ink">
             <span className="inline-flex items-center gap-1.5"><TopMark size={13} />Top number</span>
@@ -152,7 +201,7 @@ export default function HistoryView({ readings, now, onOpenReading, reactions = 
           </p>
 
           <p className="m-0 mt-1 text-center text-[min(0.875rem,3.9vw)] text-ink-soft">
-            {aggregated ? <>Each point is a <b>weekly average</b>. Every reading is listed below.</> : <>Each point is <b>that day's average</b>.</>}
+            {aggregated ? <>Each point is a <b>weekly {partWord}average</b>. Every reading is listed below.</> : <>Each point is <b>that day's {partWord}average</b>.</>}
           </p>
 
           {/* selection details: the day (or week) picked, with each reading to open */}
@@ -192,23 +241,7 @@ export default function HistoryView({ readings, now, onOpenReading, reactions = 
           <p className="m-0 text-lg">
             Average: <b className="tabular-nums">{checkAvg(list, 'sys')}/{checkAvg(list, 'dia')}</b> mmHg from {list.length} {list.length === 1 ? 'reading' : 'readings'}
           </p>
-          {/* Morning vs evening averages, target and best streak (restored from the first version) */}
-          <div className="mt-3 grid grid-cols-[repeat(auto-fit,minmax(min(8.5rem,100%),1fr))] gap-3">
-            {[['morning', SunSolidIcon, 'Morning'], ['evening', MoonSolidIcon, 'Evening']].map(([s, Icon, label]) => {
-              const part = list.filter((r) => r.session === s)
-              return (
-                <div key={s} className="rounded-2xl border-2 border-line bg-paper p-3">
-                  <span className="flex items-center gap-1.5 text-base font-bold">
-                    <span aria-hidden="true" className={s === 'morning' ? 'text-sun' : 'text-sage-ink'}><Icon size={20} /></span>
-                    {label} avg
-                  </span>
-                  <span className="block whitespace-nowrap text-[min(1.75rem,7vw)] font-extrabold tabular-nums">
-                    {part.length ? `${checkAvg(part, 'sys')}/${checkAvg(part, 'dia')}` : '–'}
-                  </span>
-                </div>
-              )
-            })}
-          </div>
+          {/* Morning and evening averages moved up beside the lowest/average/highest cards (Dec 13) */}
           <p className="m-0 mt-3 text-base text-ink-soft">
             Target: under {target?.sys ?? 120}/{target?.dia ?? 80} · Best streak: {best} {best === 1 ? 'day' : 'days'}
           </p>

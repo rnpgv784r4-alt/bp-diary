@@ -60,6 +60,14 @@ export const SunSolidIcon = (p) => (
   </Svg>
 )
 
+/** Sunrise: a half sun on the horizon with soft rays (History: morning average). */
+export const SunriseIcon = (p) => (
+  <Svg stroke={2.2} {...p}>
+    <path d="M6.2 16.5a5.8 5.8 0 0 1 11.6 0Z" fill="currentColor" stroke="none" />
+    <path d="M2.5 19.5h19" /><path d="M12 4.5v2.6" /><path d="m4.9 8.9 1.8 1.8" /><path d="m19.1 8.9-1.8 1.8" /><path d="M1.8 15h2" /><path d="M20.2 15h2" />
+  </Svg>
+)
+
 /** Solid crescent moon. */
 export const MoonSolidIcon = (p) => (
   <Svg {...p} stroke={1}>
