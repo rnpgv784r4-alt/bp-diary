@@ -223,6 +223,28 @@ function NextReading({ latest, readings, reminders, now, readOnly, who, onLog, o
   )
 }
 
+/** The top row of the latest reading, the same in every look (Lee, Dec 12: "the same wording and format across all views"):
+ *  "Latest reading" on the left, the time (or "Yesterday") and a sun or moon on the right, on one line; another day adds
+ *  one centered line under it with the day, date and time. */
+function LatestRow({ last, now }) {
+  return (
+    <>
+      <span className="flex items-center justify-between gap-3 text-left max-[360px]:gap-2">
+        <span className="whitespace-nowrap text-lg font-bold text-ink-soft max-[360px]:text-[min(1.125rem,5.6vw)]">Latest reading</span>
+        <span className="flex shrink-0 items-center gap-1.5 whitespace-nowrap text-lg font-semibold text-ink-soft max-[360px]:text-[min(1.125rem,5.6vw)]" data-testid="reading-ago">
+          {last.date === dayKey(now) ? fmtTime(new Date(last.ts)) : daysAgo(last, now)}
+          {isDaytime(last.ts) ? <SunSolidIcon size={20} className="text-sun" /> : <MoonSolidIcon size={20} />}
+        </span>
+      </span>
+      {last.date !== dayKey(now) && (
+        <span className="mt-1 block whitespace-nowrap text-center text-lg text-ink-soft max-[360px]:text-[min(1.125rem,5.8vw)]" data-testid="reading-when">
+          {dayAndTime(last, now)}
+        </span>
+      )}
+    </>
+  )
+}
+
 /** Rose / Slate Today (Lee's video, Dec 12): "LATEST READING", the big number with mmHg, the status in a colored box,
  *  the one main button, then three big shortcut tiles. Everything else stays in "More for today" below. */
 function SimpleReading({ last, cat, now, readOnly, fam, nextSession, latestToday, nextDue, restPlan, onBegin, onOpenReading, onTab, onReminders, onShare }) {
@@ -234,11 +256,7 @@ function SimpleReading({ last, cat, now, readOnly, fam, nextSession, latestToday
         <button type="button" onClick={() => onOpenReading(last)} data-testid="latest-reading"
           aria-label={`Latest reading: ${last.sys} over ${last.dia} millimeters of mercury, ${cat.label}, ${whenLabel(last, now)}. Show details.`}
           className="block w-full rounded-3xl text-center transition active:scale-[.99]">
-          <span className="look-label block">Latest reading</span>
-          <span className="mt-0.5 flex items-center justify-center gap-1.5 whitespace-nowrap text-lg font-semibold text-ink-soft" data-testid="reading-ago">
-            {last.date === dayKey(now) ? fmtTime(new Date(last.ts)) : `${daysAgo(last, now)} · ${fmtTime(new Date(last.ts))}`}
-            {isDaytime(last.ts) ? <SunSolidIcon size={20} className="text-sun" /> : <MoonSolidIcon size={20} />}
-          </span>
+          <LatestRow last={last} now={now} />
           <span className="look-hero mt-1 block font-extrabold leading-none tabular-nums">{last.sys} / {last.dia}</span>
           <span className="-mt-0.5 block pr-[8%] text-right text-lg font-semibold text-ink-soft">mmHg</span>
           {/* The status in a soft colored box: icon in a circle, the word, and the plain line under it */}
@@ -325,7 +343,6 @@ const greeting = (now) => { const h = now.getHours(); return h < 12 ? 'Good morn
  *  and three tiles as every other look. */
 function FishingReading({ last, cat, now, readOnly, fam, nextSession, latestToday, nextDue, restPlan, onBegin, onOpenReading, onTab, onReminders, onShare }) {
   const [sit, setSit] = useState(false)
-  const when = last && (last.date === dayKey(now) ? fmtTime(new Date(last.ts)) : `${daysAgo(last, now)}, ${fmtTime(new Date(last.ts))}`)
   return (
     <div className="space-y-3.5" data-testid="reading-card">
       {readOnly && <div className="flex justify-center"><SyncBadge plain status={fam.status} /></div>}
@@ -335,12 +352,7 @@ function FishingReading({ last, cat, now, readOnly, fam, nextSession, latestToda
           <button type="button" onClick={() => onOpenReading(last)} data-testid="latest-reading"
             aria-label={`Latest reading: ${last.sys} over ${last.dia} millimeters of mercury, ${cat.label}, ${whenLabel(last, now)}. Show details.`}
             className="block w-full rounded-3xl px-4 pb-4 pt-3.5 text-center transition active:scale-[.99]">
-            <span className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-left">
-              <span className="flex items-center gap-2 whitespace-nowrap text-lg font-bold text-ink"><HeartIcon size={24} className="text-brand-ink" /> Blood pressure</span>
-              <span className="flex items-center gap-1.5 whitespace-nowrap px-1 py-0.5 text-[min(1rem,4.4vw)] font-semibold text-ink-soft" data-testid="reading-ago">
-                {isDaytime(last.ts) ? <SunSolidIcon size={16} className="text-sun" /> : <MoonSolidIcon size={16} />}{when}
-              </span>
-            </span>
+            <LatestRow last={last} now={now} />
             <span className="look-hero mt-2 block font-extrabold leading-none tabular-nums">{last.sys} / {last.dia}</span>
             <span className="mt-2.5 block text-lg font-semibold leading-none text-ink-soft">mmHg</span>
             <span className="fish-status mt-2 block" data-testid="status-line">
@@ -387,7 +399,6 @@ function FishingReading({ last, cat, now, readOnly, fam, nextSession, latestToda
  *  Everything else stays in "More for today" below. */
 function SlateReading({ last, cat, now, readOnly, fam, nextSession, latestToday, nextDue, restPlan, onBegin, onOpenReading, onTab, onReminders, onShare }) {
   const [sit, setSit] = useState(false)
-  const when = last && (last.date === dayKey(now) ? `Today • ${fmtTime(new Date(last.ts))}` : `${fmtDayShort(new Date(last.ts))} • ${fmtTime(new Date(last.ts))}`)
   return (
     <div className="space-y-3.5" data-testid="reading-card">
       {readOnly && <div className="flex"><SyncBadge plain status={fam.status} /></div>}
@@ -396,11 +407,10 @@ function SlateReading({ last, cat, now, readOnly, fam, nextSession, latestToday,
           <button type="button" onClick={() => onOpenReading(last)} data-testid="latest-reading"
             aria-label={`Latest reading: ${last.sys} over ${last.dia} millimeters of mercury, ${cat.label}, ${whenLabel(last, now)}. Show details.`}
             className="block w-full rounded-3xl px-4 pb-4 pt-3.5 text-left transition active:scale-[.99]">
-            <span className="flex items-center gap-1.5 text-lg font-bold text-ink">Latest Reading
-              {isDaytime(last.ts) ? <SunSolidIcon size={18} className="text-sun" /> : <MoonSolidIcon size={18} className="text-ink-soft" />}</span>
+            <LatestRow last={last} now={now} />
             <span className="look-hero mt-1 block text-center font-extrabold leading-none tabular-nums">{last.sys} / {last.dia}</span>
             <span className="mt-2 flex flex-wrap items-center justify-center gap-x-2.5 gap-y-0.5 text-base font-semibold text-ink-soft" data-testid="reading-ago">
-              <span className="whitespace-nowrap">mmHg</span><span className="h-4 w-px bg-line-strong max-[360px]:hidden" aria-hidden="true" /><span className="whitespace-nowrap">{when}</span>
+              <span className="whitespace-nowrap">mmHg</span>
             </span>
             <span className="mt-3.5 block h-px bg-line" aria-hidden="true" />
             <span className="slate-status mt-3.5 flex items-center gap-3" data-testid="status-line">

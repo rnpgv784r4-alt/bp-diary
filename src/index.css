@@ -639,9 +639,12 @@ html.dark[data-look='slate'], html.dark[data-look='slate'] .scene-root {
 .fish-sky.hi { animation: fish-sky-hi 64s ease-in-out -20s infinite alternate; }
 .fish-sky.lo { animation: fish-sky-lo 86s ease-in-out -50s infinite alternate; }
 /* The big clouds at the top drift clearly from side to side, slowly (Lee, Dec 12: "animate the watercolor clouds drifting at the top") */
-.fish-sky.top { animation: fish-sky-top 48s ease-in-out -12s infinite alternate; }
-.fish-moon { position: absolute; display: block; height: auto; pointer-events: none; } /* stays still while the clouds drift behind it */
-@keyframes fish-sky-top { from { transform: translate3d(-7%, 0, 0); } to { transform: translate3d(7%, 0, 0); } }
+/* The big clouds at the top travel left to right without end, at the speed of the 8x preview clip (Lee, Dec 12).
+   Each copy moves by exactly its own width, so the loop has no jump. Transform only: smooth, sub-pixel. */
+.fish-drift { position: absolute; top: 0; background-size: 100% 100%; background-repeat: no-repeat; pointer-events: none; will-change: transform;
+  animation: fish-drift-top 35s linear infinite; }
+.fish-moon { position: absolute; display: block; height: auto; pointer-events: none; } /* stays still while the clouds pass behind it */
+@keyframes fish-drift-top { from { transform: translate3d(0, 0, 0); } to { transform: translate3d(100%, 0, 0); } }
 @keyframes fish-sky-hi { from { transform: translate3d(-3%, 0, 0); } to { transform: translate3d(3%, 0, 0); } }
 @keyframes fish-sky-lo { from { transform: translate3d(-1.4%, 0, 0); } to { transform: translate3d(1.4%, 0, 0); } }
 .fish-track.rtl { animation-name: fish-cross-rtl; }
@@ -781,6 +784,9 @@ html[data-look='fishing'] .look-simple .fish-status { border: 0; }
 @keyframes today-reveal { from { opacity: 0; transform: translateY(8px); filter: blur(5px); } 60% { filter: blur(.8px); } to { opacity: 1; transform: none; filter: none; } }
 @media (prefers-reduced-motion: reduce) { .today-reveal { animation: none; } }
 /* Night Fishing trip (Lee's UX notes, Dec 12) */
+/* night: the very top of the painting eases into the band color the iPhone paints behind the time (LOOK_TOP), so they meet without a line */
+.is-night.fish-scene::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 1.5rem; z-index: 1; pointer-events: none;
+  background: linear-gradient(#2c4560, rgb(44 69 96 / 0)); }
 /* a soft dark glow behind the greeting and the reading, so the words stay crisp over moonlit water and the lantern */
 html.dark[data-look='fishing'] .fish-scrim { position: relative; isolation: isolate; }
 html.dark[data-look='fishing'] .fish-scrim::before { content: ''; position: absolute; inset: -1.25rem -0.75rem; z-index: -1; pointer-events: none;

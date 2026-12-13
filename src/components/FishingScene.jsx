@@ -15,12 +15,13 @@ import { useEffect, useState } from 'react'
 const W = 948, H = 1659
 const at = (x, y) => ({ left: `${(x / W) * 100}%`, top: `${(y / H) * 100}%` })
 const base = import.meta.env.BASE_URL || './'
+const DRIFT_W = (780 / W) * 100, DRIFT_X = (80 / W) * 100 // one cloud strip is drawn 780 painting px wide (wider than a phone shows, so no cloud is seen twice), starting at x = 80
 
 const SCENES = {
   day: {
     img: 'fishing-day-3.webp', // the painting with its upper clouds washed soft (clouds drift above) and open water under the dock (the dock is its own layer)
     sky: 640, // the painting's own sky (down to here) drifts, in two layers
-    top: 560, topImg: 'fish-sky-day-top.webp', // the big watercolor clouds at the top, lifted off whole: they drift clearly (Lee, Dec 12)
+    top: 560, topImg: 'fish-clouds-day.webp', topFront: 'fish-sky-day-front.webp', // the big watercolor clouds at the top, lifted off whole: they drift clearly (Lee, Dec 12)
     // [image, top y, width %, seconds per pass, start offset (s), opacity]
     clouds: [['day-1', 170, 36, 120, -30, 0.75], ['day-2', 300, 30, 150, -90, 0.6], ['day-3', 420, 26, 190, -40, 0.45]],
     // Open water, as [top, bottom, [[left, right], ...]]: everywhere except the dock and the boat (the poles sit on their own layer above it)
@@ -37,10 +38,10 @@ const SCENES = {
     loons: [[260, 905, 0], [420, 935, -50]],
   },
   night: {
-    img: 'fishing-night-4.webp', // the night painting with its clouds washed soft (clouds drift above) and open water under the dock
+    img: 'fishing-night-5.webp', // the night painting with its clouds washed soft (clouds drift above) and open water under the dock
     sky: 480,
-    top: 500, topImg: 'fish-sky-night-top2.webp', // the night clouds drift too, with the ragged wash along the top (Lee, Dec 12), passing behind the still moon
-    moon: [578, 176, 223, 223],
+    top: 500, topImg: 'fish-clouds-night.webp', topFront: 'fish-sky-night-front.webp', // the night clouds drift too, with the ragged wash along the top (Lee, Dec 12), passing behind the still moon
+    moon: [579, 177, 219, 221], moonImg: 'fish-moon-night-2.webp',
     clouds: [['night-1', 140, 38, 140, -50, 0.7], ['night-2', 330, 32, 180, -20, 0.55], ['night-3', 450, 26, 220, -120, 0.45]],
     water: [[835, 1505, [[0, 948]]]],
     dock: [0, 1010, 500, 270],
@@ -173,9 +174,14 @@ export default function FishingScene({ night }) {
           <span key={part} className={`fish-sky ${part}`} style={{ height: `${(S.sky / H) * 100}%`,
             backgroundImage: `url(${base}scenes/fish-sky-${night ? 'night' : 'day'}-${part}.webp)` }} />
         ))}
-        {S.top && <span className="fish-sky top" style={{ height: `${(S.top / H) * 100}%`,
-          backgroundImage: `url(${base}scenes/${S.topImg})` }} />}
-        {S.moon && <img src={`${base}scenes/fish-moon-night.webp`} alt="" className="fish-moon" decoding="async"
+        {/* The big clouds travel one way, left to right, without end (Lee, Dec 12): the lifted clouds, their far end
+            blended into their start, make a strip that wraps around; four copies follow each other. The paper edges and the low sky stay put in front. */}
+        {S.top && [0, 1, 2, 3].map((k) => (
+          <span key={k} className="fish-drift" style={{ height: `${(S.top / H) * 100}%`, width: `${DRIFT_W}%`,
+            left: `${DRIFT_X + (k - 2) * DRIFT_W}%`, backgroundImage: `url(${base}scenes/${S.topImg})` }} />
+        ))}
+        {S.top && <span className="fish-sky" style={{ height: `${(S.top / H) * 100}%`, backgroundImage: `url(${base}scenes/${S.topFront})` }} />}
+        {S.moon && <img src={`${base}scenes/${S.moonImg}`} alt="" className="fish-moon" decoding="async"
           style={{ ...at(S.moon[0], S.moon[1]), width: `${(S.moon[2] / W) * 100}%` }} />}
 
         {/* The water: thin strips of the painting itself sway sideways, so every reflection on the lake ripples.
