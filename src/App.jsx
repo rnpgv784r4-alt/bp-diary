@@ -539,8 +539,9 @@ function Diary({ profile, theme, onProfiles, onStopFollowing }) {
 
         {!screen && (
           <nav aria-label="Main" ref={navRef}
-            className="tabbar-noselect fixed bottom-0 left-0 right-0 z-50 border-t border-line bg-card/95 pb-[calc(env(safe-area-inset-bottom)*0.5)] backdrop-blur-xl print:hidden">
-            <div className="mx-auto grid max-w-xl grid-cols-5 gap-0.5 px-1 pb-1.5 pt-1.5">
+            className="tabbar-noselect tabbox fixed bottom-0 left-0 right-0 z-50 px-3 pb-[calc(env(safe-area-inset-bottom)*0.5)] print:hidden">
+            {/* A floating box, like Facebook's tab bar but squarer (Lee, Dec 13): the page shows around it */}
+            <div className="tabbox-in mx-auto mb-1.5 grid max-w-xl grid-cols-5 gap-0.5 p-1">
               {TABS.map(({ id, label, Icon }) => {
                 const on = tab === id
                 return (

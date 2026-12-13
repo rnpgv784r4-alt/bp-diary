@@ -86,7 +86,7 @@
   --pill-bg: rgb(16 30 40 / .62); --pill-ink: #f4efe4; --pill-line: rgb(200 220 225 / .3);
   color-scheme: dark;
 }
-.dark .glass { background: color-mix(in srgb, var(--c-card) 90%, transparent); } /* firmer card at night */
+.dark .glass { background: color-mix(in srgb, var(--c-card) 94%, transparent); } /* firmer card at night */
 
 /* Day: the page takes the painting's own tone, so cards and buttons belong to the scene */
 .scene-sunrise    { --c-paper: #f6ead8; --c-card: #fff8ee; --c-sunk: #f2e4cf; --c-line: #ead8bf; --c-brand: #3b4a7a; --c-brand-ink: #3b4a7a; }
@@ -96,7 +96,7 @@
 .scene-early-dusk { --c-paper: #f1e7ee; --c-card: #fcf7fa; --c-sunk: #ebe0ea; --c-line: #e0d2de; --c-brand: #3b4a7a; --c-brand-ink: #3b4a7a; }
 .scene-late-dusk  { --c-paper: #ebe4f0; --c-card: #faf6fc; --c-sunk: #e5dcec; --c-line: #d9cde3; --c-brand: #3b4a7a; --c-brand-ink: #3b4a7a; }
 .scene-night      { --c-paper: #e6ecee; --c-card: #f7fafa; --c-sunk: #dfe7e8; --c-line: #d2dcde; --c-brand: #3b4a7a; --c-brand-ink: #3b4a7a; }
-.scene-late-dusk .glass, .scene-night .glass { background: color-mix(in srgb, var(--c-card) 90%, transparent); }
+.scene-late-dusk .glass, .scene-night .glass { background: color-mix(in srgb, var(--c-card) 94%, transparent); }
 
 @theme inline {
   --font-serif: ui-serif, "New York", "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
@@ -350,7 +350,17 @@
 
 /* Chosen tab: indigo icon and word, plus a flat bar above the icon. No bubble. */
 .nav-on { color: var(--c-brand-ink); position: relative; }
-.nav-on::before { content: ''; position: absolute; top: 0; left: 50%; width: 28px; height: 4px; margin-left: -14px; border-radius: 0 0 3px 3px; background: var(--c-brand-ink); }
+/* Tab bar as a floating box (Lee, Dec 13: "like what Facebook has", then "more rectangle than rounded"): lifted off the page, the chosen tab in its own soft box */
+.tabbox { pointer-events: none; }
+.tabbox-in { pointer-events: auto; border-radius: 14px; background: var(--c-card); /* solid, so words scrolling under it never show through */
+  border: 1px solid color-mix(in srgb, var(--c-line) 80%, transparent);
+  box-shadow: 0 8px 28px rgb(0 0 0 / .16), 0 1px 3px rgb(0 0 0 / .08); }
+.dark .tabbox-in, html.dark .tabbox-in { border-color: rgb(255 255 255 / .10); box-shadow: 0 10px 30px rgb(0 0 0 / .45); }
+.tabbox-in > button { border-radius: 10px; }
+/* Space above the icon and below the word = the space at the sides (box edge to the word Today, 13 px), Lee, Dec 13 */
+.tabbox-in > button { min-height: 0; padding-top: 6.75px; padding-bottom: 6.2px; }
+.nav-on { background: color-mix(in srgb, var(--c-brand-ink) 14%, transparent); }
+.dark .nav-on, html.dark .nav-on { background: color-mix(in srgb, var(--c-brand-ink) 20%, transparent); }
 
 /* History time slider: thick track, big round thumb in the action color (easy to grab) */
 .zoom-dial { -webkit-appearance: none; appearance: none; height: 2.75rem; background: transparent; cursor: pointer; touch-action: pan-y; }
@@ -475,7 +485,7 @@ html:not(.dark) .scene-morning .hist-head::before { content: ''; position: absol
 /* By day: a clear frosted card with the pine-green ink, not indigo over the gold sky (that read muddy grey, Lee Dec 11) */
 html:not(.dark) .scene-root:not(.scene-dark) .btn-glass { background: color-mix(in srgb, var(--c-card) 80%, transparent);
   border-color: color-mix(in srgb, var(--c-ink) 40%, transparent); box-shadow: 0 6px 20px -12px rgb(60 50 30 / .45); }
-html:not(.dark) .scene-root:not(.scene-dark) .btn-glass.is-due { background: color-mix(in srgb, var(--c-card) 90%, transparent);
+html:not(.dark) .scene-root:not(.scene-dark) .btn-glass.is-due { background: color-mix(in srgb, var(--c-card) 94%, transparent);
   border-color: color-mix(in srgb, var(--c-ink) 70%, transparent);
   box-shadow: 0 0 0 4px color-mix(in srgb, var(--c-card) 45%, transparent), 0 8px 24px -12px rgb(60 50 30 / .5); }
 .btn-glass:focus-visible { outline: 3px solid var(--c-accent); outline-offset: 3px; }
@@ -607,7 +617,7 @@ html.dark[data-look] {
 [data-testid='status-line'].bg-el-bg .look-status-dot > svg { color: var(--c-el-dot-ink, var(--c-card)); }
 .look-simple .btn-glass { background: var(--c-brand); color: var(--c-on-brand); border-color: var(--c-brand); -webkit-backdrop-filter: none; backdrop-filter: none; }
 /* Tab bar: solid, the chosen tab in the action color */
-.look-simple nav[aria-label='Main'] { background: var(--c-card); -webkit-backdrop-filter: none; backdrop-filter: none; }
+.look-simple .tabbox-in { background: var(--c-card); -webkit-backdrop-filter: none; backdrop-filter: none; }
 .look-simple .done-ring { color: var(--c-done); }
 
 /* Simple blue (Lee's second video, Dec 12: "a male version"): crisp light gray and white, navy main button,
@@ -790,7 +800,7 @@ html[data-look='fishing'] .look-simple main .rounded-2xl.bg-card { background-co
 .fish-open { text-shadow: 0 0 14px var(--fish-halo), 0 0 6px var(--fish-halo), 0 0 2px var(--fish-halo); } /* boxless reading + well done: a wider halo */
 .fish-open svg { filter: drop-shadow(0 0 3px var(--fish-halo)); }
 html[data-look='fishing'] header button svg { filter: drop-shadow(0 0 3px var(--fish-halo)); }
-html[data-look='fishing'] .look-simple nav[aria-label='Main'] { background: color-mix(in srgb, var(--c-card) 96%, transparent); }
+html[data-look='fishing'] .look-simple .tabbox-in { background: var(--c-card); } /* solid: the tile words never show through (Dec 13) */
 html[data-look='fishing'] .look-simple .fish-status { border: 0; }
 /* A soft veil of paper over the middle of the painting, behind the cards, so words on it stay easy to read.
    The sky at the top and the dock and boat at the bottom stay clear (Lee's video). */
