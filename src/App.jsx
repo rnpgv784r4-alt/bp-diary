@@ -13,6 +13,7 @@ import HistoryView from './components/HistoryView.jsx'
 import TodayView from './components/TodayView.jsx'
 import WeeklyReport from './components/WeeklyReport.jsx'
 import FamilyAlerts from './components/FamilyAlerts.jsx'
+import { openFold } from './components/Fold.jsx'
 import OwnerAlerts from './components/OwnerAlerts.jsx'
 import FishingScene from './components/FishingScene.jsx'
 import AboutTracker from './components/AboutTracker.jsx'
@@ -273,7 +274,7 @@ function Diary({ profile, theme, onProfiles, onStopFollowing }) {
       if (document.visibilityState !== 'visible' || Date.now() - last < 10 * 60 * 1000 || !readJSON(flag, false)) return
       last = Date.now()
       const job = readOnly ? repairFamilyNotifications(code) : fam.sync.ownerKey ? repairFollowerNotices(code, fam.sync.ownerKey) : null
-      job?.then((r) => { if (r === 'off') writeJSON(flag, false) })
+      job?.then((r) => { if (r === 'off') { writeJSON(flag, false); writeJSON(`${flag}.stopped`, true) } }) // .stopped: the closed card still says so
     }
     run()
     document.addEventListener('visibilitychange', run)
@@ -483,7 +484,7 @@ function Diary({ profile, theme, onProfiles, onStopFollowing }) {
         <h1 id="me-h" tabIndex={-1} className="sr-only">{settings.name || 'Family member'}</h1>
         <FamilySharing fam={fam} name={settings.name} toast={toast} onStopFollowing={onStopFollowing} />
         {/* Notifications on Me too, above Appearance (Lee, Dec 13); also on Today under "More for today" */}
-        {fam.sync?.code && <div className="mb-3"><FamilyAlerts code={fam.sync.code} storageKey={`${KEYS.sync}.alerts`} name={settings.name} toast={toast} /></div>}
+        {fam.sync?.code && <div className="mb-3"><FamilyAlerts code={fam.sync.code} storageKey={`${KEYS.sync}.alerts`} name={settings.name} toast={toast} folded /></div>}
         <Appearance theme={theme} />
         <MusicCard music={music} />
       </section>
@@ -500,7 +501,7 @@ function Diary({ profile, theme, onProfiles, onStopFollowing }) {
         familySlot={<div id="family-sharing"><FamilySharing fam={fam} name={settings.name} toast={toast} alertsKey={`${KEYS.sync}.ownerAlerts`}
           onShareCode={inviteFamily} />
           <CuffCard fam={fam} readings={readings} toast={toast}
-            onFamilySharing={() => document.getElementById('family-sharing')?.scrollIntoView({ behavior: 'smooth', block: 'start' })} /></div>} />
+            onFamilySharing={() => { openFold('me-family'); setTimeout(() => document.getElementById('family-sharing')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50) }} /></div>} />
     )
   } else {
     content = (
@@ -678,7 +679,7 @@ export default function App() {
       unregisterFollower(fs.code, fs.followerId)
       const code = fs.code
       if (code && readJSON(`${keysFor(p.id).sync}.alerts`, false)) turnOffFamilyNotifications(code).catch(() => {})
-      try { localStorage.removeItem(`${keysFor(p.id).sync}.alerts`) } catch { /* ignore */ }
+      try { localStorage.removeItem(`${keysFor(p.id).sync}.alerts`); localStorage.removeItem(`${keysFor(p.id).sync}.alerts.stopped`) } catch { /* ignore */ }
     }
     deleteProfileData(p.id)
     const rest = profiles.filter((x) => x.id !== p.id)

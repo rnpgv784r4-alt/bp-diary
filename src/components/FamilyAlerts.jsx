@@ -3,14 +3,20 @@ import { useStoredState } from '../lib/storage.js'
 import { repairFamilyNotifications, resetFamilyNotifications, sendTestNotification, turnOffFamilyNotifications, turnOnFamilyNotifications } from '../lib/push.js'
 import { btnPrimary } from './ui.js'
 import WeeklySwitch from './WeeklySwitch.jsx'
+import Fold from './Fold.jsx'
 
-/** On a family member's phone: get a notification whenever they save or change a reading. */
-export default function FamilyAlerts({ code, storageKey, name, toast }) {
+const STOPPED = (k) => `${k}.stopped` // set when this phone's notifications were found dead, so a closed card still says so
+
+/**
+ * On a family member's phone: get a notification whenever they save or change a reading.
+ * folded (Me tab, Lee Dec 13): opens and closes; it opens by itself when notifications stopped working.
+ */
+export default function FamilyAlerts({ code, storageKey, name, toast, folded = false }) {
   const [on, setOn] = useStoredState(storageKey, false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const who = name || 'they'
-  const [stopped, setStopped] = useState(false)
+  const [stopped, setStopped] = useStoredState(STOPPED(storageKey), false)
   const [tested, setTested] = useState(false) // a test was sent: offer the reset in case it never shows up
   // The phone may have lost its notifications since "Turn on" was tapped: check, re-register, or say so (Dec 13)
   useEffect(() => {
@@ -41,11 +47,12 @@ export default function FamilyAlerts({ code, storageKey, name, toast }) {
     }
   }
 
-  return (
-    <section aria-labelledby="alerts-h" className="rounded-3xl bg-card p-5 elev">
-      <h2 id="alerts-h" className="m-0 text-xl font-extrabold">
-        {on ? 'Notifications are on' : `Get notified when ${who} logs a reading`}
-      </h2>
+  const lead = on ? 'Notifications are on' : `Get notified when ${who} logs a reading`
+  const body = (
+    <>
+      {folded
+        ? <p className="m-0 pt-4 text-lg font-bold">{lead}</p>
+        : <h2 id="alerts-h" className="m-0 text-xl font-extrabold">{lead}</h2>}
       <p className="m-0 mt-1 text-lg text-ink-soft">
         {on
           ? `This phone will buzz when ${who} saves or changes a reading.`
@@ -97,6 +104,17 @@ export default function FamilyAlerts({ code, storageKey, name, toast }) {
         </div>
       )}
       {on && <WeeklySwitch code={code} name={name} toast={toast} />}
-    </section>
+    </>
   )
+  if (folded) {
+    const summary = stopped && !on
+      ? <span className="font-bold text-s1-ink">Stopped working on this phone. Tap to fix.</span>
+      : on ? 'On for this phone' : 'Off'
+    return (
+      <Fold id="me-alerts" headingId="alerts-h" title="Notifications" summary={summary} forceOpen={stopped && !on} className="">
+        {body}
+      </Fold>
+    )
+  }
+  return <section aria-labelledby="alerts-h" className="rounded-3xl bg-card p-5 elev">{body}</section>
 }

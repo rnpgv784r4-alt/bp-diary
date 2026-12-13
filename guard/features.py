@@ -416,6 +416,13 @@ CHECKS = [
     ('Safety net: an error shows a message, never a white page', 'main.jsx', 'class SafetyNet'),
     ('Meals: organized as full-width rows (This week, My recipes, Your health)', C + 'EatWell.jsx', 'id="meals-week"'),
     ('Folds: optional icon on each row', C + 'Fold.jsx', '{icon && <span'),
+    ('Me: Family sharing opens and closes, summary On/Off (Lee, Dec 13)', C + 'FamilySharing.jsx', '<Fold id="me-family"'),
+    ('Me: family Notifications card opens and closes', C + 'FamilyAlerts.jsx', '<Fold id="me-alerts"'),
+    ('Me: her Notifications card opens and closes', C + 'OwnerAlerts.jsx', '<Fold id="me-owner-alerts"'),
+    ('Closed Notifications card still says when they stopped, and opens itself', C + 'FamilyAlerts.jsx', 'forceOpen={stopped && !on}'),
+    ('Her closed Notifications card says when they stopped too', C + 'OwnerAlerts.jsx', 'Stopped working on this phone. Tap to fix.'),
+    ('App repair marks stopped so a closed card shows it', 'App.jsx', 'writeJSON(`${flag}.stopped`, true)'),
+    ('Cuff card link to Family sharing opens the closed card', 'App.jsx', "openFold('me-family')"),
     ('Nav order: Today, History, Doctor, Meals, Me (Lee, Dec 10)', 'App.jsx', "label: 'Doctor', Icon: DoctorIcon },\n  { id: 'eat'"),
 ]
 

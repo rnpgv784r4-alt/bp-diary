@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { fmtCode } from '../lib/sync.js'
 import SyncBadge from './SyncBadge.jsx'
+import Fold from './Fold.jsx'
 import { btnPrimary, btnSecondary, card } from './ui.js'
 
 const why = (e) =>
@@ -8,12 +9,35 @@ const why = (e) =>
     : e?.kind === 'push' ? e.message
       : 'Something went wrong. Please try again.'
 
+// Closed: just "Family sharing" + a short summary. Open: the same card contents as before.
+function Shell({ folded, summary, badge, children }) {
+  if (folded) {
+    return (
+      <Fold id="me-family" headingId="family-h" title="Family sharing" summary={summary} className="mb-5">
+        <div className="pt-4">{badge}{children}</div>
+      </Fold>
+    )
+  }
+  return (
+    <div className={`${card} mb-5`}>
+      {badge ? (
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+          <h2 className="m-0 text-xl font-extrabold">Family sharing</h2>
+          {badge}
+        </div>
+      ) : <h2 className="mb-1 text-xl font-extrabold">Family sharing</h2>}
+      {children}
+    </div>
+  )
+}
+
 /**
  * "Family sharing" card on the Me tab.
  * Owner: turn sharing on/off, see + share the code, make a new code.
  * Follower: shows whose diary this is, refresh, stop following.
+ * On Me it opens and closes (Lee, Dec 13); the summary says whether it's on.
  */
-export default function FamilySharing({ fam, name, toast, onStopFollowing, alertsKey, onShareCode }) {
+export default function FamilySharing({ fam, name, toast, onStopFollowing, alertsKey, onShareCode, folded = true }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   if (!fam.available) return null
@@ -34,8 +58,7 @@ export default function FamilySharing({ fam, name, toast, onStopFollowing, alert
   /* ---------- Family member's phone (view only) ---------- */
   if (fam.following) {
     return (
-      <div className={`${card} mb-5`}>
-        <h2 className="mb-1 text-xl font-extrabold">Family sharing</h2>
+      <Shell folded={folded} summary={`Viewing ${name ? `${name}’s` : 'a family member’s'} readings`}>
         <p className="mb-3 text-base text-ink-soft">
           You&rsquo;re viewing {name ? `${name}’s` : 'a family member’s'} readings. View only: readings can only be added on their phone.
         </p>
@@ -51,7 +74,7 @@ export default function FamilySharing({ fam, name, toast, onStopFollowing, alert
             Stop following
           </button>
         </div>
-      </div>
+      </Shell>
     )
   }
 
@@ -62,8 +85,7 @@ export default function FamilySharing({ fam, name, toast, onStopFollowing, alert
 
   if (!fam.sharing) {
     return (
-      <div className={`${card} mb-5`}>
-        <h2 className="mb-1 text-xl font-extrabold">Family sharing</h2>
+      <Shell folded={folded} summary="Off">
         <p className="mb-4 text-base text-ink-soft">
           Let people you trust see your readings and your doctors&rsquo; names and phone numbers on their own phone. They can look, but can&rsquo;t change anything.
         </p>
@@ -71,16 +93,12 @@ export default function FamilySharing({ fam, name, toast, onStopFollowing, alert
         <button type="button" className={btnPrimary} disabled={busy} onClick={() => run(fam.enable, 'Family sharing is on')}>
           {busy ? 'Turning on…' : 'Turn on family sharing'}
         </button>
-      </div>
+      </Shell>
     )
   }
 
   return (
-    <div className={`${card} mb-5`}>
-      <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-        <h2 className="m-0 text-xl font-extrabold">Family sharing</h2>
-        <SyncBadge status={fam.status} pending={fam.pending} />
-      </div>
+    <Shell folded={folded} summary="On" badge={<SyncBadge status={fam.status} pending={fam.pending} className={folded ? 'mb-3' : ''} />}>
       <p className="mb-3 text-base text-ink-soft">Give this code only to people you trust. Anyone with it can see your readings and your doctors.</p>
 
       <div className="mb-4 rounded-2xl border-2 border-dashed border-line-strong bg-sunk p-4 text-center">
@@ -118,6 +136,6 @@ export default function FamilySharing({ fam, name, toast, onStopFollowing, alert
           Stop sharing
         </button>
       </div>
-    </div>
+    </Shell>
   )
 }

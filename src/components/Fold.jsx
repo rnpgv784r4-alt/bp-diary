@@ -1,4 +1,4 @@
-import { useId, useState } from 'react'
+import { useEffect, useId, useState } from 'react'
 import { ChevronIcon } from './Icons.jsx'
 
 const KEY = (id) => `bpdiary.fold.${id}`
@@ -13,11 +13,19 @@ const read = (id, dflt) => {
  * Collapsible card used across Today, Doctor, Meals, and Me.
  * Styled as a large, full-width soft list row: optional icon, title + summary, and a chevron.
  * Choice is remembered on this phone.
+ * forceOpen: opens it (e.g. notifications stopped working, so the fix can't hide in a closed card).
+ * openFold(id): opens it from elsewhere, e.g. a "go to Family sharing" link.
  */
-export default function Fold({ id, headingId, title, summary, icon, defaultOpen = false, level = 2, className = 'mb-3', bodyClass = 'px-5 pb-5', children }) {
+export default function Fold({ id, headingId, title, summary, icon, defaultOpen = false, forceOpen = false, level = 2, className = 'mb-3', bodyClass = 'px-5 pb-5', children }) {
   const H = level === 3 ? 'h3' : 'h2'
-  const [open, setOpen] = useState(() => read(id, defaultOpen))
+  const [open, setOpen] = useState(() => forceOpen || read(id, defaultOpen))
   const bodyId = useId()
+  useEffect(() => { if (forceOpen) setOpen(true) }, [forceOpen])
+  useEffect(() => {
+    const onAsk = (e) => { if (e.detail === id) setOpen(true) }
+    window.addEventListener('bpdiary:open-fold', onAsk)
+    return () => window.removeEventListener('bpdiary:open-fold', onAsk)
+  }, [id])
   const toggle = () => {
     setOpen((o) => {
       try { localStorage.setItem(KEY(id), o ? '0' : '1') } catch { /* private mode */ }
@@ -43,3 +51,6 @@ export default function Fold({ id, headingId, title, summary, icon, defaultOpen 
     </section>
   )
 }
+
+/** Open a Fold by id from anywhere (it remembers the choice like a tap would not; it only opens for now). */
+export const openFold = (id) => window.dispatchEvent(new CustomEvent('bpdiary:open-fold', { detail: id }))
