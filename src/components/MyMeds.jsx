@@ -146,7 +146,7 @@ export default function MyMeds({ settings, setSettings, toast, readOnly, who, sc
           const open = openMeds.has(m.id)
           const title = (
             <span className="block text-xl font-extrabold [overflow-wrap:break-word] [hyphens:auto]">
-              {m.name || 'Name not added'}{m.strength && <> <span className="font-bold text-ink-soft">{keepDoseTogether(m.strength)}</span></>}
+              {m.name ? keepDoseTogether(m.name) : 'Name not added'}{m.strength && <> <span className="font-bold text-ink-soft">{keepDoseTogether(m.strength)}</span></>}
               {/* A "take only when high" medicine says so right under its name (Dec 11) */}
               {m.takeIfSys && <span className="mt-1 block text-base font-bold text-crisis" data-testid="med-takeif">⚠ {takeIfLine(m)}</span>}
             </span>

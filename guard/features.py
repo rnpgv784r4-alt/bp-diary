@@ -316,6 +316,8 @@ CHECKS = [
     ('Fishing trip: the big top clouds drift', C + 'FishingScene.jsx', 'fish-clouds-day.webp'),
     ('Fishing trip runs cooler: water behind the boat keeps its swell, drops only its second ripple', 'index.css', 'html.lake-rest:not(.peek) .fish-mid .fish-wave-in'),
     ('Fishing trip: water behind the boat sways wider (MID_BOOST)', C + 'FishingScene.jsx', 'MID_BOOST'),
+    ('Medicines show and save in normal case, not pill-bottle ALL CAPS (Dec 13)', 'lib/meds.js', 'export function normalCase'),
+    ('Normal case never starts a Meals medicine review', 'lib/medReview.js', 'sameMedSig(last, sig)'),
     ('Doctor: full-width deep scrim behind the intro (PR #10)', 'index.css', '.intro-scrim-deep'),
     ('Medications card: first 4 names, then + N more (PR #10)', 'index.css', '.med-more'),
     ('Fishing trip: the reeds stand higher so they sway above the tab bar', C + 'FishingScene.jsx', 'const REED_LIFT = 105'),

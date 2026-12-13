@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react'
-import { medsOf } from './meds.js'
+import { medsOf, sameMedSig } from './meds.js'
 import { STARTER_RECIPES, callServer, recipesOf, weekPlanOf, whoOf } from './recipes.js'
 
 /** Her medicine list as one string (names and strengths), to notice when it changes. */
@@ -31,7 +31,7 @@ export function useMedReview({ settings, setSettings, creds, readOnly, notify })
       setSettings((s) => (s.medReview ? s : { ...s, medReview: { sig, flagged: {}, at: '' } }))
       return undefined
     }
-    if (last === sig || busy.current || !creds || !whoOf(creds)) return undefined
+    if (last === sig || sameMedSig(last, sig) || busy.current || !creds || !whoOf(creds)) return undefined
     if (typeof navigator !== 'undefined' && navigator.onLine === false) return undefined
     const t = setTimeout(async () => {
       busy.current = true

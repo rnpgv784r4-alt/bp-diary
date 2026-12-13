@@ -20,13 +20,45 @@ const newId = () => `m${Date.now().toString(36)}${Math.random().toString(36).sli
 
 export const blankMed = () => ({ id: newId(), ...Object.fromEntries(MED_FIELDS.map((f) => [f.key, ''])) })
 
+const shownCache = new WeakMap() // one normal-case copy per stored list, so the same list gives the same array every render
 export function medsOf(settings) {
-  return Array.isArray(settings?.meds) ? settings.meds : []
+  const list = settings?.meds
+  if (!Array.isArray(list)) return []
+  if (!shownCache.has(list)) shownCache.set(list, list.map(normalMed))
+  return shownCache.get(list)
+}
+
+/* Normal case for medicine words (Lee, Dec 13): pill bottles print in ALL CAPS, so scanned names came in as
+   "CLOPIDOGREL TABLETS 75MG". Only text with no small letters at all is changed, so anything typed in normal or
+   mixed case stays exactly as typed. Release codes and abbreviations stay in capitals; units take their usual form. */
+const KEEP_CAPS = new Set(['ER', 'XR', 'XL', 'SR', 'CR', 'DR', 'IR', 'LA', 'CD', 'EC', 'ODT', 'DS', 'HCTZ', 'IU', 'PM', 'AM', 'SL', 'USP', 'OTC', 'II', 'III', 'D2', 'D3', 'B6', 'B12', 'K2', 'ACE', 'CVS', 'HFA'])
+const UNITS = { MG: 'mg', MCG: 'mcg', ML: 'mL', MEQ: 'mEq', G: 'g', GM: 'g', HCL: 'HCl', UNIT: 'unit', UNITS: 'units' }
+export function normalCase(text) {
+  const str = String(text ?? '')
+  if (/[a-z]/.test(str) || (str.match(/[A-Z]/g) || []).length < 2) return str // already normal or mixed case: leave it
+  let out = str.replace(/(\d)(MCG|MEQ|MG|ML|GM|G|UNITS?|IU)\b/g, '$1 $2') // "75MG" → "75 MG" (made "75 mg" below)
+  out = out.replace(/[A-Z0-9]+/g, (w) => (KEEP_CAPS.has(w) ? w : UNITS[w] || w.toLowerCase()))
+  // Capital at the start and after a sentence's end
+  return out.replace(/(^|[.!?]\s+)([a-z])/g, (_, a, b) => a + b.toUpperCase())
+}
+/** Same medicine list, ignoring spaces: so writing "75MG" as "75 mg" (normal case, Dec 13) never starts a new Meals review. */
+export const sameMedSig = (a, b) => typeof a === 'string' && typeof b === 'string' && a.replace(/\s+/g, '') === b.replace(/\s+/g, '')
+/** The medicine with its name, strength and directions in normal case (display and saving). */
+export function normalMed(m) {
+  if (!m || typeof m !== 'object') return m
+  let out = m
+  for (const k of ['name', 'strength', 'directions']) {
+    if (typeof m[k] !== 'string') continue
+    const v = normalCase(m[k])
+    if (v !== m[k]) out = { ...out, [k]: v }
+  }
+  return out
 }
 
 /** Trim every field to its limit and drop anything unexpected. */
 export function cleanMed(m) {
   const out = { id: String(m?.id || newId()).slice(0, 40) }
+  m = normalMed(m) // saved in normal case, so a scanned bottle's ALL CAPS never comes back (Dec 13)
   for (const f of MED_FIELDS) out[f.key] = String(m?.[f.key] ?? '').replace(/[\u0000-\u001f<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, f.max)
   const sys = Math.round(Number(m?.takeIfSys))
   out.takeIfSys = sys >= 100 && sys <= 250 ? sys : null
