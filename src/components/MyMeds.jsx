@@ -1,7 +1,7 @@
 import Fold from './Fold.jsx'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { doctorsOf, telHref } from '../lib/doctors.js'
-import { MED_FIELDS, blankMed, cleanMed, medsOf, takeIfLine } from '../lib/meds.js'
+import { MED_FIELDS, blankMed, cleanMed, medSummary, medsOf, takeIfLine } from '../lib/meds.js'
 import { coverPhoto, photoToJpeg, readLabel } from '../lib/scan.js'
 import { CameraIcon, ChevronIcon, PencilIcon, PhoneIcon, PlusIcon } from './Icons.jsx'
 import LiveCam from './LiveCam.jsx'
@@ -14,6 +14,17 @@ const NOT_SHARING = 'The label reader isn’t available here. You can type the m
 // A long strength ("5000 mcg PER SERVING") wraps inside the card instead of running off it (Lee, Dec 12),
 // but a number never splits from its unit ("5000 mcg", "20MEQ").
 const keepDoseTogether = (s) => String(s).replace(/(\d)\s+(?=[a-zA-Zµμ%])/g, '$1\u00a0')
+
+/** "13 medications: A, B, C, D + 9 more": the first 4 names, so a long list never fills the screen (Dec 13). */
+function MedSummary({ list }) {
+  const { count, names, more } = medSummary(list)
+  return (
+    <>
+      {count === 1 ? '1 medication' : `${count} medications`}{names.length > 0 && `: ${names.join(', ')}`}
+      {more > 0 && <> <span className="med-more">+&nbsp;{more}&nbsp;more</span></>}
+    </>
+  )
+}
 
 export default function MyMeds({ settings, setSettings, toast, readOnly, who, scanCreds }) {
   const list = medsOf(settings)
@@ -102,7 +113,7 @@ export default function MyMeds({ settings, setSettings, toast, readOnly, who, sc
 
   return (
     <Fold id="meds" headingId="meds-h" title={readOnly ? `${who || 'Their'}${who ? '’s' : ''} medications` : 'My medications'}
-      summary={list.length === 0 ? (readOnly ? 'None added yet' : 'None added yet. Open to scan a pill bottle') : `${list.length === 1 ? '1 medication' : `${list.length} medications`}: ${list.map((m) => m.name).filter(Boolean).join(', ')}`}>
+      summary={list.length === 0 ? (readOnly ? 'None added yet' : 'None added yet. Open to scan a pill bottle') : <MedSummary list={list} />}>
       {list.length === 0 && (
         <p className="m-0 mt-1 text-lg text-ink-soft">
           {readOnly

@@ -127,7 +127,7 @@ export default function DoctorReport({ readings, settings, toast, doctorsSlot, j
       <h1 id="doc-h" tabIndex={-1} className="sr-only">Doctor Report</h1>{/* no visible page title (Lee, Dec 10) */}
       {/* Tap the intro to jump straight down to the PDF and the MyChart steps, past the doctor and medication cards (Lee, Dec 11) */}
       <button type="button" onClick={jumpToExport}
-        className="intro-sub intro-tap mb-4 block w-full">
+        className="intro-sub intro-scrim-deep intro-tap mb-4 block w-full">
         A clean report to upload to MyChart or another patient portal, or to bring to your visit.
         <ChevronIcon size={20} aria-hidden="true" className="ml-1 inline-block rotate-90 align-[-0.2em]" />
       </button>

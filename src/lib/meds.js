@@ -52,3 +52,12 @@ export function medLine(m) {
   const head = [m.name, m.strength].filter(Boolean).join(' ')
   return `${head || 'Medicine'}${m.directions ? ` - ${m.directions}` : ''}${m.prescriber ? ` (${m.prescriber})` : ''}`
 }
+
+/** The medications card's one-line summary (Dec 13): the first few names, then how many more.
+ *  Display only: the list itself is untouched. "more" counts every other medicine, named or not
+ *  (none when no medicine has a name yet: then the count alone says it). */
+export function medSummary(list, shown = 4) {
+  const meds = Array.isArray(list) ? list : []
+  const names = meds.map((m) => String(m?.name || '').trim()).filter(Boolean).slice(0, shown)
+  return { count: meds.length, names, more: names.length ? meds.length - names.length : 0 }
+}
