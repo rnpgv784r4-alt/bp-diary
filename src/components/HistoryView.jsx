@@ -102,15 +102,9 @@ export default function HistoryView({ readings, now, onOpenReading, reactions = 
       <h1 id="hist-h" tabIndex={-1} className="sr-only">History</h1>
 
       <div className="text-center">
-        {/* Date and average together, so the morning painting can put one plaque behind both (Lee, Dec 11) */}
+        {/* The dates; the average line moved under the time slider so it stays in view while sliding (Lee, Dec 14) */}
         <div className="hist-head">
           <h2 className="intro-ink m-0 text-2xl font-extrabold" aria-live="polite">{rangeText(start, end)}</h2>
-          {list.length > 0 && (
-            <p className="intro-ink m-0 mt-1 text-base text-ink-soft">
-              {AVG_WORD[rangeId]} Average:{' '}
-              <span className="whitespace-nowrap"><b className="tabular-nums text-ink">{checkAvg(list, 'sys')} / {checkAvg(list, 'dia')}</b> mmHg</span>
-            </p>
-          )}
         </div>
         {list.length > 0 && (
           <>
@@ -152,7 +146,7 @@ export default function HistoryView({ readings, now, onOpenReading, reactions = 
       </div>
 
       {/* Time slider, just above the graph: slide left for fewer days, right for more.
-          The dates and the average above change as it moves. Same for anyone viewing a shared diary. */}
+          The dates above and the average below it change as it moves. Same for anyone viewing a shared diary. */}
       <div className="px-1">
         <input type="range" min="0" max={RANGES.length - 1} step="1" value={rangeIndex}
           onChange={(e) => setRangeAt(Number(e.target.value))}
@@ -161,6 +155,16 @@ export default function HistoryView({ readings, now, onOpenReading, reactions = 
         <div className="mt-1 flex justify-between text-base font-bold text-ink-soft" aria-hidden="true">
           <span>3 days</span><span>Month</span><span>Year</span>
         </div>
+        {/* "Weekly Average: 138 / 85 mmHg" right under the slider, so the period and its average show while sliding (Lee, Dec 14) */}
+        {list.length > 0 && (
+          <div className="mt-2 text-center">
+            {/* plain page text here, not the painting style: below the slider it sits on the page, where the mist color was too faint */}
+            <p className="m-0 text-base text-ink-soft" aria-live="polite">
+              {AVG_WORD[rangeId]} Average:{' '}
+              <span className="whitespace-nowrap"><b className="tabular-nums text-ink">{checkAvg(list, 'sys')} / {checkAvg(list, 'dia')}</b> mmHg</span>
+            </p>
+          </div>
+        )}
       </div>
 
       {list.length === 0 ? (

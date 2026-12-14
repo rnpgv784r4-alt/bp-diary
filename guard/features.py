@@ -73,6 +73,7 @@ CHECKS = [
     ('About: privacy', C + 'AboutTracker.jsx', 'Your privacy'),
     # History
     ('History: average', C + 'HistoryView.jsx', 'Average:'),
+    ('History: the period average sits under the time slider (Lee, Dec 14)', C + 'HistoryView.jsx', 'so the period and its average show while sliding'),
     ('History: morning/evening averages, two cards under lowest/average/highest (Dec 13)', C + 'HistoryView.jsx', '{label} average'),
     ('History: a period with no readings says Not enough data, never 0', C + 'HistoryView.jsx', 'Not enough data'),
     ('History: morning/evening cards show how many readings', C + 'HistoryView.jsx', "{st.n} {st.n === 1 ? 'reading' : 'readings'}"),
