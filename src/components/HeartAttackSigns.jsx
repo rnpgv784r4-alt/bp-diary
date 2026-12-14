@@ -12,19 +12,19 @@ function SignsList() {
         Don&rsquo;t wait to get help. Some heart attacks are sudden and intense. Others start slowly with mild pain
         or discomfort. Call 911 if you have:
       </p>
-      <ul className="m-0 mt-2 list-disc space-y-2 pl-6">
+      <ul className="m-0 mt-2 list-disc space-y-2 pl-6 max-[360px]:pl-4">
         <li>
           <b>Chest discomfort</b> in the center of the chest. It can feel like uncomfortable pressure, squeezing,
           fullness or pain. It can last more than a few minutes, or go away and come back.
         </li>
         <li>
           <b>Pain or discomfort</b> in the:
-          <ul className="m-0 mt-1 list-[circle] space-y-1 pl-6">{PAIN_AREAS.map((t) => <li key={t}>{t}</li>)}</ul>
+          <ul className="m-0 mt-1 list-[circle] space-y-1 pl-6 max-[360px]:pl-4">{PAIN_AREAS.map((t) => <li key={t}>{t}</li>)}</ul>
         </li>
         <li><b>Shortness of breath</b>, with or without chest discomfort.</li>
         <li>
           <b>Other possible signs:</b>
-          <ul className="m-0 mt-1 list-[circle] space-y-1 pl-6">{OTHER_SIGNS.map((t) => <li key={t}>{t}</li>)}</ul>
+          <ul className="m-0 mt-1 list-[circle] space-y-1 pl-6 max-[360px]:pl-4">{OTHER_SIGNS.map((t) => <li key={t}>{t}</li>)}</ul>
         </li>
       </ul>
       <p className="m-0 mt-2 text-base opacity-80">From the American Heart Association.</p>

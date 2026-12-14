@@ -8,7 +8,7 @@ const PLAY = <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"
 export function WatchButton({ children, onClick }) {
   return (
     <button type="button" onClick={onClick}
-      className="flex min-h-14 w-full items-center justify-center gap-2.5 rounded-2xl border-2 border-sage-ink bg-card px-4 text-lg font-extrabold text-sage-ink">
+      className="flex min-h-14 w-full items-center justify-center gap-2.5 rounded-2xl border-2 border-sage-ink bg-card px-4 text-[min(1.125rem,7.4vw)] font-extrabold leading-tight text-sage-ink [overflow-wrap:normal] max-[360px]:gap-2 max-[360px]:px-3">
       {PLAY}{children}
     </button>
   )

@@ -33,8 +33,9 @@ export default function AboutTracker({ settings, onClose, inline = false }) {
       <div className="mb-4"><WatchButton onClick={() => setVideo(true)}>Watch the overview</WatchButton></div>
       {video && <OverviewVideo onClose={() => setVideo(false)} />}
 
-      <div className="mb-4 rounded-3xl border-2 border-cr-bd bg-s2-bg p-5 text-s2-ink">
-        <h2 className="m-0 mb-2 text-xl font-extrabold">In an emergency, call 911</h2>
+      <div className="mb-4 rounded-3xl border-2 border-cr-bd bg-s2-bg p-5 text-s2-ink max-[360px]:p-3.5">
+        {/* Whole words at big text on narrow phones (no more "emergenc / y", Lee, Dec 14) */}
+        <h2 className="m-0 mb-2 text-[min(1.25rem,8.4vw)] font-extrabold leading-tight [overflow-wrap:normal]">In an emergency, call 911</h2>
         <p className="m-0 text-lg">
           Call 911 right away if you have chest pain, shortness of breath, back pain, numbness or weakness,
           changes in vision, or trouble speaking.
@@ -54,7 +55,7 @@ export default function AboutTracker({ settings, onClose, inline = false }) {
         </div>
       </div>
 
-      <div className={`${card} mb-4`}>
+      <div className={`${card} mb-4 max-[360px]:p-4`}>
         <h2 className="m-0 mb-3 text-xl font-extrabold">What the labels mean</h2>
         <p className="m-0 mb-3 text-lg text-ink-soft">American Heart Association categories. Numbers are in mmHg.</p>
         <ul className="m-0 list-none space-y-3 p-0">
@@ -67,7 +68,7 @@ export default function AboutTracker({ settings, onClose, inline = false }) {
         </ul>
       </div>
 
-      <div className={`${card} mb-4`}>
+      <div className={`${card} mb-4 max-[360px]:p-4`}>
         <h2 className="m-0 mb-2 text-xl font-extrabold">Your privacy</h2>
         <p className="m-0 text-lg">
           Readings are saved on this phone. Nothing leaves it unless you turn on family sharing under Me,

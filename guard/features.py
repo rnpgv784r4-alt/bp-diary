@@ -432,6 +432,8 @@ CHECKS = [
     ('Me: About this tracker at the top, opens and closes (Lee, Dec 14)', 'App.jsx', '<Fold id="me-about"'),
     ('About inside the Me card is labelled by the card heading', C + 'AboutTracker.jsx', "aria-labelledby={inline ? 'me-about-h' : 'about-h'}"),
     ('Fold titles keep whole words at big text', C + 'Fold.jsx', '[overflow-wrap:normal]'),
+    ('About: emergency heading keeps whole words at big text', C + 'AboutTracker.jsx', '[overflow-wrap:normal]">In an emergency'),
+    ('Watch the overview button keeps whole words at big text', C + 'OverviewVideo.jsx', 'text-sage-ink [overflow-wrap:normal]'),
     ('Service worker leaves .mp4 alone so the videos can seek', '../public/sw.js', "pathname.endsWith('.mp4')"),
     ('Me: Family sharing opens and closes, summary On/Off (Lee, Dec 13)', C + 'FamilySharing.jsx', '<Fold id="me-family"'),
     ('Me: family Notifications card opens and closes', C + 'FamilyAlerts.jsx', '<Fold id="me-alerts"'),

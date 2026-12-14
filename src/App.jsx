@@ -548,7 +548,7 @@ function Diary({ profile, theme, onProfiles, onStopFollowing, onFollowed }) {
   if (!screen && tab === 'me') {
     content = (
       <>
-        <Fold id="me-about" headingId="me-about-h" title="About this tracker" className="mb-3"
+        <Fold id="me-about" headingId="me-about-h" title="About this tracker" className="mb-3" bodyClass="px-5 pb-5 max-[400px]:px-2 max-[400px]:pb-3"
           summary="Overview video, emergency steps, what the labels mean, privacy">
           <AboutTracker settings={settings} inline />
         </Fold>
