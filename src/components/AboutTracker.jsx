@@ -1,3 +1,5 @@
+import { useState } from 'react'
+import OverviewVideo, { WatchButton } from './OverviewVideo.jsx'
 import { CATEGORIES, CATEGORY_ORDER } from '../lib/bpCategories.js'
 import StatusChip from './StatusChip.jsx'
 import HeartAttackSigns from './HeartAttackSigns.jsx'
@@ -15,6 +17,7 @@ const RANGES = {
 
 /** Safety, emergency and privacy information, all in one easy-to-find place. */
 export default function AboutTracker({ settings, onClose }) {
+  const [video, setVideo] = useState(false)
   const phone = settings.doctorPhone?.replace(/[^\d+]/g, '')
   return (
     <section aria-labelledby="about-h">
@@ -22,6 +25,10 @@ export default function AboutTracker({ settings, onClose }) {
         <h1 id="about-h" tabIndex={-1} className="m-0 text-[2rem] font-extrabold leading-tight">About this tracker</h1>
         <button type="button" onClick={onClose} aria-label="Back" className={iconBtn}><CloseIcon size={22} /></button>
       </div>
+
+      {/* The narrated overview videos from the first-open interview (Lee, Dec 14) */}
+      <div className="mb-4"><WatchButton onClick={() => setVideo(true)}>Watch the overview</WatchButton></div>
+      {video && <OverviewVideo onClose={() => setVideo(false)} />}
 
       <div className="mb-4 rounded-3xl border-2 border-cr-bd bg-s2-bg p-5 text-s2-ink">
         <h2 className="m-0 mb-2 text-xl font-extrabold">In an emergency, call 911</h2>

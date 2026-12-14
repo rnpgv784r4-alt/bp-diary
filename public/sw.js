@@ -1,6 +1,6 @@
 /* BP Diary service worker: works offline and shows reminder notifications.
  * Bump VERSION whenever you publish changes so phones pick up the new version. */
-const VERSION = 'bpdiary-v127'
+const VERSION = 'bpdiary-v128'
 const SHELL = ['./', './index.html', './theme-init.js', './manifest.json', './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png']
 
 self.addEventListener('install', (event) => {
@@ -20,6 +20,8 @@ self.addEventListener('fetch', (event) => {
   if (req.method !== 'GET' || new URL(req.url).origin !== self.location.origin) return
   // Music files: let the phone stream them directly (a saved copy can't answer range requests).
   if (new URL(req.url).pathname.includes('/audio/')) return
+  // Overview videos (Dec 14): same, so the player can jump to each part
+  if (new URL(req.url).pathname.endsWith('.mp4')) return
 
   // Pages: network first so updates arrive; fall back to the saved copy when offline.
   if (req.mode === 'navigate') {

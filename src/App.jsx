@@ -20,7 +20,9 @@ import AboutTracker from './components/AboutTracker.jsx'
 import AppearanceSheet from './components/AppearanceSheet.jsx'
 import ShareSheet from './components/ShareSheet.jsx'
 import ReadingDetails from './components/ReadingDetails.jsx'
-import Welcome from './components/Welcome.jsx'
+import Setup, { FollowerSetup } from './components/Setup.jsx'
+import HomeScreenGate from './components/HomeScreenGate.jsx'
+import { needsHomeScreen, STEP_LABELS } from './lib/onboard.js'
 import ReadingForm from './components/ReadingForm.jsx'
 import RestFirst from './components/RestFirst.jsx'
 import { noticeFollowed, repairFamilyNotifications, repairFollowerNotices, turnOffFamilyNotifications } from './lib/push.js'
@@ -74,7 +76,7 @@ const SLATE_SUB = { history: 'Your blood pressure trends', doctor: 'Your report,
 const newId = () => (crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`)
 
 /** One person's diary. Remounted (fresh state) whenever the family member changes. */
-function Diary({ profile, theme, onProfiles, onStopFollowing }) {
+function Diary({ profile, theme, onProfiles, onStopFollowing, onFollowed }) {
   const music = useMusic()
   const profileId = profile.id
   const readOnly = profile.kind === 'follow' // following a family member: view only
@@ -85,6 +87,12 @@ function Diary({ profile, theme, onProfiles, onStopFollowing }) {
   // "Take only when high" medicine: after "I took it", the recheck waiting on Today (her phone only, Dec 11)
   const [rescue, setRescue] = useStoredState(`${KEYS.settings}.rescue`, null)
   const setSettings = useCallback((fn) => setSettingsRaw((s) => mergeSettings(typeof fn === 'function' ? fn(s) : fn)), [setSettingsRaw])
+  // First-open interview (Lee, Dec 14): a new diary (no name yet) gets the questions once; "Finish setting up" on Me
+  // reopens only the skipped ones. Decided once when the diary opens, so answering the name doesn't close it.
+  const [setupOpen, setSetupOpen] = useState(() => (!readOnly && !settings.name && settings.setupDone !== true ? { welcome: true } : null))
+  // Right after following from the interview: the family phone's notifications question (once)
+  const [followerSetup, setFollowerSetup] = useState(() => { try { return readOnly && sessionStorage.getItem('bpdiary.setup.notify') === '1' } catch { return false } })
+  const endFollowerSetup = () => { try { sessionStorage.removeItem('bpdiary.setup.notify') } catch { /* ignore */ } setFollowerSetup(false) }
 
   // Family sync: uploads from Mom's phone, view-only downloads on family phones
   const fam = useFamilySync({ kind: readOnly ? 'follow' : 'own', keys: KEYS, readings, setReadings, name: settings.name, setSettings,
@@ -495,6 +503,15 @@ function Diary({ profile, theme, onProfiles, onStopFollowing }) {
         favorites={favorites} setFavorites={setFavorites} toast={toast} theme={theme} onReminders={() => setScreen({ type: 'reminders' })}
         familyOn={!readOnly && !!fam.sharing}
         onDoctors={() => { setTab('doctor'); window.scrollTo(0, 0) }}
+        setupSlot={settings.setupSkipped?.length ? (
+          // Skipped interview questions come back from here (Lee, Dec 14)
+          <button type="button" data-testid="finish-setup" onClick={() => setSetupOpen({ welcome: false, steps: settings.setupSkipped })}
+            className="mb-3 flex w-full items-center gap-4 rounded-3xl bg-due-bg p-5 text-left text-due-ink elev">
+            <span className="min-w-0 flex-1"><span className="block text-xl font-extrabold">Finish setting up</span>
+              <span className="block text-base">{settings.setupSkipped.length === 1 ? '1 question' : `${settings.setupSkipped.length} questions`} left: {settings.setupSkipped.map((k) => STEP_LABELS[k]?.toLowerCase()).filter(Boolean).join(', ')}</span></span>
+            <span aria-hidden="true" className="text-2xl">›</span>
+          </button>
+        ) : null}
         topSlot={fam.sharing ? <FollowersCard followers={fam.followers} onInvite={inviteFamily} /> : null}
         musicSlot={<MusicCard music={music} />}
         notifySlot={fam.sharing && fam.sync?.code && fam.sync?.ownerKey ? <OwnerAlerts fam={fam} alertsKey={`${KEYS.sync}.ownerAlerts`} toast={toast} /> : null}
@@ -614,13 +631,16 @@ function Diary({ profile, theme, onProfiles, onStopFollowing }) {
         />
       )}
 
-      {!settings.name && !readOnly && (
-        <Welcome
-          onDone={(name) => {
-            setSettings((s) => ({ ...s, name }))
-            toast(`Nice to meet you, ${name}!`)
-          }}
-        />
+      {/* The first-open interview replaces the old name-only welcome (Lee, Dec 14): the name is its first question */}
+      {setupOpen && !readOnly && (
+        <Setup settings={settings} setSettings={setSettings} fam={fam} theme={theme} alertsKey={`${KEYS.sync}.ownerAlerts`} toast={toast}
+          steps={setupOpen.steps} welcome={setupOpen.welcome} onFollowed={setupOpen.welcome ? onFollowed : undefined}
+          onDone={() => { setSetupOpen(null); setTab('today'); window.scrollTo(0, 0) }} />
+      )}
+      {followerSetup && readOnly && fam.sync?.code && (
+        <FollowerSetup name={settings.name} onDone={endFollowerSetup}>
+          <FamilyAlerts code={fam.sync.code} storageKey={`${KEYS.sync}.alerts`} name={settings.name} toast={toast} />
+        </FollowerSetup>
       )}
 
       {sheet?.type === 'sharecode' && fam.sync?.code && (
@@ -654,6 +674,7 @@ export default function App() {
   const [profiles, setProfiles] = useStoredState(PROFILES_KEY, loadProfiles)
   const [currentId, setCurrentId] = useStoredState(CURRENT_PROFILE_KEY, DEFAULT_PROFILE)
   const [sheetOpen, setSheetOpen] = useState(false)
+  const [gate, setGate] = useState(needsHomeScreen)
   const activeId = profiles.some((p) => p.id === currentId) ? currentId : profiles[0].id
 
   // Names come from each person's own settings, so they're always current.
@@ -711,8 +732,12 @@ export default function App() {
 
   return (
     <>
-      <Diary key={activeId} profile={activeProfile} theme={theme} onProfiles={() => setSheetOpen(true)}
-        onStopFollowing={() => remove(activeProfile, { switchAway: true })} />
+      {/* Opened in a phone's browser: Home Screen first, every time, until it's opened from the icon (Lee, Dec 14).
+          The diary opens after it, so only one screen is on the page (and screen readers hear just that one). */}
+      {gate ? <HomeScreenGate onSkip={() => setGate(false)} /> : (
+        <Diary key={activeId} profile={activeProfile} theme={theme} onProfiles={() => setSheetOpen(true)}
+          onStopFollowing={() => remove(activeProfile, { switchAway: true })} onFollowed={syncAvailable ? follow : undefined} />
+      )}
       {sheetOpen && (
         <WhoIsCheckingModal profiles={named} currentId={activeId} onSwitch={switchTo} onAdd={add} onRemove={(p) => remove(p)}
           onClose={() => setSheetOpen(false)} canFollow={syncAvailable} onFollowed={follow}
