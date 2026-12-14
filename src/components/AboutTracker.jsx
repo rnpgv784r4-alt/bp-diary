@@ -15,16 +15,19 @@ const RANGES = {
   low: 'Top below 90 or bottom below 60',
 }
 
-/** Safety, emergency and privacy information, all in one easy-to-find place. */
-export default function AboutTracker({ settings, onClose }) {
+/** Safety, emergency and privacy information, all in one easy-to-find place.
+ *  inline: inside the "About this tracker" card at the top of Me (Lee, Dec 14), so no title row or close button. */
+export default function AboutTracker({ settings, onClose, inline = false }) {
   const [video, setVideo] = useState(false)
   const phone = settings.doctorPhone?.replace(/[^\d+]/g, '')
   return (
-    <section aria-labelledby="about-h">
-      <div className="mb-4 flex items-start justify-between gap-3">
-        <h1 id="about-h" tabIndex={-1} className="m-0 text-[2rem] font-extrabold leading-tight">About this tracker</h1>
-        <button type="button" onClick={onClose} aria-label="Back" className={iconBtn}><CloseIcon size={22} /></button>
-      </div>
+    <section aria-labelledby={inline ? 'me-about-h' : 'about-h'} className={inline ? 'pt-4' : ''}>
+      {!inline && (
+        <div className="mb-4 flex items-start justify-between gap-3">
+          <h1 id="about-h" tabIndex={-1} className="m-0 text-[2rem] font-extrabold leading-tight">About this tracker</h1>
+          <button type="button" onClick={onClose} aria-label="Back" className={iconBtn}><CloseIcon size={22} /></button>
+        </div>
+      )}
 
       {/* The narrated overview videos from the first-open interview (Lee, Dec 14) */}
       <div className="mb-4"><WatchButton onClick={() => setVideo(true)}>Watch the overview</WatchButton></div>

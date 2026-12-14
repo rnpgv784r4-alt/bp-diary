@@ -13,7 +13,7 @@ import HistoryView from './components/HistoryView.jsx'
 import TodayView from './components/TodayView.jsx'
 import WeeklyReport from './components/WeeklyReport.jsx'
 import FamilyAlerts from './components/FamilyAlerts.jsx'
-import { openFold } from './components/Fold.jsx'
+import Fold, { openFold } from './components/Fold.jsx'
 import OwnerAlerts from './components/OwnerAlerts.jsx'
 import FishingScene from './components/FishingScene.jsx'
 import AboutTracker from './components/AboutTracker.jsx'
@@ -543,15 +543,16 @@ function Diary({ profile, theme, onProfiles, onStopFollowing, onFollowed }) {
     )
   }
 
-  // "About this tracker" is also reachable from Me
+  // "About this tracker" at the top of Me, as a card that opens and closes (Lee, Dec 14; it was a link at the bottom).
+  // The link in Today's "More for today" still opens it as its own page.
   if (!screen && tab === 'me') {
     content = (
       <>
+        <Fold id="me-about" headingId="me-about-h" title="About this tracker" className="mb-3"
+          summary="Overview video, emergency steps, what the labels mean, privacy">
+          <AboutTracker settings={settings} inline />
+        </Fold>
         {content}
-        <button type="button" onClick={() => setScreen({ type: 'about' })}
-          className="mt-2 flex min-h-12 items-center gap-1 px-1 text-lg font-semibold text-ink">
-          About this tracker <ChevronIcon size={18} />
-        </button>
       </>
     )
   }
