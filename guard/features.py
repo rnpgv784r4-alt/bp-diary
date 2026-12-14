@@ -434,6 +434,8 @@ CHECKS = [
     ('Fold titles keep whole words at big text', C + 'Fold.jsx', '[overflow-wrap:normal]'),
     ('About: emergency heading keeps whole words at big text', C + 'AboutTracker.jsx', '[overflow-wrap:normal]">In an emergency'),
     ('Watch the overview button keeps whole words at big text', C + 'OverviewVideo.jsx', 'text-sage-ink [overflow-wrap:normal]'),
+    ('Overview video page is portaled to the page body (not trapped in the About card)', C + 'OverviewVideo.jsx', 'document.body,'),
+    ('Overview video has its own Full screen button', C + 'OverviewVideo.jsx', 'webkitEnterFullscreen()'),
     ('Service worker leaves .mp4 alone so the videos can seek', '../public/sw.js', "pathname.endsWith('.mp4')"),
     ('Me: Family sharing opens and closes, summary On/Off (Lee, Dec 13)', C + 'FamilySharing.jsx', '<Fold id="me-family"'),
     ('Me: family Notifications card opens and closes', C + 'FamilyAlerts.jsx', '<Fold id="me-alerts"'),
