@@ -817,6 +817,7 @@ html[data-look='fishing'] .look-simple main .rounded-2xl.bg-card { background-co
 html[data-look='fishing'] header button svg { filter: drop-shadow(0 0 3px var(--fish-halo)); }
 html[data-look='fishing'] .look-simple .tabbox-in { background: var(--c-card); } /* solid: the tile words never show through (Dec 13) */
 html[data-look='fishing'] .look-simple .fish-status { border: 0; }
+html[data-look='fishing'] .look-simple [data-testid='status-line'] { border: 0; } /* Nature layout on Fishing trip: no box around the status (Dec 14) */
 /* A soft veil of paper over the middle of the painting, behind the cards, so words on it stay easy to read.
    The sky at the top and the dock and boat at the bottom stay clear (Lee's video). */
 .fish-scene::after { content: ''; position: absolute; inset: 0; pointer-events: none;

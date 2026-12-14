@@ -339,64 +339,7 @@ function SimpleTiles({ readOnly, onTab, onReminders, onShare, onTips, glass }) {
   )
 }
 
-const greeting = (now) => { const h = now.getHours(); return h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening' }
-
-/** Fishing trip Today (Lee's third video, Dec 12): one white "Blood Pressure" card on the painting (the time, the big
- *  navy number, mmHg, the status word in its color with its icon, and the plain line), then the same main button
- *  and three tiles as every other look. */
-function FishingReading({ last, cat, now, readOnly, fam, nextSession, latestToday, nextDue, restPlan, onBegin, onOpenReading, onTab, onReminders, onShare }) {
-  const [sit, setSit] = useState(false)
-  return (
-    <div className="space-y-3.5" data-testid="reading-card">
-      {readOnly && <div className="flex justify-center"><SyncBadge plain status={fam.status} /></div>}
-      {/* No box: the reading sits right on the painting, with a soft halo so it stays easy to read (Lee, Dec 12) */}
-      <div className="fish-on-art fish-open fish-scrim">
-        {last ? (
-          <button type="button" onClick={() => onOpenReading(last)} data-testid="latest-reading"
-            aria-label={`Latest reading: ${last.sys} over ${last.dia} millimeters of mercury, ${cat.label}, ${whenLabel(last, now)}. Show details.`}
-            className="block w-full rounded-3xl px-4 pb-4 pt-3.5 text-center transition active:scale-[.99]">
-            <LatestRow last={last} now={now} />
-            <span className="look-hero mt-2 block font-extrabold leading-none tabular-nums">{last.sys} / {last.dia}</span>
-            <span className="mt-2.5 block text-lg font-semibold leading-none text-ink-soft">mmHg</span>
-            <span className="fish-status mt-2 block" data-testid="status-line">
-              {/* The word itself sits on the center line; its icon hangs beside it without pushing it over (Lee, Dec 12: balance) */}
-              <span className={`relative inline-block text-[min(1.75rem,8vw)] font-extrabold leading-tight ${cat.tint}`}>
-                {cat.label}<span className="absolute bottom-0 left-full top-0 ml-1.5 flex items-center"><StatusIcon name={cat.icon} size={26} /></span>
-              </span>
-              {cat.plain && <span className="mt-0.5 block text-lg text-ink-soft">{cat.plain}</span>}
-            </span>
-          </button>
-        ) : (
-          <div className="px-4 py-5 text-center">
-            <p className="m-0 text-2xl font-extrabold">No readings yet</p>
-            <p className="m-0 mt-1 text-xl">{readOnly ? 'Readings will appear here as soon as they’re logged.' : 'Log your first reading below. It will show up right here.'}</p>
-          </div>
-        )}
-      </div>
-
-      {!readOnly && (nextSession ? (
-        <div>
-          {nextSession === 'evening' && latestToday.morning && (
-            <p className="fish-on-art m-0 mb-2 flex items-center justify-center gap-1.5 whitespace-nowrap text-base font-semibold text-done" data-testid="session-done">
-              <CheckIcon size={20} /> Morning reading done
-            </p>
-          )}
-          <button type="button" data-testid="begin-reading" onClick={() => onBegin(nextSession)}
-            className={`look-cta ${nextDue ? 'is-due' : ''} flex min-h-16 w-full items-center justify-center gap-2 rounded-2xl px-2 text-xl font-extrabold leading-tight transition active:scale-[.98] max-[360px]:text-[min(1.25rem,6vw)]`}>
-            {nextSession === 'morning' ? <SunSolidIcon size={22} className="shrink-0" /> : <MoonSolidIcon size={22} className="shrink-0" />}
-            <span className="whitespace-nowrap">Begin {SESSION[nextSession].toLowerCase()} reading</span>
-          </button>
-          <p className="fish-on-art m-0 mt-2 text-center text-lg font-semibold text-ink">{restPlan === 'aha' ? 'Five' : 'Two'} quiet minutes of rest first.</p>
-        </div>
-      ) : (
-        <div className="fish-on-art fish-open fish-scrim px-3 pb-3"><DoneLine both={!!latestToday.morning} shift={2.6} /></div>
-      ))}
-
-      <div className="fish-later"><SimpleTiles readOnly={readOnly} onTab={onTab} onReminders={onReminders} onShare={onShare} onTips={() => setSit(true)} /></div>
-      {sit && <HowToSitSheet onClose={() => setSit(false)} />}
-    </div>
-  )
-}
+// Fishing trip's own Today layout (greeting + reading card) was replaced by the Nature layout (Lee, Dec 14)
 
 /** Simple blue Today (Lee's second video, Dec 12): one "Latest Reading" card (number, mmHg | date • time, then the
  *  status row), then the same main button and three tiles as Simple lavender (Lee: "I don't want too much variation").
@@ -489,27 +432,22 @@ export default function TodayView({
   const [weeklyTick, setWeeklyTick] = useState(0)
   const showWeekly = useMemo(() => weeklyOnToday(now, weeklyReport(readings, now)), [now, readings, weeklyTick]) // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Fishing trip writes on the lake painting: its words get a halo (the Nature layout otherwise, Lee Dec 14)
+  const fishArt = look === 'fishing' ? 'fish-on-art fish-open' : ''
   return (
     // Fishing trip and Sky paintings: the painting shows alone for 0.7 s, then everything on Today fades in over 2.6 s,
     // every visit (Lee, Dec 12). The simple looks have no painting, so they show at once.
     <section ref={todayRef} aria-labelledby="today-h" className={`space-y-4 ${look === 'fishing' || !simple ? 'today-reveal' : ''}`}>
       {/* No visible app name on Today: the painting and the reading speak for themselves (Lee, Dec 10). Screen readers still hear the date. */}
       {/* Keep the title's space so the reading stays below the moon, with open sky where the name was */}
-      {look === 'fishing' ? (
-        // Fishing trip (Lee's third video, Dec 12): a greeting on the painting, centered
-        <div className="fish-scrim pt-1 text-center">
-          <h1 id="today-h" tabIndex={-1} className="fish-on-art m-0 font-sans text-[min(1.75rem,8vw)] font-extrabold leading-tight">
-            <span className="sr-only">Today, {fmtFullDate(now)}. </span>{greeting(now)}{name ? `, ${name}` : ''}
-          </h1>
-          <p className="fish-on-art m-0 mt-0.5 text-lg font-semibold text-ink-soft">Here’s your overview for today</p>
-        </div>
-      ) : simple && look === 'slate' ? (
+      {/* Fishing trip uses the Nature layout: open sky, no greeting (Lee, Dec 14) */}
+      {simple && look === 'slate' ? (
         // Simple blue (Lee's second video, Dec 12): the title on the left with a short line under it
         <div className="pt-1">
           <h1 id="today-h" tabIndex={-1} className="look-title m-0 font-extrabold leading-tight"><span className="sr-only">Today, {fmtFullDate(now)}</span><span aria-hidden="true">Today</span></h1>
           <p className="m-0 mt-0.5 text-lg text-ink-soft" aria-hidden="true">Your blood pressure overview</p>
         </div>
-      ) : simple ? (
+      ) : simple && look !== 'fishing' ? (
         // Simple lavender (Lee's video, Dec 12): a plain title, and the date under it (orientation for a senior)
         <div className="pt-1 text-center">
           <h1 id="today-h" tabIndex={-1} className="look-title m-0 font-extrabold leading-tight"><span className="sr-only">Today, {fmtFullDate(now)}</span><span aria-hidden="true">Today</span></h1>
@@ -542,28 +480,25 @@ export default function TodayView({
         <SevereNow last={last} onRetest={() => onLog(last.session)} />
       )}
 
-      {look === 'fishing' ? (
-        <FishingReading last={last} cat={cat} now={now} readOnly={readOnly} fam={fam} nextSession={nextSession} latestToday={latestToday}
-          nextDue={nextDue} restPlan={settings.restPlan} onBegin={onBegin} onOpenReading={onOpenReading}
-          onTab={onTab} onReminders={onReminders} onShare={onShare} />
-      ) : simple && look === 'slate' ? (
+      {/* Fishing trip: the same reading layout as Nature (Lee, Dec 14), with the Fishing halo so it reads on the lake */}
+      {simple && look === 'slate' ? (
         <SlateReading last={last} cat={cat} now={now} readOnly={readOnly} fam={fam} nextSession={nextSession} latestToday={latestToday}
           nextDue={nextDue} restPlan={settings.restPlan}
           onBegin={onBegin} onOpenReading={onOpenReading} onTab={onTab} onReminders={onReminders} onShare={onShare} />
-      ) : simple ? (
+      ) : simple && look !== 'fishing' ? (
         <SimpleReading last={last} cat={cat} now={now} readOnly={readOnly} fam={fam} nextSession={nextSession} latestToday={latestToday}
           nextDue={nextDue} restPlan={settings.restPlan} onBegin={onBegin} onOpenReading={onOpenReading}
           onTab={onTab} onReminders={onReminders} onShare={onShare} />
       ) : (<>
       {/* The reading sits right on the painting where it fades out (no box around it):
           the reading, its status in plain words, and the one main button */}
-      <div className="on-fade mt-[clamp(4rem,19svh,10rem)] px-2 pb-2 pt-2 max-[360px]:mt-[clamp(4rem,14svh,10rem)]" data-testid="reading-card">
+      <div className={`${look === 'fishing' ? 'fish-scrim' : 'on-fade'} mt-[clamp(4rem,19svh,10rem)] px-2 pb-2 pt-2 max-[360px]:mt-[clamp(4rem,14svh,10rem)]`} data-testid="reading-card">
         {/* Family view: sync status as a plain line (no pill) right above the reading (Lee, Dec 10) */}
-        {readOnly && <div className="-mb-0.5 flex justify-start"><SyncBadge plain status={fam.status} /></div>}
+        {readOnly && <div className={`-mb-0.5 flex justify-start ${fishArt}`}><SyncBadge plain status={fam.status} /></div>}
         {last ? (
           <button type="button" onClick={() => onOpenReading(last)} data-testid="latest-reading"
             aria-label={`Latest reading: ${last.sys} over ${last.dia} millimeters of mercury, ${cat.label}, ${whenLabel(last, now)}. Show details.`}
-            className="block w-full rounded-3xl text-center transition active:scale-[.99]">
+            className={`block w-full rounded-3xl text-center transition active:scale-[.99] ${fishArt}`}>
             {/* Top row: "Latest reading", and on the right the time (today) or how long ago (another day: "Yesterday").
                 Another day also gets one line under it with the day, date and time (Lee, Dec 11). */}
             <span className="flex items-center justify-between gap-3 text-left max-[360px]:gap-2">
@@ -607,32 +542,34 @@ export default function TodayView({
         {!readOnly && (nextSession ? (
           <div className="mt-4 [&>button]:[text-shadow:none]">
             {nextSession === 'evening' && latestToday.morning && (
-              <p className="m-0 mb-2 flex items-center justify-center gap-1.5 whitespace-nowrap text-base font-semibold text-done" data-testid="session-done">
+              <p className={`${fishArt} m-0 mb-2 flex items-center justify-center gap-1.5 whitespace-nowrap text-base font-semibold text-done`} data-testid="session-done">
                 <CheckIcon size={20} /> Morning reading done
               </p>
             )}
             <button type="button" data-testid="begin-reading" onClick={() => onBegin(nextSession)}
-              className={`btn-glass ${nextDue ? 'is-due' : ''} flex min-h-16 w-full items-center justify-center gap-2 rounded-2xl px-2 text-xl font-bold leading-tight transition active:scale-[.98] max-[360px]:min-h-14 max-[360px]:text-[min(1.25rem,6vw)]`}>
+              className={`${look === 'fishing' ? 'look-cta font-extrabold' : 'btn-glass'} ${nextDue ? 'is-due' : ''} flex min-h-16 w-full items-center justify-center gap-2 rounded-2xl px-2 text-xl font-bold leading-tight transition active:scale-[.98] max-[360px]:min-h-14 max-[360px]:text-[min(1.25rem,6vw)]`}>
               {nextSession === 'morning' ? <SunSolidIcon size={20} className="shrink-0 text-sun" /> : <MoonSolidIcon size={20} className="shrink-0" />}
               {/* Small screens with big text: a touch smaller so it stays on one line, the icon beside it (Lee, Dec 11) */}
               <span className="whitespace-nowrap">Begin {SESSION[nextSession].toLowerCase()} reading</span>
             </button>
-            <p className="m-0 mt-2 text-center text-lg text-ink-soft">
+            <p className={`m-0 mt-2 text-center text-lg ${look === 'fishing' ? 'fish-on-art font-semibold text-ink' : 'text-ink-soft'}`}>
               {settings.restPlan === 'aha' ? 'Five' : 'Two'} quiet minutes of rest first.
             </p>
           </div>
         ) : (
           // Two lines (Lee, Dec 11): "✓ Today's readings are complete." then "Well done!", the check level with "Today"
-          <DoneLine both={!!latestToday.morning} shift={2.6} />
+          <div className={fishArt}><DoneLine both={!!latestToday.morning} shift={2.6} /></div>
         ))}
       </div>
 
       </>)}
 
       {/* Nature gets the same three tiles as the simple styles, under the main button (Lee, Dec 12: same buttons everywhere) */}
-      {!simple && (
+      {(!simple || look === 'fishing') && (
         <>
-          <SimpleTiles glass readOnly={readOnly} onTab={onTab} onReminders={onReminders} onShare={onShare} onTips={() => setSit(true)} />
+          <div className={look === 'fishing' ? 'fish-later' : ''}>
+            <SimpleTiles glass readOnly={readOnly} onTab={onTab} onReminders={onReminders} onShare={onShare} onTips={() => setSit(true)} />
+          </div>
           {sit && <HowToSitSheet onClose={() => setSit(false)} />}
         </>
       )}
