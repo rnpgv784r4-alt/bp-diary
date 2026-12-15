@@ -27,7 +27,7 @@ import ReadingForm from './components/ReadingForm.jsx'
 import RestFirst from './components/RestFirst.jsx'
 import { noticeFollowed, repairFamilyNotifications, repairFollowerNotices, turnOffFamilyNotifications } from './lib/push.js'
 import Reminders from './components/Reminders.jsx'
-import Settings from './components/Settings.jsx'
+import Settings, { VersionLine } from './components/Settings.jsx'
 import { BowlIcon, CalendarIcon, ChartIcon, ChevronIcon, ClockIcon, DoctorIcon, ForkKnifeIcon, HomeIcon, HomeSolidIcon, MeIcon } from './components/Icons.jsx'
 import EatWell from './components/EatWell.jsx'
 import { mealsShareOf } from './lib/recipes.js'
@@ -504,6 +504,7 @@ function Diary({ profile, theme, onProfiles, onStopFollowing, onFollowed }) {
         {fam.sync?.code && <div className="mb-3"><FamilyAlerts code={fam.sync.code} storageKey={`${KEYS.sync}.alerts`} name={settings.name} toast={toast} folded /></div>}
         <Appearance theme={theme} />
         <MusicCard music={music} />
+        <div className="mt-3"><VersionLine /></div>
       </section>
     )
   } else if (tab === 'me') {

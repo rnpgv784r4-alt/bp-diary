@@ -704,7 +704,7 @@ function wallClock(ms, tz, detailed = false) {
 }
 
 // iPhone's default date style, in case the ISO 8601 setting was skipped: "Dec 4, 2026 at 9:15 AM".
-const US_DATE = /([A-Za-z]{3,9})\.?\s+(\d{1,2}),?\s+(\d{4})(?:,|\s+at)?\s+(\d{1,2}):(\d{2})(?::(\d{2}))?[\s  ]*([AaPp])\.?[Mm]\.?/
+const US_DATE = /([A-Za-z]{3,9})\.?\s+(\d{1,2}),?\s+(\d{4})(?:,|\s+at)?\s+(\d{1,2}):(\d{2})(?::(\d{2}))?[\s\u202f\u00a0]*([AaPp])\.?[Mm]\.?/
 const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec']
 
 /** Milliseconds for a wall-clock time in time zone `tz`. */
@@ -2108,7 +2108,7 @@ export async function handle(req) {
       const origin = req.headers.get('origin') || ''
       const subject = /^https:\/\//.test(origin) ? origin : 'mailto:bp-diary@users.noreply.github.com'
       const who = String(job.name || '').trim().slice(0, 40)
-      const res = await sendPush(job, { type: 'family', tag: 'bp-test', title: '✅ Notifications work on this phone',
+      const res = await sendPush(job, { type: 'family', tag: 'bp-test', title: '✅ Notifications work on this device',
         body: who ? `You'll get ${who}'s readings and the Sunday weekly report here.` : "You'll get readings and the Sunday weekly report here." }, keys, subject).catch(() => ({ ok: false }))
       // Apple or Google refusing the address for any lasting reason (400, 403, 404, 410) means it is dead, even when
       // they don't say "gone": drop it so the phone makes a fresh one (Dec 13: three family iPhones from Dec 3 had

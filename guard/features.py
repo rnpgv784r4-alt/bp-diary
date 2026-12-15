@@ -428,6 +428,7 @@ CHECKS = [
     ('Intro: Let’s get you set up, then the Home Screen steps', C + 'HomeScreenGate.jsx', 'Let’s get you set up'),
     ('AI credits card on Me, only with the private key (Lee, Dec 14)', 'App.jsx', '<AiCredits toast={toast} />'),
     ('AI credits: tap App version 5 times to type the key', C + 'Settings.jsx', 'window.dispatchEvent(new Event(UNLOCK_EVENT))'),
+    ('App version (and its 5-tap) also on family devices’ Me tab', 'App.jsx', '<div className="mt-3"><VersionLine /></div>'),
     ('AI credits: estimated balance and days left', C + 'AiCredits.jsx', 'At this pace, about'),
     ('AI credits: type the Billing page balance, add a purchase', C + 'AiCredits.jsx', 'Bought more credits?'),
     ('AI credits: morning notification on/off and test', C + 'AiCredits.jsx', 'Send a test to this device'),

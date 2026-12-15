@@ -15,12 +15,6 @@ const numCls = `${textCls} text-center font-extrabold`
 
 export default function Settings({ settings, setSettings, readings, setReadings, favorites, setFavorites, toast, onReminders, theme, familySlot, topSlot, musicSlot, notifySlot, setupSlot, onDoctors, familyOn }) {
   const [typedRef, setTypedRef] = useState('')
-  const taps = useRef({ n: 0, t: 0 })
-  const tapVersion = () => {
-    const now = Date.now()
-    taps.current = now - taps.current.t < 1500 ? { n: taps.current.n + 1, t: now } : { n: 1, t: now }
-    if (taps.current.n >= 5) { taps.current = { n: 0, t: 0 }; window.dispatchEvent(new Event(UNLOCK_EVENT)); window.scrollTo({ top: 0, behavior: 'smooth' }) }
-  }
   const sendFamily = (v) => {
     const on = !isShared(settings, v.ref)
     setSettings((s) => ({ ...s, sharedVerses: toggleShared(s, v) }))
@@ -188,8 +182,21 @@ export default function Settings({ settings, setSettings, readings, setReadings,
         </div>
         <p className="mb-0 mt-3 text-base text-ink-soft">{readings.length} readings saved on this device.</p>
       </div>
-      {/* Tap 5 times: type the private AI credits key (Lee, Dec 14). Nothing happens for anyone else. */}
-      <p className="mb-0 select-none text-center text-base text-ink-soft" data-testid="app-version" onClick={tapVersion}>App version {APP_VERSION}</p>
+      <VersionLine />
     </section>
   )
+}
+
+/**
+ * "App version N" at the bottom of Me, on her device and on family devices (Lee, Dec 14: it was missing on his
+ * family Me tab). Tap it 5 times to type the private AI credits key. Nothing happens for anyone else.
+ */
+export function VersionLine() {
+  const taps = useRef({ n: 0, t: 0 })
+  const tap = () => {
+    const now = Date.now()
+    taps.current = now - taps.current.t < 1500 ? { n: taps.current.n + 1, t: now } : { n: 1, t: now }
+    if (taps.current.n >= 5) { taps.current = { n: 0, t: 0 }; window.dispatchEvent(new Event(UNLOCK_EVENT)); window.scrollTo({ top: 0, behavior: 'smooth' }) }
+  }
+  return <p className="mb-0 select-none text-center text-base text-ink-soft" data-testid="app-version" onClick={tap}>App version {APP_VERSION}</p>
 }
