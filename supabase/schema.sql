@@ -1485,6 +1485,55 @@ $$;
 revoke all on function public.bp_photo_gate(text, text, text) from public, anon, authenticated;
 grant execute on function public.bp_photo_gate(text, text, text) to service_role;
 
+-- ------------------------------------------------------------- shared recipe links (Lee, Dec 14) ----
+-- "Share" on a recipe makes a short link (…/bp-diary/?recipe=<id>) that opens that recipe on the site, so the
+-- person can look around BP Diary. Only the dish itself is stored: title, summary, numbers, ingredients, steps,
+-- nutrition and the picture link. Never a name, a diary, medicines or notes. The same recipe gets the same id.
+create table if not exists public.shared_recipes (
+  id         text primary key check (id ~ '^[0-9a-f]{12}$'),
+  data       jsonb not null check (octet_length(data::text) <= 20000),
+  created_at timestamptz not null default now(),
+  opened     integer not null default 0
+);
+create index if not exists shared_recipes_created on public.shared_recipes (created_at);
+alter table public.shared_recipes enable row level security;
+
+create or replace function public.bp_share_recipe(p_data jsonb)
+returns text
+language plpgsql security definer set search_path = ''
+as $$
+declare rid text;
+begin
+  if p_data is null or jsonb_typeof(p_data) <> 'object' or octet_length(p_data::text) > 20000
+     or coalesce(length(p_data->>'title'), 0) < 3 or jsonb_typeof(p_data->'ingredients') <> 'array' then
+    raise exception 'bad recipe' using errcode = '22023';
+  end if;
+  rid := left(md5(p_data::text), 12);
+  if exists (select 1 from public.shared_recipes where id = rid) then return rid; end if;
+  if (select count(*) from public.shared_recipes where created_at > now() - interval '1 day') >= 500 then
+    raise exception 'too many shared recipes today' using errcode = '53400';
+  end if;
+  insert into public.shared_recipes (id, data) values (rid, p_data) on conflict (id) do nothing;
+  return rid;
+end;
+$$;
+
+create or replace function public.bp_get_recipe(p_id text)
+returns jsonb
+language plpgsql security definer set search_path = ''
+as $$
+declare d jsonb;
+begin
+  if p_id is null or p_id !~ '^[0-9a-f]{12}$' then return null; end if;
+  update public.shared_recipes set opened = opened + 1 where id = p_id returning data into d;
+  return d;
+end;
+$$;
+revoke all on function public.bp_share_recipe(jsonb) from public;
+revoke all on function public.bp_get_recipe(text) from public;
+grant execute on function public.bp_share_recipe(jsonb) to anon, authenticated;
+grant execute on function public.bp_get_recipe(text) to anon, authenticated;
+
 -- Every minute, send the alerts whose wait is over (Supabase Cron = pg_cron + pg_net).
 -- Keep this block last: if it fails, everything above is already in place, and the function
 -- also sends due alerts whenever it runs for any other reason.

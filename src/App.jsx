@@ -59,6 +59,8 @@ import MyMeds from './components/MyMeds.jsx'
 import { sendFamilyInvite } from './lib/share.js'
 import { syncAvailable } from './lib/supabase.js'
 import AiCredits from './components/AiCredits.jsx'
+import SharedRecipe from './components/SharedRecipe.jsx'
+import { sharedRecipeId } from './lib/sharedRecipe.js'
 import { useMedReview } from './lib/medReview.js'
 import { useFactsBackfill } from './lib/factsBackfill.js'
 import { usePhotoBackfill } from './lib/recipePhotos.js'
@@ -688,6 +690,9 @@ export default function App() {
   const [currentId, setCurrentId] = useStoredState(CURRENT_PROFILE_KEY, DEFAULT_PROFILE)
   const [sheetOpen, setSheetOpen] = useState(false)
   const [gate, setGate] = useState(needsHomeScreen)
+  // Opened from a shared recipe link (Lee, Dec 14): the recipe first, then the app (the Home Screen steps for new people).
+  const [shared, setShared] = useState(sharedRecipeId)
+  const exploreFromRecipe = () => { history.replaceState(null, '', location.pathname); setShared(null); window.scrollTo(0, 0) }
   const activeId = profiles.some((p) => p.id === currentId) ? currentId : profiles[0].id
 
   // Names come from each person's own settings, so they're always current.
@@ -747,7 +752,7 @@ export default function App() {
     <>
       {/* Opened in a phone's browser: Home Screen first, every time, until it's opened from the icon (Lee, Dec 14).
           The diary opens after it, so only one screen is on the page (and screen readers hear just that one). */}
-      {gate ? <HomeScreenGate onSkip={() => setGate(false)} /> : (
+      {shared ? <SharedRecipe id={shared} onExplore={exploreFromRecipe} /> : gate ? <HomeScreenGate onSkip={() => setGate(false)} /> : (
         <Diary key={activeId} profile={activeProfile} theme={theme} onProfiles={() => setSheetOpen(true)}
           onStopFollowing={() => remove(activeProfile, { switchAway: true })} onFollowed={syncAvailable ? follow : undefined} />
       )}

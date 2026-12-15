@@ -9,6 +9,7 @@ import Fold from './Fold.jsx'
 import { reviewFlagsOf } from '../lib/medReview.js'
 import { mealIconSrc, photosOf } from '../lib/recipePhotos.js'
 import { makeRecipePdf } from '../lib/recipePdf.js'
+import { shareRecipeLink } from '../lib/sharedRecipe.js'
 import { deliverPdf, isTouchPhone } from '../lib/share.js'
 import { dayKey } from '../lib/dates.js'
 import { CheckIcon, ChevronIcon, ShareIcon, PrintIcon, SparkleIcon } from './Icons.jsx'
@@ -884,11 +885,13 @@ function RecipeSheet({ recipe: r, store, note, toast, onClose, fav, onFav, sugge
       {printing ? 'Making the page…' : 'Print recipe'}
     </button>
   )
-  /* Share (Lee, Dec 14): the whole recipe, picture and all, as the same one-page PDF, through the share sheet. */
+  /* Share (Lee, Dec 14): a link that opens this recipe on the BP Diary site (picture and all), so the person can
+     look around the app. Only the dish is shared, never a name. */
   const shareRecipe = async () => {
     setPrinting(true)
     try {
-      await sendPdf(await makeRecipePdf(r, photo))
+      const how = await shareRecipeLink(r, photo)
+      if (how === 'copied') toast('Link copied. Paste it in a message.')
     } catch {
       toast('Sorry, the recipe couldn’t be shared. Please try again.')
     } finally {
