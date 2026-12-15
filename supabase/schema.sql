@@ -1263,6 +1263,19 @@ create table if not exists public.ai_credits (
   daily_sent date
 );
 alter table public.ai_credits enable row level security;
+-- OpenAI too (Lee, Dec 15: "I don't want to figure out a balance on both", and he approves every purchase himself,
+-- no automatic refills). Neither company lets an app read the balance, so each one is: the balance he typed (or
+-- after "I added $X"), minus what BP Diary's AI used there since. Claude = everything but pictures; OpenAI = pictures.
+alter table public.ai_credits add column if not exists openai_balance numeric(12, 4);
+alter table public.ai_credits add column if not exists openai_set_at timestamptz;
+alter table public.ai_credits add column if not exists openai_low_at numeric(10, 2) not null default 3;
+-- How much he approves adding when one runs low (his card is saved at each site; he confirms each purchase there).
+alter table public.ai_credits add column if not exists topup_amount numeric(10, 2) not null default 20;
+alter table public.ai_credits add column if not exists openai_topup_amount numeric(10, 2) not null default 10;
+-- An auto top-up idea from earlier on Dec 15, dropped the same morning (Lee wants to approve each purchase).
+drop function if exists public.bp_credits_mode(text, boolean, numeric, date);
+alter table public.ai_credits drop column if exists auto_reload;
+alter table public.ai_credits drop column if exists month_watch;
 
 create table if not exists public.ai_credit_subs (
   endpoint   text primary key check (
@@ -1295,27 +1308,44 @@ declare
   c public.ai_credits;
   spent numeric; yday numeric; today numeric; recent numeric; first_at timestamptz; days numeric; per_day numeric;
   kinds jsonb; photos_month numeric; photos_n integer;
+  claude_month numeric; o_spent numeric; o_yday numeric; o_today numeric; o_recent numeric; o_first timestamptz; o_days numeric; o_per_day numeric;
 begin
   select * into c from public.ai_credits where id = 1;
   if not found then return null; end if;
   select coalesce(sum(cost), 0) into spent from public.ai_usage where c.set_at is not null and at > c.set_at and kind <> 'photo';
   select coalesce(sum(cost), 0) into yday from public.ai_usage where (at at time zone 'America/Chicago')::date = p_day - 1 and kind <> 'photo';
   select coalesce(sum(cost), 0) into today from public.ai_usage where (at at time zone 'America/Chicago')::date = p_day and kind <> 'photo';
+  select coalesce(sum(cost), 0) into claude_month from public.ai_usage
+    where kind <> 'photo' and date_trunc('month', at at time zone 'America/Chicago') = date_trunc('month', p_day::timestamp);
   select coalesce(sum(cost), 0), count(*) into photos_month, photos_n from public.ai_usage
     where kind = 'photo' and date_trunc('month', at at time zone 'America/Chicago') = date_trunc('month', p_day::timestamp);
   select coalesce(jsonb_object_agg(kind, n), '{}'::jsonb) into kinds
-    from (select kind, count(*) n from public.ai_usage where (at at time zone 'America/Chicago')::date = p_day - 1 and kind <> 'photo' group by kind) k;
+    from (select kind, count(*) n from public.ai_usage where (at at time zone 'America/Chicago')::date = p_day - 1 group by kind) k;
   -- Average per day over the last 14 days (or since the first AI call, if that's sooner).
   select min(at) into first_at from public.ai_usage where at > now() - interval '14 days' and kind <> 'photo';
   select coalesce(sum(cost), 0) into recent from public.ai_usage where at > now() - interval '14 days' and kind <> 'photo';
   days := case when first_at is null then 0 else greatest(1, least(14, ceil(extract(epoch from now() - first_at) / 86400))) end;
   per_day := case when days > 0 then recent / days else 0 end;
+  -- OpenAI (recipe pictures), the same way (Lee, Dec 15).
+  select coalesce(sum(cost), 0) into o_spent from public.ai_usage where c.openai_set_at is not null and at > c.openai_set_at and kind = 'photo';
+  select coalesce(sum(cost), 0) into o_yday from public.ai_usage where (at at time zone 'America/Chicago')::date = p_day - 1 and kind = 'photo';
+  select coalesce(sum(cost), 0) into o_today from public.ai_usage where (at at time zone 'America/Chicago')::date = p_day and kind = 'photo';
+  select min(at) into o_first from public.ai_usage where at > now() - interval '14 days' and kind = 'photo';
+  select coalesce(sum(cost), 0) into o_recent from public.ai_usage where at > now() - interval '14 days' and kind = 'photo';
+  o_days := case when o_first is null then 0 else greatest(1, least(14, ceil(extract(epoch from now() - o_first) / 86400))) end;
+  o_per_day := case when o_days > 0 then o_recent / o_days else 0 end;
   return jsonb_build_object(
     'balance', case when c.balance is null then null else round(c.balance - spent, 2) end,
     'set_at', c.set_at, 'low_at', c.low_at,
     'yesterday', round(yday, 2), 'today', round(today, 2), 'per_day', round(per_day, 3),
     'kinds', kinds, 'photos_month', round(photos_month, 2), 'photos_count', photos_n,
-    'days_left', case when c.balance is null or per_day <= 0 then null else floor(greatest(c.balance - spent, 0) / per_day) end);
+    'days_left', case when c.balance is null or per_day <= 0 then null else floor(greatest(c.balance - spent, 0) / per_day) end,
+    'claude_month', round(claude_month, 2),
+    'openai_balance', case when c.openai_balance is null then null else round(c.openai_balance - o_spent, 2) end,
+    'openai_set_at', c.openai_set_at, 'openai_low_at', c.openai_low_at,
+    'topup', c.topup_amount, 'openai_topup', c.openai_topup_amount,
+    'openai_yesterday', round(o_yday, 2), 'openai_today', round(o_today, 2), 'openai_per_day', round(o_per_day, 3),
+    'openai_days_left', case when c.openai_balance is null or o_per_day <= 0 then null else floor(greatest(c.openai_balance - o_spent, 0) / o_per_day) end);
 end;
 $$;
 
@@ -1347,7 +1377,7 @@ declare cur numeric;
 begin
   if not public.bp_credits_ok(p_key) or p_amount is null or p_amount < 0 or p_amount > 100000 then return null; end if;
   if p_add then
-    cur := coalesce((public.bp_credits_numbers(p_day)->>'balance')::numeric, 0);
+    cur := greatest(coalesce((public.bp_credits_numbers(p_day)->>'balance')::numeric, 0), 0);
     update public.ai_credits set balance = cur + p_amount, set_at = now() where id = 1;
   else
     update public.ai_credits set balance = p_amount, set_at = now() where id = 1;
@@ -1363,6 +1393,43 @@ as $$
 begin
   if not public.bp_credits_ok(p_key) or p_low is null or p_low < 0 or p_low > 10000 then return false; end if;
   update public.ai_credits set low_at = p_low where id = 1;
+  return true;
+end;
+$$;
+
+-- Either company's balance (Lee, Dec 15): "the Billing page says $X" (add = false) or "I added $X" (add = true),
+-- and the amount to warn below. p_company: 'claude' or 'openai'.
+create or replace function public.bp_credits_set_for(p_key text, p_company text, p_amount numeric, p_add boolean, p_day date)
+returns jsonb
+language plpgsql security definer set search_path = ''
+as $$
+declare cur numeric;
+begin
+  if not public.bp_credits_ok(p_key) or p_company not in ('claude', 'openai')
+    or p_amount is null or p_amount < 0 or p_amount > 100000 then return null; end if;
+  if p_company = 'claude' then
+    cur := case when p_add then greatest(coalesce((public.bp_credits_numbers(p_day)->>'balance')::numeric, 0), 0) else 0 end; -- an estimate below $0 counts as $0
+    update public.ai_credits set balance = cur + p_amount, set_at = now() where id = 1;
+  else
+    cur := case when p_add then greatest(coalesce((public.bp_credits_numbers(p_day)->>'openai_balance')::numeric, 0), 0) else 0 end;
+    update public.ai_credits set openai_balance = cur + p_amount, openai_set_at = now() where id = 1;
+  end if;
+  return public.bp_credits_numbers(p_day);
+end;
+$$;
+
+create or replace function public.bp_credits_low_for(p_key text, p_company text, p_low numeric, p_topup numeric)
+returns boolean
+language plpgsql security definer set search_path = ''
+as $$
+begin
+  if not public.bp_credits_ok(p_key) or p_company not in ('claude', 'openai')
+    or (p_low is not null and (p_low < 0 or p_low > 10000)) or (p_topup is not null and (p_topup < 5 or p_topup > 10000)) then return false; end if;
+  if p_company = 'claude' then
+    update public.ai_credits set low_at = coalesce(p_low, low_at), topup_amount = coalesce(p_topup, topup_amount) where id = 1;
+  else
+    update public.ai_credits set openai_low_at = coalesce(p_low, openai_low_at), openai_topup_amount = coalesce(p_topup, openai_topup_amount) where id = 1;
+  end if;
   return true;
 end;
 $$;
@@ -1428,6 +1495,8 @@ revoke all on function public.bp_credits_drop(text[]) from public, anon, authent
 revoke all on function public.bp_credits_status(text, date, text) from public;
 revoke all on function public.bp_credits_set(text, numeric, boolean, date) from public;
 revoke all on function public.bp_credits_low(text, numeric) from public;
+revoke all on function public.bp_credits_set_for(text, text, numeric, boolean, date) from public;
+revoke all on function public.bp_credits_low_for(text, text, numeric, numeric) from public;
 revoke all on function public.bp_credits_sub(text, text, text, text, boolean) from public;
 grant execute on function public.bp_ai_log(text, text, integer, integer, integer, integer, numeric) to service_role;
 grant execute on function public.bp_credits_daily(date) to service_role;
@@ -1436,6 +1505,8 @@ grant execute on function public.bp_credits_drop(text[]) to service_role;
 grant execute on function public.bp_credits_status(text, date, text) to anon, authenticated;
 grant execute on function public.bp_credits_set(text, numeric, boolean, date) to anon, authenticated;
 grant execute on function public.bp_credits_low(text, numeric) to anon, authenticated;
+grant execute on function public.bp_credits_set_for(text, text, numeric, boolean, date) to anon, authenticated;
+grant execute on function public.bp_credits_low_for(text, text, numeric, numeric) to anon, authenticated;
 grant execute on function public.bp_credits_sub(text, text, text, text, boolean) to anon, authenticated;
 -- The private key's hash is put into ai_credits by hand (SUPABASE-STEPS), never in this file.
 

@@ -631,7 +631,7 @@ async function sendToAll(subs, msg, req, drop = 'bp_push_drop') {
 // Prices in US dollars per million tokens: [input, output, cache read, cache write (5 min)].
 // Claude Sonnet 5.5 (the model used): $2 / $10, platform.claude.com/docs/en/about-claude/pricing (checked Dec 14, 2026).
 export const AI_PRICES = {
-  'claude-sonnet': [2, 10, 0.1, 2.5],
+  'claude-sonnet': [2, 10, 0.2, 2.5], // cache reads are a tenth of the input price (was 0.1 by mistake, Dec 15)
   'claude-opus': [5, 25, 0.5, 6.25],
   'claude-haiku': [1, 5, 0.1, 1.25],
 }
@@ -654,26 +654,38 @@ async function logAi(kind, data) {
   }
 }
 const AI_KIND_WORDS = { scan: ['label scan', 'label scans'], recipes: ['recipe batch', 'recipe batches'], diet: ['diet note', 'diet notes'],
-  review: ['medicine check', 'medicine checks'], facts: ['nutrition check', 'nutrition checks'] }
+  review: ['medicine check', 'medicine checks'], facts: ['nutrition check', 'nutrition checks'], photo: ['recipe picture', 'recipe pictures'] }
 const money = (x) => `$${(Math.max(0, Number(x) || 0)).toFixed(2)}`
-/** The morning notice. n = bp_credits_numbers. */
+/**
+ * The morning notice. n = bp_credits_numbers. Claude and OpenAI each have an estimated balance (Lee, Dec 15); when
+ * one is low it asks him to approve a top-up (the card's Approve button opens that Billing page; nothing is bought
+ * without him).
+ */
 export function creditsMessage(n, test = false) {
   if (!n) return null
-  const bal = n.balance == null ? null : Number(n.balance)
-  const low = bal != null && bal <= Number(n.low_at ?? 5)
+  const co = (name, bal, low, topup) => {
+    const left = bal == null ? null : Number(bal)
+    return { name, left, low: left != null && left <= Number(low), topup: Number(topup) || 0 }
+  }
+  const cl = co('Claude', n.balance, n.low_at ?? 5, n.topup ?? 20)
+  const oa = co('OpenAI', n.openai_balance, n.openai_low_at ?? 3, n.openai_topup ?? 10)
   const parts = Object.entries(n.kinds || {}).filter(([, c]) => c > 0)
     .map(([k, c]) => `${c} ${(AI_KIND_WORDS[k] || [k, k])[c === 1 ? 0 : 1]}`)
-  const used = `Used ${money(n.yesterday)} yesterday${parts.length ? ` (${parts.join(', ')})` : ''}.`
-  const pace = n.days_left != null ? ` At this pace, about ${n.days_left} ${n.days_left === 1 ? 'day' : 'days'} left.` : ''
-  if (bal == null) {
-    return { type: 'family', tag: 'bp-credits', url: './?credits=open', title: `${test ? 'Test: ' : ''}💳 AI credits: balance not set yet`,
-      body: `${used} Type your balance from the Billing page in BP Diary → Me → AI credits.` }
+  const used = `Used ${money((Number(n.yesterday) || 0) + (Number(n.openai_yesterday) || 0))} yesterday${parts.length ? ` (${parts.join(', ')})` : ''}.`
+  const lows = [cl, oa].filter((x) => x.low)
+  const unset = [cl, oa].filter((x) => x.left == null)
+  const t = test ? 'Test: ' : ''
+  const base = { type: 'family', tag: 'bp-credits', url: './?credits=open' }
+  if (lows.length) {
+    const title = lows.length === 2 ? `${t}⚠️ Approve AI credits: Claude and OpenAI are low`
+      : `${t}⚠️ Approve AI credits: ${lows[0].name} about ${money(lows[0].left)} left`
+    const ask = lows.map((x) => `${money(x.topup)} for ${x.name}`).join(' and ')
+    return { ...base, title, body: `Tap to approve adding ${ask}. ${used}` }
   }
-  return {
-    type: 'family', tag: 'bp-credits', url: './?credits=open',
-    title: `${test ? 'Test: ' : ''}${low ? '⚠️ AI credits low' : '💳 AI credits'}: about ${bal < 0 ? '$0.00' : money(bal)} left`,
-    body: `${used}${pace}${low ? ' Time to buy more at platform.claude.com.' : ''}`.trim(),
-  }
+  const known = [cl, oa].filter((x) => x.left != null).map((x) => `${x.name} ${money(x.left)}`)
+  const title = known.length ? `${t}💳 AI credits: ${known.join(' · ')} left` : `${t}💳 AI credits: balances not set yet`
+  const more = unset.length ? ` Type your ${unset.map((x) => x.name).join(' and ')} balance in BP Diary → Me → AI credits.` : ''
+  return { ...base, title, body: `${used}${more}` }
 }
 async function sendCredits(req, test, key) {
   const day = chicagoNow().toISOString().slice(0, 10)

@@ -59,6 +59,7 @@ import MyMeds from './components/MyMeds.jsx'
 import { sendFamilyInvite } from './lib/share.js'
 import { syncAvailable } from './lib/supabase.js'
 import AiCredits from './components/AiCredits.jsx'
+import { readCreditsKey, readPending } from './lib/credits.js'
 import SharedRecipe from './components/SharedRecipe.jsx'
 import { SHARED_EVENT, addSharedRecipe, sharedRecipeId, stashIncoming, takeIncoming } from './lib/sharedRecipe.js'
 import { isStandaloneApp } from './lib/share.js'
@@ -323,9 +324,12 @@ function Diary({ profile, theme, onProfiles, onStopFollowing, onFollowed }) {
   }, [verseAsked, latest.evening]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Opened from the morning AI credits notification (Lee, Dec 14)? Open Me with the AI credits card open.
+  // Also when a top-up he approved is waiting for "Did it go through?" (Lee, Dec 15), in case the phone closed the app
+  // while he was on the Billing page.
   useEffect(() => {
-    if (new URLSearchParams(location.search).get('credits') !== 'open') return
-    history.replaceState(null, '', location.pathname)
+    const fromNotice = new URLSearchParams(location.search).get('credits') === 'open'
+    if (!fromNotice && !(readCreditsKey() && readPending())) return
+    if (fromNotice) history.replaceState(null, '', location.pathname)
     try { localStorage.setItem('bpdiary.fold.me-credits', '1') } catch { /* private mode */ }
     setTab('me')
   }, [])
