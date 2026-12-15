@@ -193,7 +193,7 @@ function Diary({ profile, theme, onProfiles, onStopFollowing, onFollowed }) {
   } })
   // Older recipes get their Nutrition Facts filled in, in the background.
   useFactsBackfill({ settings, setSettings, creds: fam.scanCreds, readOnly })
-  usePhotoBackfill({ settings, setSettings, readOnly, creds: fam.scanCreds })
+  usePhotoBackfill({ settings, setSettings, readOnly, creds: readOnly ? (fam.sync?.code ? { code: fam.sync.code } : null) : fam.scanCreds })
 
   // Once, after the two-readings update: tell family phones that alerts now come as one update
   // with the average. Tried again on later visits until the server confirms it went out.

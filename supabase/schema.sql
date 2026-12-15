@@ -1461,8 +1461,13 @@ declare
   fid uuid;
   me text;
 begin
-  if p_code is not null then
+  if p_code is not null and p_owner_key is not null then
     fid := public.bp_owner_family(p_code, p_owner_key);
+    if fid is null then return 'not_allowed'; end if;
+    me := fid::text;
+  elsif p_code is not null then
+    -- A family member's device viewing her Meals (Lee, Dec 14); counts toward the same family's daily limit.
+    fid := (select f.id from public.families f where f.share_code_hash = public.bp_hash(p_code));
     if fid is null then return 'not_allowed'; end if;
     me := fid::text;
   elsif p_device_key is not null and length(p_device_key) between 20 and 80 then

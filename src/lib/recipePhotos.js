@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { STARTER_RECIPES, callServer, cleanPhotos, recipesOf, whoOf } from './recipes.js'
+import { normCode } from './sync.js'
 import { supabaseUrl } from './supabase.js'
 
 /** Photos by recipe id: { src, ai: true } (made by AI for this dish), { src, page } (public-domain example) or false. */
@@ -39,17 +40,19 @@ async function examplePhoto(r) {
  * Gives every recipe a picture, in the background, up to 24 each time the app opens (Lee, Dec 14):
  * a menu-style picture made by AI for that dish (saved once on the server, so family devices and later opens
  * get it free), or, if that can't be made right now, a public-domain example photo like before.
- * Family devices get the pictures through her shared Meals.
+ * Family devices viewing her Meals make any that are still missing too (Lee, Dec 14); each dish's picture is made
+ * once on the server, so whichever device asks first, everyone else gets it free.
  */
 export function usePhotoBackfill({ settings, setSettings, readOnly, creds }) {
   const busy = useRef(false)
   const runs = useRef(0)
   const aiOff = useRef(false) // the picture maker isn't set up or keeps failing: example photos only this session
-  const who = whoOf(creds)
-  const missing = readOnly ? [] : photosMissing(settings, !!who && !aiOff.current)
+  // Her device: her keys. A family device viewing her Meals: the family code (Lee, Dec 14), AI pictures only.
+  const who = readOnly ? (creds?.code ? { code: normCode(creds.code) } : null) : whoOf(creds)
+  const missing = readOnly && !who ? [] : photosMissing(settings, !!who && !aiOff.current).filter((r) => !readOnly || !aiOff.current)
   const key = missing.map((r) => r.id).join(',')
   useEffect(() => {
-    if (readOnly || !missing.length || busy.current || runs.current >= 3) return undefined
+    if (!missing.length || busy.current || runs.current >= 3) return undefined
     if (typeof navigator !== 'undefined' && navigator.onLine === false) return undefined
     const t = setTimeout(async () => {
       busy.current = true
@@ -70,7 +73,7 @@ export function usePhotoBackfill({ settings, setSettings, readOnly, creds }) {
               if (/set up|too many|busy|own diary/i.test(e.message || '') || failures >= 3) aiOff.current = true
             }
           }
-          if (r.id in had) continue // keep the example photo it already has
+          if (readOnly || r.id in had) continue // keep the example photo it already has; family devices only add AI pictures
           try { found[r.id] = await examplePhoto(r) } catch { queue.length = 0 /* offline: try again on the next open */ }
         }
       }

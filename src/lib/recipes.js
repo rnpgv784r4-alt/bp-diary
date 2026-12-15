@@ -354,6 +354,13 @@ export function mealsShareOf(settings) {
   }
 }
 /** Family phones: put her shared Meals choices into the followed profile (cleaned again here). */
+/** Her shared pictures win, except an AI picture is never replaced by an example photo or nothing
+ *  (a family device may have made it first, Lee, Dec 14). */
+export function mergePhotos(mine, hers) {
+  const out = { ...hers }
+  for (const [id, p] of Object.entries(mine)) if (p?.ai && !out[id]?.ai) out[id] = p
+  return out
+}
 export function applySharedMeals(cur, m) {
   return {
     ...cur,
@@ -363,7 +370,7 @@ export function applySharedMeals(cur, m) {
     favRecipes: (Array.isArray(m.favRecipes) ? m.favRecipes : []).filter((x) => typeof x === 'string').map((x) => plain(x, 60)).slice(0, 40),
     recipes: (Array.isArray(m.recipes) ? m.recipes : []).slice(0, 80).map((r) => cleanRecipe(r, { ...(r?.week ? { week: plain(r.week, 10) } : {}), ...(r?.basis ? { basis: r.basis } : {}) })),
     weekPlan: (Array.isArray(m.weekPlan) ? m.weekPlan : []).filter((x) => typeof x === 'string').slice(0, 20),
-    recipePhotos: cleanPhotos(m.recipePhotos),
+    recipePhotos: mergePhotos(cleanPhotos(cur.recipePhotos), cleanPhotos(m.recipePhotos)),
     medReview: { flagged: m.flagged && typeof m.flagged === 'object' && !Array.isArray(m.flagged) ? Object.fromEntries(Object.entries(m.flagged).slice(0, 100).map(([k, v]) => [plain(k, 80), plain(v, 160)])) : {} },
     store: m.store?.name ? { id: 'shared', name: plain(m.store.name, 60), address: plain(m.store.address || '', 100) } : null,
   }

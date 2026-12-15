@@ -14,7 +14,7 @@
 //   { action: 'scan', code, ownerKey, image }          → { ok, fields, unreadable, isLabel }
 //   { action: 'scan', deviceKey, image }               → same, for a phone without family sharing (20 a day)
 //        (reads a pill bottle photo; needs the ANTHROPIC_API_KEY secret, 40 scans a day)
-//   { action: 'photo_ai', code+ownerKey | deviceKey, title, ingredients } → { ok, photo: { src } }  (OpenAI picture,
+//   { action: 'photo_ai', code+ownerKey | code (family member) | deviceKey, title, ingredients } → { ok, photo: { src } }  (OpenAI picture,
 //        saved once in Storage bucket recipe-photos; needs the OPENAI_API_KEY secret)
 //   { action: 'credits_daily' }                          → morning AI-credits notice (Supabase Cron, from 7 AM Chicago)
 //   { action: 'credits_test', key }                      → the same notice now, to the credits devices
@@ -1248,9 +1248,11 @@ export function photoCost(usage) {
 async function handlePhotoAi(body) {
   const { code, ownerKey, deviceKey } = body
   const family = typeof code === 'string' && typeof ownerKey === 'string' && code.length <= 40 && ownerKey.length <= 80
-  const device = !family && typeof deviceKey === 'string' && deviceKey.length >= 20 && deviceKey.length <= 80
+  // A family member's device viewing her Meals (Lee, Dec 14): the family code alone, no owner key.
+  const follower = !family && typeof code === 'string' && code.length >= 6 && code.length <= 40 && ownerKey == null
+  const device = !family && !follower && typeof deviceKey === 'string' && deviceKey.length >= 20 && deviceKey.length <= 80
   const title = clipWord(body?.title, 80)
-  if ((!family && !device) || title.length < 3) return reply(400, { error: 'bad request' })
+  if ((!family && !follower && !device) || title.length < 3) return reply(400, { error: 'bad request' })
   const apiKey = (Deno.env.get('OPENAI_API_KEY') || '').trim()
   if (!apiKey) return reply(503, { error: 'not_configured' })
   const model = (Deno.env.get('PHOTO_MODEL') || PHOTO_MODEL_DEFAULT).trim()
@@ -1263,7 +1265,7 @@ async function handlePhotoAi(body) {
     const head = await fetch(publicUrl, { method: 'HEAD', signal: AbortSignal.timeout(8_000) })
     if (head.ok) return reply(200, { ok: true, photo: { src: publicUrl, ai: true } })
   } catch { /* make it */ }
-  const gate = await rpc('bp_photo_gate', { p_code: family ? code : null, p_owner_key: family ? ownerKey : null, p_device_key: device ? deviceKey : null })
+  const gate = await rpc('bp_photo_gate', { p_code: family || follower ? code : null, p_owner_key: family ? ownerKey : null, p_device_key: device ? deviceKey : null })
   if (gate === 'not_allowed') return reply(403, { error: 'not_allowed' })
   if (gate === 'limit') return reply(429, { error: 'limit' })
   if (gate === 'busy') return reply(429, { error: 'busy' })
