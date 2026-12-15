@@ -74,7 +74,7 @@ export async function coverPhoto(dataUrl, boxes = [], strokes = []) {
 const MESSAGES = {
   not_configured: 'The label reader isn’t set up yet. You can type the medicine in instead.',
   limit: 'That’s a lot of scans today. Please type this one in, or try again tomorrow.',
-  not_allowed: 'The label reader couldn’t check this phone. Try again, or type the medicine in.',
+  not_allowed: 'The label reader couldn’t check this device. Try again, or type the medicine in.',
   busy: 'The label reader is very busy today. Please type this one in, or try again tomorrow.',
   offline: 'Couldn’t reach the label reader. Check your internet connection and try again.',
   failed: 'The label reader had a problem. Try again, or type the medicine in.',

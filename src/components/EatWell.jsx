@@ -207,7 +207,7 @@ function HealthStep({ h, diet, creds, onSave }) {
       </fieldset>
 
       <p className="m-0 mt-4 text-base text-ink-soft">
-        Your answers stay on this phone. When new recipes are made, they’re sent without your name so the recipes fit.
+        Your answers stay on this device. When new recipes are made, they’re sent without your name so the recipes fit.
       </p>
       <div className="mt-5">
         <button type="button" className={btnPrimary}
@@ -275,7 +275,7 @@ function StoreStep({ h, store, onSave, onSkip, onBack }) {
     }
   }
   const nearMe = () => {
-    if (!navigator.geolocation) { setErr('This phone can’t share its location. Type your ZIP code instead.'); return }
+    if (!navigator.geolocation) { setErr('This device can’t share its location. Type your ZIP code instead.'); return }
     setErr('')
     setBusy('Finding where you are…')
     navigator.geolocation.getCurrentPosition(

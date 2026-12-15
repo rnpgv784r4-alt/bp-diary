@@ -44,7 +44,7 @@ async function phoneSubscription() {
   if (!pushSupported()) {
     throw fail(isIos() && !isStandalone()
       ? 'On iPhone, open the app from your Home Screen first, then try again.'
-      : 'This phone or browser can’t show notifications.')
+      : 'This device or browser can’t show notifications.')
   }
   const permission = await Notification.requestPermission()
   if (permission !== 'granted') throw fail('Notifications are blocked. Allow them in Settings → Notifications → BP Diary.')

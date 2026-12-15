@@ -26,7 +26,7 @@ export default function Reminders({ settings, setSettings, toast, onClose }) {
       ? 'On iPhone, first add this app to your Home Screen (Share → Add to Home Screen), then open it from there to turn on notifications.'
       : 'This browser can’t show app notifications. Please use the Calendar alarms.'
   } else if (perm === 'denied') {
-    status = 'Notifications are blocked for this app. You can allow them in your phone’s Settings.'
+    status = 'Notifications are blocked for this app. You can allow them in your device’s Settings.'
   } else if (notifOn) status = '✓ Notifications are on.'
 
   async function toggleNotif(on) {
@@ -69,8 +69,8 @@ export default function Reminders({ settings, setSettings, toast, onClose }) {
       </div>
 
       <div className={`${card} mb-4`}>
-        <h2 className="mb-1 text-lg font-extrabold">1. Phone calendar alarms (most reliable)</h2>
-        <p>Adds two daily repeating reminders to your phone&rsquo;s Calendar. They ring every day, even when this app is closed.</p>
+        <h2 className="mb-1 text-lg font-extrabold">1. Device calendar alarms (most reliable)</h2>
+        <p>Adds two daily repeating reminders to your device&rsquo;s Calendar. They ring every day, even when this app is closed.</p>
         <button type="button" className={btnPrimary} onClick={calendar}>📅 Add Reminders to My Calendar</button>
         <p className="mb-0 mt-3 text-base text-ink-soft">
           Then tap <b>Add All</b> (iPhone) or open the file with your Calendar app. If you change the times later,
@@ -87,7 +87,7 @@ export default function Reminders({ settings, setSettings, toast, onClose }) {
         </label>
         {status && <p className="text-base text-ink-soft">{status}</p>}
         <p className="rounded-2xl border-2 border-due/50 bg-due-bg p-3 text-due-ink text-base">
-          These arrive when the app is open or was used recently. Your phone may delay them when the app is closed,
+          These arrive when the app is open or was used recently. Your device may delay them when the app is closed,
           so the <b>Calendar alarms</b> are your best everyday reminder.
         </p>
         <button type="button" className={btnSecondary} disabled={!supported || perm === 'denied'}

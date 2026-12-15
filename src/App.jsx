@@ -208,7 +208,7 @@ function Diary({ profile, theme, onProfiles, onStopFollowing, onFollowed }) {
 
   // If the phone refuses to save (storage full or blocked), say so clearly.
   useEffect(() => {
-    const warn = () => toast('Couldn’t save on this phone. Storage may be full. Please make a backup under Me.')
+    const warn = () => toast('Couldn’t save on this device. Storage may be full. Please make a backup under Me.')
     window.addEventListener('bpdiary:save-failed', warn)
     return () => window.removeEventListener('bpdiary:save-failed', warn)
   }, [toast])
@@ -693,8 +693,8 @@ export default function App() {
   const remove = (p, { switchAway = false } = {}) => {
     const who = profileName(p.id) || 'this person'
     const msg = p.kind === 'follow'
-      ? `Stop following ${who}? Their readings will be removed from this phone (they keep them on theirs).`
-      : `Remove ${who} and all of their readings from this phone? This can't be undone.`
+      ? `Stop following ${who}? Their readings will be removed from this device (they keep them on theirs).`
+      : `Remove ${who} and all of their readings from this device? This can't be undone.`
     if (!window.confirm(msg)) return
     if (p.kind === 'follow') {
       const fs = readJSON(keysFor(p.id).sync, {}) || {}

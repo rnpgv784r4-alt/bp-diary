@@ -128,7 +128,7 @@ export default function LiveCam({ active, onShot, onPick }) {
             {off && (
               <div className="absolute inset-0 flex items-center justify-center p-3" data-testid="live-cam-off">
                 <button type="button" className={`${btnSecondary} !w-auto px-5`} onClick={onPick}>
-                  <CameraIcon size={24} /> Use the phone&rsquo;s camera instead
+                  <CameraIcon size={24} /> Use the device&rsquo;s camera instead
                 </button>
               </div>
             )}

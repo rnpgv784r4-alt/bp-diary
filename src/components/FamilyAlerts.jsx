@@ -5,7 +5,7 @@ import { btnPrimary } from './ui.js'
 import WeeklySwitch from './WeeklySwitch.jsx'
 import Fold from './Fold.jsx'
 
-const STOPPED = (k) => `${k}.stopped` // set when this phone's notifications were found dead, so a closed card still says so
+const STOPPED = (k) => `${k}.stopped` // set when this device's notifications were found dead, so a closed card still says so
 
 /**
  * On a family member's phone: get a notification whenever they save or change a reading.
@@ -55,12 +55,12 @@ export default function FamilyAlerts({ code, storageKey, name, toast, folded = f
         : <h2 id="alerts-h" className="m-0 text-xl font-extrabold">{lead}</h2>}
       <p className="m-0 mt-1 text-lg text-ink-soft">
         {on
-          ? `This phone will buzz when ${who} saves or changes a reading.`
+          ? `This device will buzz when ${who} saves or changes a reading.`
           : 'A notification shows the numbers as soon as they’re saved, and again if they’re changed.'}
       </p>
       {stopped && !on && (
         <p role="status" className="m-0 mt-3 rounded-2xl bg-s1-bg p-3 font-bold text-s1-ink">
-          Notifications stopped working on this phone. Tap the button to turn them on again.
+          Notifications stopped working on this device. Tap the button to turn them on again.
         </p>
       )}
       {error && <p role="alert" className="m-0 mt-3 rounded-2xl bg-s2-bg p-3 font-bold text-s2-ink">{error}</p>}
@@ -81,12 +81,12 @@ export default function FamilyAlerts({ code, storageKey, name, toast, folded = f
             else if (r === 'gone' || r === 'missing') { setOn(false); setStopped(true) }
             else setError(r === 'limited' ? 'That’s enough tests for now. Try again in an hour.' : 'Couldn’t reach the server. Try again.')
           }}>
-          Send a test to this phone
+          Send a test to this device
         </button>
       )}
       {on && tested && (
         <div className="mt-2 rounded-2xl bg-sunk p-3">
-          <p className="m-0 text-base">Nothing showed up within a minute? Make a fresh start for this phone:</p>
+          <p className="m-0 text-base">Nothing showed up within a minute? Make a fresh start for this device:</p>
           <button type="button" disabled={busy}
             className={`${btnPrimary} mt-2 disabled:opacity-60`}
             onClick={async () => {
@@ -98,7 +98,7 @@ export default function FamilyAlerts({ code, storageKey, name, toast, folded = f
                 toast(r === 'sent' ? 'Notifications reset. A new test is on its way.' : 'Notifications reset')
               } catch (e) { setError(e.message || 'Something went wrong. Try again.') } finally { setBusy(false) }
             }}>
-            Reset notifications on this phone
+            Reset notifications on this device
           </button>
           <p className="m-0 mt-2 text-base text-ink-soft">Still nothing after that? Check Settings → Notifications → BP Diary, and any Focus mode.</p>
         </div>
@@ -108,8 +108,8 @@ export default function FamilyAlerts({ code, storageKey, name, toast, folded = f
   )
   if (folded) {
     const summary = stopped && !on
-      ? <span className="font-bold text-s1-ink">Stopped working on this phone. Tap to fix.</span>
-      : on ? 'On for this phone' : 'Off'
+      ? <span className="font-bold text-s1-ink">Stopped working on this device. Tap to fix.</span>
+      : on ? 'On for this device' : 'Off'
     return (
       <Fold id="me-alerts" headingId="alerts-h" title="Notifications" summary={summary} forceOpen={stopped && !on} className="">
         {body}

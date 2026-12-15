@@ -38,16 +38,16 @@ export default function OwnerAlerts({ fam, alertsKey, toast }) {
   return (
     <Fold id="me-owner-alerts" headingId="owner-alerts-h" title="Notifications" forceOpen={stopped && !on}
       summary={stopped && !on
-        ? <span className="font-bold text-s1-ink">Stopped working on this phone. Tap to fix.</span>
-        : on ? 'On for this phone' : 'Off'}>
+        ? <span className="font-bold text-s1-ink">Stopped working on this device. Tap to fix.</span>
+        : on ? 'On for this device' : 'Off'}>
       <div data-testid="owner-alerts" className="pt-4">
       <p className="m-0 text-lg text-ink-soft">
-        {on ? 'This phone is told when someone follows you, and gets your weekly report on Sundays.'
+        {on ? 'This device is told when someone follows you, and gets your weekly report on Sundays.'
           : 'Turn on to be told when someone follows you, and to get your weekly report on Sundays.'}
       </p>
       {stopped && !on && (
         <p role="status" className="m-0 mt-3 rounded-2xl bg-s1-bg p-3 font-bold text-s1-ink">
-          Notifications stopped working on this phone. Tap the button to turn them on again.
+          Notifications stopped working on this device. Tap the button to turn them on again.
         </p>
       )}
       {error && <p role="alert" className="m-0 mt-3 rounded-2xl bg-s2-bg p-3 font-bold text-s2-ink">{error}</p>}

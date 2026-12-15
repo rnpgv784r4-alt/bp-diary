@@ -16,7 +16,7 @@ class SafetyNet extends Component {
     return (
       <div style={{ padding: '2rem 1.25rem', fontFamily: 'system-ui, sans-serif', fontSize: 20, lineHeight: 1.45, color: '#2a2a2a', background: '#f7f3eb', minHeight: '100dvh' }}>
         <h1 style={{ fontSize: 28, margin: '0 0 .5rem' }}>Something went wrong</h1>
-        <p style={{ margin: '0 0 1rem' }}>Your readings are safe on this phone. Please tap Reload.</p>
+        <p style={{ margin: '0 0 1rem' }}>Your readings are safe on this device. Please tap Reload.</p>
         <button type="button" onClick={() => location.reload()}
           style={{ minHeight: 56, width: '100%', borderRadius: 16, border: 0, background: '#c46a4a', color: '#fff', fontSize: 22, fontWeight: 700 }}>Reload</button>
         <p style={{ margin: '1.5rem 0 .25rem', fontSize: 16, color: '#46413b' }}>For Lee (take a screenshot):</p>

@@ -22,7 +22,7 @@ export default function ShareCodeSheet({ code, toast, onClose }) {
         <CheckIcon size={22} /> Invite sent
       </p>
       <p className="mb-4 text-lg text-ink-soft">
-        Your phone needs one more tap to send the code. Send it to the same person:{' '}
+        Your device needs one more tap to send the code. Send it to the same person:{' '}
         <b className="whitespace-nowrap tracking-wider text-ink">{code}</b>
       </p>
       <button type="button" className={btnPrimary} onClick={send}>Send the code</button>

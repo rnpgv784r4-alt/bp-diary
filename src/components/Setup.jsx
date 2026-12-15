@@ -163,15 +163,15 @@ export default function Setup({ settings, setSettings, fam, theme, alertsKey, st
 
   let body
   if (at === 'welcome') body = (<>
-    <p className="m-0 text-base font-bold text-sage-ink">New phone · about 3 minutes</p>
+    <p className="m-0 text-base font-bold text-sage-ink">New device · about 3 minutes</p>
     <H>Welcome to My BP Diary</H>
     <p className="m-0 text-lg text-ink-soft">A few short questions, one at a time. You can skip any of them and change every answer later.</p>
     <WatchButton onClick={() => setVideo({ which: null })}>Watch a 6-minute overview first</WatchButton>
-    <p className="m-0 mt-1 text-xl font-extrabold">Who will use this phone?</p>
-    <Choice on={role === 'own'} title="I’m checking my own blood pressure" sub="This phone keeps your readings." onClick={() => setRole('own')} />
+    <p className="m-0 mt-1 text-xl font-extrabold">Who will use this device?</p>
+    <Choice on={role === 'own'} title="I’m checking my own blood pressure" sub="This device keeps your readings." onClick={() => setRole('own')} />
     {onFollowed && <Choice on={role === 'follow'} title="I’m following a family member" sub="See their readings and get notified." onClick={() => setRole('follow')} />}
     <Where img="who" onZoom={setZoom} path={<>Tap your name at the top, then <b>Who’s checking?</b></>} note="Switch between your diary and family you follow there." />
-    <p className="m-0 text-center text-base text-ink-soft">🔒 Your name and readings stay private on this phone unless you turn on family sharing.</p>
+    <p className="m-0 text-center text-base text-ink-soft">🔒 Your name and readings stay private on this device unless you turn on family sharing.</p>
     {nextBtn('Let’s begin', () => setAt(role === 'own' ? steps[0] : 'fname'))}
   </>)
   else if (at === 'name' || at === 'fname') body = (<>
@@ -192,7 +192,7 @@ export default function Setup({ settings, setSettings, fam, theme, alertsKey, st
     </label>
     <Err>{err}</Err>
     <p className="m-0 text-lg text-ink-soft">No code yet? Ask them to open <b>Me</b>, then <b>Family sharing</b>, and tap <b>Share the code</b>.</p>
-    <Why>The code links this phone to their diary. You can see their readings, doctors and medicines, but not change them.</Why>
+    <Why>The code links this device to their diary. You can see their readings, doctors and medicines, but not change them.</Why>
     <Where img="who" onZoom={setZoom} path={<>Tap the name at the top, then <b>Who’s checking?</b></>} note="Follow more family, or switch back to your own diary there." />
     <div className="mt-auto space-y-1 pt-2">
       <button type="button" className={btnPrimary} disabled={busy} onClick={follow}>{busy ? 'Checking…' : 'Follow'}</button>
@@ -227,7 +227,7 @@ export default function Setup({ settings, setSettings, fam, theme, alertsKey, st
       <label className="flex flex-1 flex-col gap-1.5 text-lg font-extrabold">Evening<input type="time" className={field} value={pm} onChange={(e) => setPm(e.target.value)} /></label>
     </div>
     <Why>Checking at the same times every day makes it easier to see how you’re really doing.</Why>
-    <Where img="reminders" onZoom={setZoom} path={<><b>Me</b> tab, then <b>Reminders</b></>} note="Tap Set Reminder Times & Calendar Alarms there to add alarms to your phone’s calendar." />
+    <Where img="reminders" onZoom={setZoom} path={<><b>Me</b> tab, then <b>Reminders</b></>} note="Tap Set Reminder Times & Calendar Alarms there to add alarms to your device’s calendar." />
     {nextBtn()}
   </>)
   else if (at === 'doctors') body = (<>
@@ -271,10 +271,10 @@ export default function Setup({ settings, setSettings, fam, theme, alertsKey, st
     {nextBtn(busy ? 'Turning on…' : 'Next')}
   </>)
   else if (at === 'notify') body = (<>
-    {progress}<H>Can we send notifications to this phone?</H>
-    {fam.sharing ? <p className="m-0 text-lg text-ink-soft">Your phone will ask next. Tap <b>Allow</b>.</p>
+    {progress}<H>Can we send notifications to this device?</H>
+    {fam.sharing ? <p className="m-0 text-lg text-ink-soft">Your device will ask next. Tap <b>Allow</b>.</p>
       : <p className="m-0 rounded-2xl bg-sunk p-4 text-lg">These notifications come with family sharing, which is off. You can turn both on later on the <b>Me</b> tab.</p>}
-    {notify === true && <p role="status" className="m-0 rounded-2xl bg-ok-bg p-4 text-lg font-bold text-ok-ink">✓ Notifications are on for this phone.</p>}
+    {notify === true && <p role="status" className="m-0 rounded-2xl bg-ok-bg p-4 text-lg font-bold text-ok-ink">✓ Notifications are on for this device.</p>}
     <Err>{err}</Err>
     <Why>So you hear when someone starts following you, and get your weekly report every Sunday morning.</Why>
     <Where img={null} onZoom={setZoom} path={<><b>Me</b> tab, then <b>Notifications</b></>} note="This card shows on Me once family sharing is on." />
@@ -341,13 +341,13 @@ export function FollowerSetup({ name, children, onDone }) {
       <main className="mx-auto flex min-h-full max-w-xl flex-col gap-4 px-5 py-6 animate-reveal motion-reduce:animate-none">
         <p className="m-0 text-base font-bold text-sage-ink">Last question</p>
         <h1 id="fsetup-h" className="m-0 text-[1.75rem] font-extrabold leading-tight">Get notified when {name || 'they'} logs a reading?</h1>
-        <Why>So your phone buzzes as soon as {name || 'they'} saves a reading, and you get the weekly report every Sunday morning.</Why>
+        <Why>So your device buzzes as soon as {name || 'they'} saves a reading, and you get the weekly report every Sunday morning.</Why>
         {children}
         <div className="flex items-start gap-3.5 rounded-2xl border-2 border-line bg-card p-3">
           <div>
             <p className="m-0 text-base font-extrabold text-brand-ink">Find it later</p>
             <p className="m-0 mt-1 text-lg font-bold"><b>Me</b> tab, then <b>Notifications</b></p>
-            <p className="m-0 mt-1 text-base text-ink-soft">Not working later? Tap Send a test to this phone, then Reset notifications on this phone.</p>
+            <p className="m-0 mt-1 text-base text-ink-soft">Not working later? Tap Send a test to this device, then Reset notifications on this device.</p>
           </div>
         </div>
         <div className="mt-auto space-y-1 pt-2">

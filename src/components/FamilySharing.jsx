@@ -60,7 +60,7 @@ export default function FamilySharing({ fam, name, toast, onStopFollowing, alert
     return (
       <Shell folded={folded} summary={`Viewing ${name ? `${name}’s` : 'a family member’s'} readings`}>
         <p className="mb-3 text-base text-ink-soft">
-          You&rsquo;re viewing {name ? `${name}’s` : 'a family member’s'} readings. View only: readings can only be added on their phone.
+          You&rsquo;re viewing {name ? `${name}’s` : 'a family member’s'} readings. View only: readings can only be added on their device.
         </p>
         <SyncBadge status={fam.status} className="mb-3" />
         {fam.status.state === 'invalid' && (
@@ -87,7 +87,7 @@ export default function FamilySharing({ fam, name, toast, onStopFollowing, alert
     return (
       <Shell folded={folded} summary="Off">
         <p className="mb-4 text-base text-ink-soft">
-          Let people you trust see your readings and your doctors&rsquo; names and phone numbers on their own phone. They can look, but can&rsquo;t change anything.
+          Let people you trust see your readings and your doctors&rsquo; names and phone numbers on their own device. They can look, but can&rsquo;t change anything.
         </p>
         {error && <p role="alert" className="mb-3 rounded-2xl bg-s2-bg p-3 font-bold text-s2-ink">{error}</p>}
         <button type="button" className={btnPrimary} disabled={busy} onClick={() => run(fam.enable, 'Family sharing is on')}>
@@ -131,7 +131,7 @@ export default function FamilySharing({ fam, name, toast, onStopFollowing, alert
           Make a new code
         </button>
         <button type="button" className={btnSecondary} disabled={busy}
-          onClick={() => window.confirm('Stop sharing? Your readings will be removed from the family copy. They stay on this phone.') &&
+          onClick={() => window.confirm('Stop sharing? Your readings will be removed from the family copy. They stay on this device.') &&
             run(fam.disable, 'Family sharing is off')}>
           Stop sharing
         </button>

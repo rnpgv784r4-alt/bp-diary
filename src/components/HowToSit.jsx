@@ -25,7 +25,7 @@ export const STEPS = [
   'Let your elbow bend naturally. Keep your arm relaxed.',
   'Lay your hand palm up with your fingers relaxed. Don’t make a fist.',
   'Put the cuff on bare skin, with its bottom edge just above the bend of your elbow.',
-  'Stay still. Don’t talk or use your phone.',
+  'Stay still. Don’t talk or use your device.',
 ]
 
 // Where each step sits on the picture (picture is 1374 × 1145).

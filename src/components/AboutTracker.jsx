@@ -71,7 +71,7 @@ export default function AboutTracker({ settings, onClose, inline = false }) {
       <div className={`${card} mb-4 max-[360px]:p-4`}>
         <h2 className="m-0 mb-2 text-xl font-extrabold">Your privacy</h2>
         <p className="m-0 text-lg">
-          Readings are saved on this phone. Nothing leaves it unless you turn on family sharing under Me,
+          Readings are saved on this device. Nothing leaves it unless you turn on family sharing under Me,
           and then only people with your family code can see your readings.
         </p>
       </div>

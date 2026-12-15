@@ -37,9 +37,9 @@ export default function WhoIsCheckingModal({ profiles, currentId, onSwitch, onAd
           </div>
         ) : (
         <>
-        <p className="mb-4 text-base text-ink-soft">Each person&rsquo;s readings are kept separate on this phone.</p>
+        <p className="mb-4 text-base text-ink-soft">Each person&rsquo;s readings are kept separate on this device.</p>
 
-        <ProfileGroup title="Profiles on this phone" list={profiles.filter((p) => p.kind !== 'follow')}
+        <ProfileGroup title="Profiles on this device" list={profiles.filter((p) => p.kind !== 'follow')}
           currentId={currentId} onSwitch={onSwitch} onRemove={onRemove} canRemove={profiles.length > 1} />
         {profiles.some((p) => p.kind === 'follow') && (
           <ProfileGroup title="Family members shared with me" list={profiles.filter((p) => p.kind === 'follow')}
@@ -48,7 +48,7 @@ export default function WhoIsCheckingModal({ profiles, currentId, onSwitch, onAd
 
         <div className="space-y-3">
           <button type="button" onClick={onAdd} className={btnPrimary}>
-            <PlusIcon size={22} /> Add a person on this phone
+            <PlusIcon size={22} /> Add a person on this device
           </button>
           {canFollow && (
             <button type="button" onClick={() => setFollowing(true)} className={btnSecondary}>

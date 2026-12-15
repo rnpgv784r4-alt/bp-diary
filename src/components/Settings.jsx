@@ -46,7 +46,7 @@ export default function Settings({ settings, setSettings, readings, setReadings,
     if (!file) return
     try {
       const b = await readBackupFile(file)
-      if (!window.confirm(`Restore ${b.readings.length} readings from this backup? Readings already on this phone are kept.`)) return
+      if (!window.confirm(`Restore ${b.readings.length} readings from this backup? Readings already on this device are kept.`)) return
       setReadings((cur) => mergeReadings(cur, b.readings))
       if (b.settings) setSettings((s) => mergeSettings({ ...b.settings, ...pick(s) }))
       setFavorites((f) => [...new Set([...f, ...b.favorites])])
@@ -169,8 +169,8 @@ export default function Settings({ settings, setSettings, readings, setReadings,
       <div className={`${card} mb-5`}>
         <h2 className="mb-1 text-lg font-extrabold">💾 Backup / Restore Data</h2>
         <p className="text-base">
-          Your readings are stored only on this phone. Save a backup file now and then, and keep it in Files,
-          iCloud Drive, Google Drive or email it to yourself. You can restore it on a new phone.
+          Your readings are stored only on this device. Save a backup file now and then, and keep it in Files,
+          iCloud Drive, Google Drive or email it to yourself. You can restore it on a new device.
         </p>
         <div className="space-y-3">
           <button type="button" className={btnPrimary} onClick={() => { downloadBackup({ readings, settings, favorites }); toast('Backup saved') }}>
@@ -179,7 +179,7 @@ export default function Settings({ settings, setSettings, readings, setReadings,
           <button type="button" className={btnSecondary} onClick={() => fileRef.current?.click()}>⬆️ Restore from Backup</button>
           <input ref={fileRef} type="file" accept="application/json,.json" className="hidden" onChange={restore} />
         </div>
-        <p className="mb-0 mt-3 text-base text-ink-soft">{readings.length} readings saved on this phone.</p>
+        <p className="mb-0 mt-3 text-base text-ink-soft">{readings.length} readings saved on this device.</p>
       </div>
       <p className="mb-0 text-center text-base text-ink-soft" data-testid="app-version">App version {APP_VERSION}</p>
     </section>

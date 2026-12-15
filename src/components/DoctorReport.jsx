@@ -193,7 +193,7 @@ export default function DoctorReport({ readings, settings, toast, doctorsSlot, j
       <details ref={helpRef} className="mt-5 rounded-2xl border-2 border-line bg-card p-4 text-base">
         <summary className="cursor-pointer font-extrabold">How to send it through MyChart</summary>
         <ol className="mb-0 mt-2 list-decimal space-y-1 pl-6">
-          <li>Tap <b>Download PDF</b> above. It saves to your phone&rsquo;s Files or Downloads.</li>
+          <li>Tap <b>Download PDF</b> above. It saves to your device&rsquo;s Files or Downloads.</li>
           <li>Open the MyChart app and start a new <b>Message</b> to your doctor&rsquo;s office.</li>
           <li>Tap <b>Attach</b> (📎), choose <b>Files</b> or <b>Browse</b>, and pick the BP-Log PDF.</li>
           <li>Optional: tap <b>Copy Summary</b> here and paste it into the message.</li>

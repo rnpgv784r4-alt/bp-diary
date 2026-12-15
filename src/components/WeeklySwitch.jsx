@@ -37,8 +37,8 @@ export default function WeeklySwitch({ code, ownerKey, name, toast }) {
       {ownerKey && on && (
         <button type="button" disabled={busy}
           className="mt-1 min-h-11 text-base font-bold text-brand-ink underline underline-offset-4 disabled:opacity-60"
-          onClick={() => run(async () => { const n = await sendWeeklyTest(ownerKey); toast?.(n ? 'Test sent to your phone' : 'No phone to send to yet') })}>
-          Send a test to my phone
+          onClick={() => run(async () => { const n = await sendWeeklyTest(ownerKey); toast?.(n ? 'Test sent to your device' : 'No device to send to yet') })}>
+          Send a test to my device
         </button>
       )}
       {error && <p role="alert" className="m-0 mt-2 rounded-2xl bg-s2-bg p-3 font-bold text-s2-ink">{error}</p>}

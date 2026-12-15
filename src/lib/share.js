@@ -33,7 +33,7 @@ export async function shareApp() {
   const url = appUrl()
   const payload = {
     title: 'My BP Diary',
-    text: 'I use this simple app to keep track of my blood pressure. It’s free and private: your readings stay on your own phone. Give it a try!',
+    text: 'I use this simple app to keep track of my blood pressure. It’s free and private: your readings stay on your own device. Give it a try!',
     url,
   }
   if (navigator.share) {

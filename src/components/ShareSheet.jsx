@@ -19,7 +19,7 @@ export default function ShareSheet({ onClose, onDoctor, onFamily, onApp, familyA
       <div className="space-y-2">
         <Row Icon={DoctorIcon} title="Report for the doctor" note="A PDF for MyChart or your visit, a summary to copy, or a printout" onClick={onDoctor} />
         {familyAvailable && !readOnly && (
-          <Row Icon={MeIcon} title="Share with family" note="Let family see readings on their phone (view only)" onClick={onFamily} />
+          <Row Icon={MeIcon} title="Share with family" note="Let family see readings on their device (view only)" onClick={onFamily} />
         )}
         <Row Icon={ShareIcon} title="Share this app" note="Sends only the app link, never your readings" onClick={onApp} />
       </div>

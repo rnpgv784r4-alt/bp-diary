@@ -308,7 +308,7 @@ export function basisLines(recipe, { diet = blankDiet(), meds = [], rules = [], 
   else if (recipe.week) out.push(['Source', `Made by AI for the week of ${fmtWeek(recipe.week)}.`])
   else out.push(['Source', 'Saved to your recipes.'])
   if (readOnly) {
-    out.push(['Health needs', `${who || 'Their'}${who ? '’s' : ''} health needs, eating plan and allergies stay on ${who ? 'her' : 'their'} phone, so they weren’t used here.`])
+    out.push(['Health needs', `${who || 'Their'}${who ? '’s' : ''} health needs, eating plan and allergies stay on ${who ? 'her' : 'their'} device, so they weren’t used here.`])
   } else {
     const d = b || diet
     if (aboutLine(d)) out.push(['About you', `${aboutLine(d)}.`])
@@ -532,7 +532,7 @@ const MESSAGES = {
   zip_not_found: 'That ZIP code wasn’t found. Check it and try again.',
   stores_failed: 'Couldn’t reach the store list just now. Try again in a minute, or type your store’s name below.',
   busy: 'Too busy right now. Try again in a few minutes.',
-  not_allowed: 'New recipes need this phone’s own diary.',
+  not_allowed: 'New recipes need this device’s own diary.',
   offline: 'You seem to be offline. Try again when you’re connected.',
   failed: 'That didn’t work this time. Please try again later.',
 }
