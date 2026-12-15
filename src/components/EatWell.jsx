@@ -9,7 +9,7 @@ import Fold from './Fold.jsx'
 import { reviewFlagsOf } from '../lib/medReview.js'
 import { mealIconSrc, photosOf } from '../lib/recipePhotos.js'
 import { makeRecipePdf } from '../lib/recipePdf.js'
-import { shareRecipeLink } from '../lib/sharedRecipe.js'
+import { SHARED_EVENT, recipeIdIn, shareRecipeLink } from '../lib/sharedRecipe.js'
 import { deliverPdf, isTouchPhone } from '../lib/share.js'
 import { dayKey } from '../lib/dates.js'
 import { CheckIcon, ChevronIcon, ShareIcon, PrintIcon, SparkleIcon } from './Icons.jsx'
@@ -41,7 +41,7 @@ function MealIcon({ meal }) {
     className="block size-[min(3.25rem,13vw)] object-contain" onError={() => setFailed(true)} />
 }
 
-export default function EatWell({ settings, setSettings, readOnly, who, creds, toast, onDoctor, picks, myFollowerId, onPick, onDropPick }) {
+export default function EatWell({ settings, setSettings, readOnly, who, creds, toast, onDoctor, picks, myFollowerId, onPick, onDropPick, openId, onOpened }) {
   const meds = medsOf(settings)
   const { rules } = medRules(meds)
   const diet = dietOf(settings)
@@ -57,7 +57,7 @@ export default function EatWell({ settings, setSettings, readOnly, who, creds, t
   }
   return (
     <MealsHome settings={settings} setSettings={setSettings} readOnly={readOnly} who={who} creds={creds} toast={toast}
-      picks={picks} myFollowerId={myFollowerId} onPick={onPick} onDropPick={onDropPick}
+      picks={picks} myFollowerId={myFollowerId} onPick={onPick} onDropPick={onDropPick} openId={openId} onOpened={onOpened}
       meds={meds} rules={rules} diet={readOnly && !settings.mealsShared ? { ...diet, plan: 'none', conditions: [], allergies: [], other: [], avoid: [] } : diet} store={store}
       onChange={() => { setEditing(true); window.scrollTo(0, 0) }} />
   )
@@ -359,8 +359,52 @@ function StoreStep({ h, store, onSave, onSkip, onBack }) {
   )
 }
 
+/**
+ * Paste a recipe link (Lee, Dec 15): on iPhone a recipe link always opens in Safari, which can't hand it to the
+ * Home Screen app. The Safari page copies the link; this pastes it (the phone shows its own Paste button) and opens
+ * the recipe with Save to my recipes. If the phone won't paste, she can paste into the box by hand.
+ */
+function PasteRecipe() {
+  const [typing, setTyping] = useState(false)
+  const [text, setText] = useState('')
+  const [err, setErr] = useState('')
+  const box = useId()
+  const openFrom = (t) => {
+    const id = recipeIdIn(t)
+    if (!id) { setErr('That isn’t a BP Diary recipe link. Copy the link from the message and try again.'); return false }
+    setErr(''); setTyping(false); setText('')
+    window.dispatchEvent(new CustomEvent(SHARED_EVENT, { detail: { id } }))
+    return true
+  }
+  const paste = async () => {
+    let t = ''
+    try { t = await navigator.clipboard.readText() } catch { /* not allowed: type it in */ }
+    if (t && openFrom(t)) return
+    if (!t) setErr('')
+    setTyping(true)
+  }
+  return (
+    <div className="mb-3" data-testid="paste-recipe">
+      <button type="button" onClick={paste} data-testid="paste-recipe-btn"
+        className="flex min-h-11 w-full flex-col items-start gap-0.5 rounded-3xl bg-card px-5 py-3 text-left elev active:opacity-80">
+        <span className="text-xl font-extrabold text-ink">Paste a recipe link</span>
+        <span className="text-base text-ink-soft">Someone sent you a BP Diary recipe? Copy the link, then tap here to save it.</span>
+      </button>
+      {typing && (
+        <form className="mt-2 flex flex-col gap-2 rounded-3xl bg-card p-4 elev" onSubmit={(e) => { e.preventDefault(); openFrom(text) }}>
+          <label htmlFor={box} className="text-lg font-bold">Paste the link here</label>
+          <input id={box} type="url" inputMode="url" autoComplete="off" value={text} onChange={(e) => setText(e.target.value)}
+            className={field} placeholder="https://…?recipe=…" data-testid="paste-recipe-input" />
+          <button type="submit" className={btnSecondary} data-testid="paste-recipe-open">Open recipe</button>
+        </form>
+      )}
+      {err && <p role="alert" className="m-0 mt-2 rounded-2xl bg-card px-4 py-2 text-lg" data-testid="paste-recipe-err">{err}</p>}
+    </div>
+  )
+}
+
 // ------------------------------------------------------------------- home ----
-function MealsHome({ settings, setSettings, readOnly, who, creds, toast, meds, rules, diet, store, onChange, picks, myFollowerId, onPick, onDropPick }) {
+function MealsHome({ settings, setSettings, readOnly, who, creds, toast, meds, rules, diet, store, onChange, picks, myFollowerId, onPick, onDropPick, openId, onOpened }) {
   const saved = recipesOf(settings).map(tidyRecipe)
   const week = weekOf()
   const [status, setStatus] = useState(null) // null | 'loading' | { error }
@@ -481,6 +525,12 @@ function MealsHome({ settings, setSettings, readOnly, who, creds, toast, meds, r
   const flags = reviewFlagsOf(settings)
   const fits = (r) => !flags[r.id] && !recipeProblem(r, rules) && !dietProblem(r, diet)
   const all = [...saved, ...STARTER_RECIPES]
+  // A shared recipe she just saved (Lee, Dec 15): open it once it's in her list.
+  useEffect(() => {
+    if (!openId) return
+    const r = all.find((x) => x.id === openId)
+    if (r) { setOpen(r); onOpened?.() }
+  }, [openId, saved.length]) // eslint-disable-line react-hooks/exhaustive-deps
   const hidden = all.filter((r) => !fits(r)).length
   const shared = readOnly && !!settings.mealsShared
   const weekIds = weekPlanOf(settings)
@@ -646,6 +696,7 @@ function MealsHome({ settings, setSettings, readOnly, who, creds, toast, meds, r
 
       {/* Recipes: favorites first, then by meal, then cooking from what's in the kitchen */}
       <h2 className="m-0 mb-2 mt-6 px-1 text-lg font-extrabold text-ink-soft">{readOnly ? (shared && who ? `${who}’s recipes` : 'Recipes') : 'My recipes'}</h2>
+      {!readOnly && <PasteRecipe />}
       <div data-testid="meal-folds">
         {!readOnly && settings.recipeSearch?.query && (() => {
           const rs = settings.recipeSearch

@@ -1,19 +1,28 @@
 import { useEffect, useState } from 'react'
-import { fetchSharedRecipe } from '../lib/sharedRecipe.js'
+import { fetchSharedRecipe, sharedLinkFor } from '../lib/sharedRecipe.js'
 import { factRows, hasFacts } from '../lib/recipes.js'
 import { makeRecipePdf } from '../lib/recipePdf.js'
 import { deliverPdf, isTouchPhone } from '../lib/share.js'
+import { isPhoneOrTablet } from '../lib/onboard.js'
 import { PrintIcon, SparkleIcon } from './Icons.jsx'
-import { btnPrimary } from './ui.js'
+import { btnPrimary, btnSecondary } from './ui.js'
 
 /**
  * A recipe someone shared (Lee, Dec 14): opened from a …/?recipe=<id> link, before anything else, so the person
  * sees the dish first and can then explore BP Diary. Shows no one's name; only the dish was shared.
+ * mode 'app' (Lee, Dec 15): opened inside the installed app (an Android link, or a link pasted into Meals), so the
+ * end of the page saves it to her recipes instead of introducing BP Diary. In a phone's browser, people who already
+ * have the app can copy the link for it (iPhone always opens links in Safari); everyone else sees the page as before.
  */
-export default function SharedRecipe({ id, onExplore }) {
+export default function SharedRecipe({ id, onExplore, mode = 'site', onSave, onClose }) {
   const [r, setR] = useState(undefined) // undefined = loading, null = not found
   const [note, setNote] = useState('')
   const [printing, setPrinting] = useState(false)
+  const [copied, setCopied] = useState('') // '' | 'yes' | 'no'
+  const inApp = mode === 'app'
+  const copyForApp = async () => {
+    try { await navigator.clipboard.writeText(sharedLinkFor(id)); setCopied('yes') } catch { setCopied('no') }
+  }
   useEffect(() => {
     let on = true
     fetchSharedRecipe(id).then((x) => { if (on) setR(x) }).catch(() => { if (on) setR(null) })
@@ -92,11 +101,42 @@ export default function SharedRecipe({ id, onExplore }) {
           </article>
         )}
 
-        <div className="mt-2 rounded-3xl bg-card p-5 elev">
-          <p className="m-0 text-xl font-extrabold">Want more recipes like this?</p>
-          <p className="m-0 mt-1 text-lg">BP Diary is a free, simple diary for your blood pressure, with heart-healthy recipes every week.</p>
-          <button type="button" className={`${btnPrimary} mt-4`} onClick={onExplore} data-testid="shared-explore">Explore BP Diary</button>
-        </div>
+        {inApp ? (
+          <div className="mt-2 rounded-3xl bg-card p-5 elev" data-testid="shared-in-app">
+            {r && <p className="m-0 text-xl font-extrabold">Keep this recipe?</p>}
+            {r && <p className="m-0 mt-1 text-lg">It goes in your Favorites on Meals, picture and all.</p>}
+            {r && <button type="button" className={`${btnPrimary} mt-4`} onClick={() => onSave(r)} data-testid="shared-save">Save to my recipes</button>}
+            <button type="button" className={`${btnSecondary} ${r ? 'mt-3' : ''}`} onClick={onClose} data-testid="shared-close">{r ? 'Not now' : 'Back to BP Diary'}</button>
+          </div>
+        ) : (
+          <>
+            {r && isPhoneOrTablet() && (
+              <div className="mt-2 rounded-3xl border-2 border-line p-5" data-testid="shared-have-app">
+                <p className="m-0 text-xl font-extrabold">Already have BP Diary on your Home Screen?</p>
+                <p className="m-0 mt-1 text-lg">Save this recipe in your app.</p>
+                <button type="button" className={`${btnSecondary} mt-4`} onClick={copyForApp} data-testid="shared-copy">Copy recipe for my app</button>
+                {copied === 'yes' && (
+                  <div role="status" className="mt-3 text-lg" data-testid="shared-copied">
+                    <p className="m-0 font-bold">Copied. Now:</p>
+                    <ol className="m-0 mt-1 list-decimal space-y-1 pl-7 marker:font-bold">
+                      <li>Open BP Diary from your Home Screen.</li>
+                      <li>Tap <span className="font-bold">Meals</span>.</li>
+                      <li>Tap <span className="font-bold">Paste a recipe link</span>.</li>
+                    </ol>
+                  </div>
+                )}
+                {copied === 'no' && (
+                  <p role="status" className="m-0 mt-3 text-lg">This device didn’t let us copy. Go back to the message, press and hold the link, and choose Copy. Then in BP Diary, tap Meals and Paste a recipe link.</p>
+                )}
+              </div>
+            )}
+            <div className="mt-2 rounded-3xl bg-card p-5 elev">
+              <p className="m-0 text-xl font-extrabold">Want more recipes like this?</p>
+              <p className="m-0 mt-1 text-lg">BP Diary is a free, simple diary for your blood pressure, with heart-healthy recipes every week.</p>
+              <button type="button" className={`${btnPrimary} mt-4`} onClick={onExplore} data-testid="shared-explore">Explore BP Diary</button>
+            </div>
+          </>
+        )}
       </main>
     </div>
   )

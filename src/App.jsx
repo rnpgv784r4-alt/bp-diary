@@ -60,7 +60,8 @@ import { sendFamilyInvite } from './lib/share.js'
 import { syncAvailable } from './lib/supabase.js'
 import AiCredits from './components/AiCredits.jsx'
 import SharedRecipe from './components/SharedRecipe.jsx'
-import { sharedRecipeId } from './lib/sharedRecipe.js'
+import { SHARED_EVENT, addSharedRecipe, sharedRecipeId, stashIncoming, takeIncoming } from './lib/sharedRecipe.js'
+import { isStandaloneApp } from './lib/share.js'
 import { useMedReview } from './lib/medReview.js'
 import { useFactsBackfill } from './lib/factsBackfill.js'
 import { usePhotoBackfill } from './lib/recipePhotos.js'
@@ -111,6 +112,17 @@ function Diary({ profile, theme, onProfiles, onStopFollowing, onFollowed }) {
     } })
 
   const [tab, setTab] = useState('today')
+  // A shared recipe she chose to save (Lee, Dec 15): add it to her Favorites and open it on Meals.
+  const [mealsOpenId, setMealsOpenId] = useState(null)
+  useEffect(() => {
+    const inc = takeIncoming()
+    if (!inc || readOnly) return
+    const res = addSharedRecipe(settings, inc.id, inc.recipe)
+    setSettings(res.settings)
+    setTab('eat')
+    setMealsOpenId(res.id)
+    toast(res.already ? 'It’s in your Favorites on Meals' : 'Saved in your Favorites on Meals')
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
   // The tab bar's real height (it grows with large text and includes its own home-indicator padding), so the end of
   // every page can scroll clear of it with room to spare, instead of guessing a fixed size (Dec 13)
   const [navH, setNavH] = useState(null)
@@ -488,7 +500,7 @@ function Diary({ profile, theme, onProfiles, onStopFollowing, onFollowed }) {
   } else if (tab === 'eat') {
     content = <EatWell settings={settings} setSettings={setSettings} readOnly={readOnly} who={settings.name} creds={fam.scanCreds} toast={toast}
       picks={fam.picks} myFollowerId={fam.myFollowerId} onPick={fam.following ? fam.pickRecipe : null} onDropPick={fam.sharing ? fam.dropPick : null}
-      onDoctor={() => { setTab('doctor'); window.scrollTo(0, 0) }} />
+      onDoctor={() => { setTab('doctor'); window.scrollTo(0, 0) }} openId={mealsOpenId} onOpened={() => setMealsOpenId(null)} />
   } else if (tab === 'doctor') {
     content = <DoctorReport readings={readings} settings={settings} toast={toast} jumpOnOpen={docJump} onJumped={() => setDocJump(0)}
       doctorsSlot={<>
@@ -693,6 +705,22 @@ export default function App() {
   // Opened from a shared recipe link (Lee, Dec 14): the recipe first, then the app (the Home Screen steps for new people).
   const [shared, setShared] = useState(sharedRecipeId)
   const exploreFromRecipe = () => { history.replaceState(null, '', location.pathname); setShared(null); window.scrollTo(0, 0) }
+  // Inside the installed app (Lee, Dec 15): a link opened in the app (Android), or one pasted into Meals, offers to
+  // save the dish to her own recipes. In a browser the page stays as it was for people without the app.
+  const [pasted, setPasted] = useState(false)
+  useEffect(() => {
+    const on = (e) => { if (/^[0-9a-f]{12}$/.test(e.detail?.id || '')) { setPasted(true); setShared(e.detail.id); window.scrollTo(0, 0) } }
+    window.addEventListener(SHARED_EVENT, on)
+    return () => window.removeEventListener(SHARED_EVENT, on)
+  }, [])
+  const closeRecipe = () => { setPasted(false); exploreFromRecipe() }
+  const saveFromRecipe = (recipe) => {
+    stashIncoming(shared, recipe)
+    // Recipes are kept in her own diary: on a family phone that's showing someone else's, open this device's own one.
+    const cur = profiles.find((p) => p.id === currentId)
+    if (cur?.kind === 'follow') { const own = profiles.find((p) => p.kind !== 'follow'); if (own) setCurrentId(own.id) }
+    closeRecipe()
+  }
   const activeId = profiles.some((p) => p.id === currentId) ? currentId : profiles[0].id
 
   // Names come from each person's own settings, so they're always current.
@@ -752,7 +780,8 @@ export default function App() {
     <>
       {/* Opened in a phone's browser: Home Screen first, every time, until it's opened from the icon (Lee, Dec 14).
           The diary opens after it, so only one screen is on the page (and screen readers hear just that one). */}
-      {shared ? <SharedRecipe id={shared} onExplore={exploreFromRecipe} /> : gate ? <HomeScreenGate onSkip={() => setGate(false)} /> : (
+      {shared ? <SharedRecipe id={shared} onExplore={exploreFromRecipe} mode={pasted || isStandaloneApp() ? 'app' : 'site'}
+        onSave={saveFromRecipe} onClose={closeRecipe} /> : gate ? <HomeScreenGate onSkip={() => setGate(false)} /> : (
         <Diary key={activeId} profile={activeProfile} theme={theme} onProfiles={() => setSheetOpen(true)}
           onStopFollowing={() => remove(activeProfile, { switchAway: true })} onFollowed={syncAvailable ? follow : undefined} />
       )}
