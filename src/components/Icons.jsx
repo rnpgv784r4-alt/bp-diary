@@ -101,6 +101,23 @@ export const PencilIcon = (p) => (
   </Svg>
 )
 
+/** AI sparkle (Dec 14): one big four-point star and a small one, solid. */
+export const SparkleIcon = ({ size = 24, className = '' }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" className={className}>
+    <path d="M10 2.5c.5 4.3 2.7 6.5 7 7-4.3.5-6.5 2.7-7 7-.5-4.3-2.7-6.5-7-7 4.3-.5 6.5-2.7 7-7z" />
+    <path d="M18.5 13.5c.3 2.2 1.3 3.2 3.5 3.5-2.2.3-3.2 1.3-3.5 3.5-.3-2.2-1.3-3.2-3.5-3.5 2.2-.3 3.2-1.3 3.5-3.5z" />
+  </svg>
+)
+
+/** Solid printer (recipe Print, Dec 14; Lee picked the solid style): paper lines and the light are cut out. */
+export const PrintIcon = ({ size = 24, className = '' }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" className={className}>
+    <path d="M7 2.5h10a.5.5 0 0 1 .5.5v4h-11V3a.5.5 0 0 1 .5-.5z" />
+    <path fillRule="evenodd" d="M5 8h14a3 3 0 0 1 3 3v5a1.5 1.5 0 0 1-1.5 1.5H18V14H6v3.5H3.5A1.5 1.5 0 0 1 2 16v-5a3 3 0 0 1 3-3zm12.25 1.75a1.1 1.1 0 1 0 0 2.2 1.1 1.1 0 0 0 0-2.2z" />
+    <path fillRule="evenodd" d="M7 15h10v6a.5.5 0 0 1-.5.5h-9A.5.5 0 0 1 7 21v-6zm2 2v1.4h6V17H9zm0 2.4v1.4h4.5v-1.4H9z" />
+  </svg>
+)
+
 export const ShareIcon = (p) => (
   <Svg {...p}>
     <path d="M12 3v12" /><path d="M7.5 7.5 12 3l4.5 4.5" /><path d="M5 11v8a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-8" />

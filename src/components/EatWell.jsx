@@ -8,8 +8,10 @@ import {
 import Fold from './Fold.jsx'
 import { reviewFlagsOf } from '../lib/medReview.js'
 import { mealIconSrc, photosOf } from '../lib/recipePhotos.js'
+import { makeRecipePdf } from '../lib/recipePdf.js'
+import { deliverPdf, isTouchPhone } from '../lib/share.js'
 import { dayKey } from '../lib/dates.js'
-import { CheckIcon, ChevronIcon, ShareIcon } from './Icons.jsx'
+import { CheckIcon, ChevronIcon, ShareIcon, PrintIcon, SparkleIcon } from './Icons.jsx'
 import Sheet from './Sheet.jsx'
 import { btnPrimary, btnSecondary, field } from './ui.js'
 
@@ -859,6 +861,41 @@ function RecipeSheet({ recipe: r, store, note, toast, onClose, fav, onFav, sugge
   const realPrices = live?.source === 'kroger'
   const { buy, total, unpriced } = costOf(r, itemState, live)
 
+  /* Print (Lee, Dec 14): a big-print PDF of this recipe. On a phone it goes to the share sheet, which has Print
+     (Home Screen apps can't print directly); on a computer it opens in the PDF viewer. */
+  const [printing, setPrinting] = useState(false)
+  const [printReady, setPrintReady] = useState(null) // the phone wanted a fresh tap: show "Print now"
+  const sendPdf = async (file) => {
+    try {
+      await deliverPdf(file, { title: r.title, openOnComputer: true })
+      setPrintReady(null)
+    } catch (e) {
+      if (e?.name === 'NotAllowedError') setPrintReady(file)
+      else toast('Sorry, the recipe couldn’t be printed. Please try again.')
+    }
+  }
+  const [noPic, setNoPic] = useState(false)
+  const printBtn = (
+    <button type="button" onClick={() => printRecipe()} disabled={printing} data-testid="recipe-print"
+      className={`-ml-1 inline-flex min-h-11 items-center gap-2 rounded-full px-1 text-lg font-bold text-sage-ink underline-offset-4 active:opacity-70 ${printing ? 'animate-pulse' : ''}`}>
+      <span aria-hidden="true" className="flex size-9 items-center justify-center rounded-full bg-card text-ink shadow-sm ring-1 ring-line-strong/60">
+        <PrintIcon size={20} className="size-[55%]" />
+      </span>
+      {printing ? 'Making the page…' : 'Print recipe'}
+    </button>
+  )
+  const printRecipe = async () => {
+    setPrinting(true)
+    try {
+      if (isTouchPhone()) toast('In the menu that opens, choose Print.')
+      await sendPdf(await makeRecipePdf(r, photo))
+    } catch {
+      toast('Sorry, the recipe couldn’t be printed. Please try again.')
+    } finally {
+      setPrinting(false)
+    }
+  }
+
   const shareList = async () => {
     const text = shoppingText(r, store, itemState, live)
     try {
@@ -881,13 +918,27 @@ function RecipeSheet({ recipe: r, store, note, toast, onClose, fav, onFav, sugge
     <Sheet title={r.title} onClose={onClose} labelId="recipe-sheet-h">
       {!isWeek && photo?.src && (
         <figure className="m-0 mb-3" data-testid="recipe-photo">
-          <img src={photo.src} alt={photo.ai ? `${r.title}, as pictured by AI` : `A dish like ${r.title}`} decoding="async" className="aspect-[4/3] w-full rounded-2xl bg-line object-cover"
-            onError={(e) => { e.currentTarget.parentElement.style.display = 'none' }} />
-          <figcaption className="mt-1 text-sm text-ink-soft">
-            {photo.ai ? 'Picture made by AI to show this dish. Yours may look a little different.' : <>Example photo, not this exact recipe. Public domain{photo.page ? <> (<a href={photo.page} target="_blank" rel="noopener noreferrer" className="underline">source</a>)</> : ''}.</>}
+          <div className="relative">
+            <img src={photo.src} alt={photo.ai ? `${r.title}, as pictured by AI` : `A dish like ${r.title}`} decoding="async" className="aspect-[4/3] w-full rounded-2xl bg-line object-cover"
+              onError={(e) => { e.currentTarget.closest('figure').style.display = 'none'; setNoPic(true) }} />
+            {/* A white AI sparkle in the corner (Lee, Dec 14); tap it for what it means */}
+            {photo.ai && (
+              <button type="button" onClick={() => toast('Picture made by AI to show this dish. Yours may look a little different.')}
+                aria-label="Picture made by AI" title="Picture made by AI" data-testid="ai-sparkle"
+                className="absolute bottom-1 right-1 flex size-[min(3.25rem,13vw)] items-center justify-center text-white [filter:drop-shadow(0_1px_1.5px_rgb(0_0_0/.7))_drop-shadow(0_0_8px_rgb(0_0_0/.45))]">
+                <SparkleIcon size={40} className="size-[92%]" />
+              </button>
+            )}
+          </div>
+          {/* Under the picture: Print recipe (Lee, Dec 14: in place of the "made by AI" note). Example photos keep their credit. */}
+          <figcaption className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1">
+            {printBtn}
+            {!photo.ai && <span className="text-sm text-ink-soft">Example photo, not this exact recipe. Public domain{photo.page ? <> (<a href={photo.page} target="_blank" rel="noopener noreferrer" className="underline">source</a>)</> : ''}.</span>}
           </figcaption>
         </figure>
       )}
+      {/* No picture yet (or it didn't load): Print at the top right, above the description */}
+      {!isWeek && (!photo?.src || noPic) && <div className="mb-2">{printBtn}</div>}
       {r.summary && <p className="m-0 text-lg">{r.summary}</p>}
       {!isWeek && <p className="m-0 mt-2 text-lg font-bold">
         About {r.sodiumMg} mg sodium{r.carbsG != null && ` · ${r.carbsG} g carbs`} per serving · Serves {r.servings} · {r.minutes} min
@@ -996,6 +1047,9 @@ function RecipeSheet({ recipe: r, store, note, toast, onClose, fav, onFav, sugge
         <button type="button" className={onWeek && !inWeek ? btnSecondary : btnPrimary} onClick={shareList}>
           <ShareIcon size={22} /> Share shopping list
         </button>
+        {printReady && (
+          <button type="button" className={btnPrimary} onClick={() => sendPdf(printReady)}>🖨️ Print now</button>
+        )}
         <button type="button" className={btnSecondary} onClick={onClose}>Done</button>
         {onRemove && <button type="button" onClick={onRemove} className={linkBtn}>Remove this recipe</button>}
       </div>

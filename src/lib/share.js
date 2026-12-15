@@ -71,10 +71,10 @@ export const isStandaloneApp = () => window.matchMedia?.('(display-mode: standal
  * Returns 'shared' | 'cancelled' | 'opened' | 'downloaded'.
  * Throws an Error with name 'NotAllowedError' if the phone wants a fresh tap before sharing.
  */
-export async function deliverPdf(file) {
+export async function deliverPdf(file, { title = 'Blood pressure report', openOnComputer = false } = {}) {
   if (isTouchPhone() && navigator.canShare?.({ files: [file] })) {
     try {
-      await navigator.share({ files: [file], title: 'Blood pressure report' })
+      await navigator.share({ files: [file], title })
       return 'shared'
     } catch (e) {
       if (e?.name === 'AbortError') return 'cancelled'
@@ -89,6 +89,13 @@ export async function deliverPdf(file) {
     if (!w) location.href = url
     setTimeout(() => URL.revokeObjectURL(url), 120000)
     return 'opened'
+  }
+  if (openOnComputer) {
+    // A recipe to print (Dec 14): open it in the browser's PDF viewer, which has Print. Blocked pop-up: download it.
+    const url = URL.createObjectURL(file)
+    const w = window.open(url, '_blank')
+    setTimeout(() => URL.revokeObjectURL(url), 120000)
+    if (w) return 'opened'
   }
   downloadBlob(file, file.name)
   return 'downloaded'
