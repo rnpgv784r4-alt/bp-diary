@@ -370,6 +370,8 @@ export function applySharedMeals(cur, m) {
 }
 
 /** Only Openverse thumbnails (public domain) are kept; anything else is dropped. */
+/** An AI picture in BP Diary's public Storage bucket: https://<project>.supabase.co/storage/v1/object/public/recipe-photos/<64 hex>.webp */
+export const AI_PHOTO = /^https:\/\/[a-z0-9]{10,40}\.supabase\.co\/storage\/v1\/object\/public\/recipe-photos\/[0-9a-f]{64}\.webp$/
 export function cleanPhotos(map) {
   if (!map || typeof map !== 'object' || Array.isArray(map)) return {}
   const out = {}
@@ -378,6 +380,8 @@ export function cleanPhotos(map) {
     if (!id) continue
     if (v === false) { out[id] = false; continue }
     const src = String(v?.src || '')
+    // A picture made by AI for this dish (Lee, Dec 14), saved in BP Diary's own Storage
+    if (AI_PHOTO.test(src)) { out[id] = { src, ai: true }; continue }
     if (!/^https:\/\/api\.openverse\.org\/v1\/images\/[0-9a-f-]{36}\/thumb\/$/.test(src)) continue
     const page = String(v?.page || '')
     out[id] = { src, ...(/^https:\/\/[^\s"<>]{3,290}$/.test(page) ? { page } : {}) }

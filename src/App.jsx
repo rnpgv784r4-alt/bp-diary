@@ -58,6 +58,7 @@ import { medsOf } from './lib/meds.js'
 import MyMeds from './components/MyMeds.jsx'
 import { sendFamilyInvite } from './lib/share.js'
 import { syncAvailable } from './lib/supabase.js'
+import AiCredits from './components/AiCredits.jsx'
 import { useMedReview } from './lib/medReview.js'
 import { useFactsBackfill } from './lib/factsBackfill.js'
 import { usePhotoBackfill } from './lib/recipePhotos.js'
@@ -192,7 +193,7 @@ function Diary({ profile, theme, onProfiles, onStopFollowing, onFollowed }) {
   } })
   // Older recipes get their Nutrition Facts filled in, in the background.
   useFactsBackfill({ settings, setSettings, creds: fam.scanCreds, readOnly })
-  usePhotoBackfill({ settings, setSettings, readOnly })
+  usePhotoBackfill({ settings, setSettings, readOnly, creds: fam.scanCreds })
 
   // Once, after the two-readings update: tell family phones that alerts now come as one update
   // with the average. Tried again on later visits until the server confirms it went out.
@@ -306,6 +307,14 @@ function Diary({ profile, theme, onProfiles, onStopFollowing, onFollowed }) {
     const t = setTimeout(open, 4000)
     return () => clearTimeout(t)
   }, [verseAsked, latest.evening]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Opened from the morning AI credits notification (Lee, Dec 14)? Open Me with the AI credits card open.
+  useEffect(() => {
+    if (new URLSearchParams(location.search).get('credits') !== 'open') return
+    history.replaceState(null, '', location.pathname)
+    try { localStorage.setItem('bpdiary.fold.me-credits', '1') } catch { /* private mode */ }
+    setTab('me')
+  }, [])
 
   // Opened from a reminder notification? Go straight to logging that reading.
   useEffect(() => {
@@ -552,6 +561,8 @@ function Diary({ profile, theme, onProfiles, onStopFollowing, onFollowed }) {
           summary="Overview video, emergency steps, what the labels mean, privacy">
           <AboutTracker settings={settings} inline />
         </Fold>
+        {/* Only on a device with the private AI credits key (Lee, Dec 14); nothing shows otherwise */}
+        <AiCredits toast={toast} />
         {content}
       </>
     )

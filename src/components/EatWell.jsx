@@ -7,7 +7,7 @@ import {
 } from '../lib/recipes.js'
 import Fold from './Fold.jsx'
 import { reviewFlagsOf } from '../lib/medReview.js'
-import { photosOf } from '../lib/recipePhotos.js'
+import { mealIconSrc, photosOf } from '../lib/recipePhotos.js'
 import { dayKey } from '../lib/dates.js'
 import { CheckIcon, ChevronIcon, ShareIcon } from './Icons.jsx'
 import Sheet from './Sheet.jsx'
@@ -28,6 +28,15 @@ const SEARCH_RESET_WORD = 'soccer'
 
 /** Public-domain example photos, by recipe id (filled in the background; see recipePhotos.js). */
 const PhotoCtx = createContext({})
+
+/** A Meals category illustration made by AI (Lee, Dec 14: the emoji looked too generic); the emoji if it can’t load. */
+function MealIcon({ meal }) {
+  const [failed, setFailed] = useState(false)
+  const src = mealIconSrc(meal.key)
+  if (!src || failed) return meal.icon
+  return <img src={src} alt="" width="56" height="56" decoding="async" data-testid={`meal-icon-${meal.key}`}
+    className="block size-[min(3.25rem,13vw)] object-contain" onError={() => setFailed(true)} />
+}
 
 export default function EatWell({ settings, setSettings, readOnly, who, creds, toast, onDoctor, picks, myFollowerId, onPick, onDropPick }) {
   const meds = medsOf(settings)
@@ -648,7 +657,7 @@ function MealsHome({ settings, setSettings, readOnly, who, creds, toast, meds, r
             </Fold>
           )
         })()}
-        <Fold id="meals-fav" headingId="meals-fav-h" level={3} className="mb-3" bodyClass="px-3 pb-4" icon="⭐" title="Favorites"
+        <Fold id="meals-fav" headingId="meals-fav-h" level={3} className="mb-3" bodyClass="px-3 pb-4" icon={<MealIcon meal={{ key: 'fav', icon: '⭐' }} />} title="Favorites"
           summary={favList.length ? `${favList.length} saved` : 'None yet'}>
           {favList.length
             ? <RecipeList list={favList} onOpen={setOpen} isFav={isFav} onStar={toggleFav} suggestedBy={suggestedBy} starWord={starWord} />
@@ -657,7 +666,7 @@ function MealsHome({ settings, setSettings, readOnly, who, creds, toast, meds, r
         {shelves.map((m) => {
           const fresh = m.list.filter((r) => r.week === week).length
           return (
-            <Fold key={m.key} id={`meals-${m.key}`} headingId={`meals-${m.key}-h`} level={3} className="mb-3" bodyClass="px-3 pb-4" icon={m.icon} title={m.label}
+            <Fold key={m.key} id={`meals-${m.key}`} headingId={`meals-${m.key}-h`} level={3} className="mb-3" bodyClass="px-3 pb-4" icon={<MealIcon meal={m} />} title={m.label}
               summary={`${m.list.length === 1 ? '1 recipe' : `${m.list.length} recipes`}${fresh ? ` · ${fresh} new this week` : ''}`}>
               {m.list.length
                 ? <RecipeList list={m.list} onOpen={setOpen} isFav={isFav} onStar={toggleFav} newWeek={week} suggestedBy={suggestedBy} starWord={starWord} />
@@ -872,10 +881,10 @@ function RecipeSheet({ recipe: r, store, note, toast, onClose, fav, onFav, sugge
     <Sheet title={r.title} onClose={onClose} labelId="recipe-sheet-h">
       {!isWeek && photo?.src && (
         <figure className="m-0 mb-3" data-testid="recipe-photo">
-          <img src={photo.src} alt={`A dish like ${r.title}`} decoding="async" className="aspect-[4/3] w-full rounded-2xl bg-line object-cover"
+          <img src={photo.src} alt={photo.ai ? `${r.title}, as pictured by AI` : `A dish like ${r.title}`} decoding="async" className="aspect-[4/3] w-full rounded-2xl bg-line object-cover"
             onError={(e) => { e.currentTarget.parentElement.style.display = 'none' }} />
           <figcaption className="mt-1 text-sm text-ink-soft">
-            Example photo, not this exact recipe. Public domain{photo.page ? <> (<a href={photo.page} target="_blank" rel="noopener noreferrer" className="underline">source</a>)</> : ''}.
+            {photo.ai ? 'Picture made by AI to show this dish. Yours may look a little different.' : <>Example photo, not this exact recipe. Public domain{photo.page ? <> (<a href={photo.page} target="_blank" rel="noopener noreferrer" className="underline">source</a>)</> : ''}.</>}
           </figcaption>
         </figure>
       )}

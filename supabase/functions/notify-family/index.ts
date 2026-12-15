@@ -14,6 +14,10 @@
 //   { action: 'scan', code, ownerKey, image }          → { ok, fields, unreadable, isLabel }
 //   { action: 'scan', deviceKey, image }               → same, for a phone without family sharing (20 a day)
 //        (reads a pill bottle photo; needs the ANTHROPIC_API_KEY secret, 40 scans a day)
+//   { action: 'photo_ai', code+ownerKey | deviceKey, title, ingredients } → { ok, photo: { src } }  (OpenAI picture,
+//        saved once in Storage bucket recipe-photos; needs the OPENAI_API_KEY secret)
+//   { action: 'credits_daily' }                          → morning AI-credits notice (Supabase Cron, from 7 AM Chicago)
+//   { action: 'credits_test', key }                      → the same notice now, to the credits devices
 //
 // The notification keys are made automatically the first time and kept in the
 // database (table push_config), which only this function can read.
@@ -598,7 +602,7 @@ async function loadKeys() {
 }
 
 /** Sends one message to every phone in `subs`; forgets phones that are gone. */
-async function sendToAll(subs, msg, req) {
+async function sendToAll(subs, msg, req, drop = 'bp_push_drop') {
   if (!subs.length || !msg) return { sent: 0, failed: 0 }
   const keys = await loadKeys()
   const origin = req.headers.get('origin') || ''
@@ -616,10 +620,68 @@ async function sendToAll(subs, msg, req) {
       failed++
     }
   }))
-  if (gone.size) await rpc('bp_push_drop', { p_endpoints: [...gone] }).catch(() => {})
+  if (gone.size) await rpc(drop, { p_endpoints: [...gone] }).catch(() => {})
   return { sent, failed }
 }
 
+
+// ------------------------------------------------------ AI credits (Lee, Dec 14) ----
+// Prepaid Anthropic credits pay for the label scan and the recipe helpers. Anthropic can't tell an app the
+// balance, so each call's cost is written down here, and Lee's device gets "about $X left" every morning.
+// Prices in US dollars per million tokens: [input, output, cache read, cache write (5 min)].
+// Claude Sonnet 5.5 (the model used): $2 / $10, platform.claude.com/docs/en/about-claude/pricing (checked Dec 14, 2026).
+export const AI_PRICES = {
+  'claude-sonnet': [2, 10, 0.1, 2.5],
+  'claude-opus': [5, 25, 0.5, 6.25],
+  'claude-haiku': [1, 5, 0.1, 1.25],
+}
+export function aiCost(model, usage) {
+  const m = String(model || '')
+  const p = AI_PRICES[Object.keys(AI_PRICES).find((k) => m.startsWith(k)) || 'claude-sonnet']
+  const n = (x) => (Number.isFinite(x) && x > 0 ? x : 0)
+  const u = usage || {}
+  return (n(u.input_tokens) * p[0] + n(u.output_tokens) * p[1] + n(u.cache_read_input_tokens) * p[2] + n(u.cache_creation_input_tokens) * p[3]) / 1e6
+}
+/** Writes down what one AI answer cost. Never stops the answer from going back. */
+async function logAi(kind, data) {
+  try {
+    const u = data?.usage
+    if (!u) return
+    await rpc('bp_ai_log', { p_kind: kind, p_model: String(data?.model || ''), p_in: u.input_tokens || 0, p_out: u.output_tokens || 0,
+      p_cache_read: u.cache_read_input_tokens || 0, p_cache_write: u.cache_creation_input_tokens || 0, p_cost: aiCost(data?.model, u) })
+  } catch (e) {
+    console.error('ai cost not logged', String(e?.message || e).slice(0, 200))
+  }
+}
+const AI_KIND_WORDS = { scan: ['label scan', 'label scans'], recipes: ['recipe batch', 'recipe batches'], diet: ['diet note', 'diet notes'],
+  review: ['medicine check', 'medicine checks'], facts: ['nutrition check', 'nutrition checks'] }
+const money = (x) => `$${(Math.max(0, Number(x) || 0)).toFixed(2)}`
+/** The morning notice. n = bp_credits_numbers. */
+export function creditsMessage(n, test = false) {
+  if (!n) return null
+  const bal = n.balance == null ? null : Number(n.balance)
+  const low = bal != null && bal <= Number(n.low_at ?? 5)
+  const parts = Object.entries(n.kinds || {}).filter(([, c]) => c > 0)
+    .map(([k, c]) => `${c} ${(AI_KIND_WORDS[k] || [k, k])[c === 1 ? 0 : 1]}`)
+  const used = `Used ${money(n.yesterday)} yesterday${parts.length ? ` (${parts.join(', ')})` : ''}.`
+  const pace = n.days_left != null ? ` At this pace, about ${n.days_left} ${n.days_left === 1 ? 'day' : 'days'} left.` : ''
+  if (bal == null) {
+    return { type: 'family', tag: 'bp-credits', url: './?credits=open', title: `${test ? 'Test: ' : ''}💳 AI credits: balance not set yet`,
+      body: `${used} Type your balance from the Billing page in BP Diary → Me → AI credits.` }
+  }
+  return {
+    type: 'family', tag: 'bp-credits', url: './?credits=open',
+    title: `${test ? 'Test: ' : ''}${low ? '⚠️ AI credits low' : '💳 AI credits'}: about ${bal < 0 ? '$0.00' : money(bal)} left`,
+    body: `${used}${pace}${low ? ' Time to buy more at platform.claude.com.' : ''}`.trim(),
+  }
+}
+async function sendCredits(req, test, key) {
+  const day = chicagoNow().toISOString().slice(0, 10)
+  const job = test ? await rpc('bp_credits_test', { p_key: key, p_day: day }) : await rpc('bp_credits_daily', { p_day: day })
+  if (!job) return test ? null : { skipped: true }
+  const res = await sendToAll(job.subs || [], creditsMessage(job, test), req, 'bp_credits_drop')
+  return { ok: true, sent: res.sent, failed: res.failed }
+}
 
 // ------------------------------------------------------ cuff import ----
 // The Shortcut sends Apple Health samples as text, one per line: "128|2026-12-04T09:15:02-06:00".
@@ -894,6 +956,7 @@ async function handleScan(body) {
     console.error('label reader error', res.status, data?.error?.type, data?.error?.message)
     return reply(502, { error: 'failed' })
   }
+  await logAi('scan', data)
   const use = Array.isArray(data?.content) ? data.content.find((c) => c.type === 'tool_use' && c.name === 'record_label') : null
   if (!use) {
     console.error('label reader gave no answer', data?.stop_reason)
@@ -1142,6 +1205,108 @@ async function handlePhoto(body) {
     return reply(502, { error: 'failed' })
   }
 }
+// ------------------------------------------------------ AI recipe photos (Lee, Dec 14) ----
+// One menu-style picture per dish, made by OpenAI's image model from Lee's art direction, saved once in the
+// public Storage bucket "recipe-photos" (named by a hash of the dish), so her devices and family share it and
+// it's paid for once. If anything fails, the app falls back to the free public-domain photo search.
+export const PHOTO_MODEL_DEFAULT = 'gpt-image-2.6-flare'
+export const PHOTO_STYLE = 'v1' // bump to make every picture again with a new style
+const OVERHEAD = /\b(salad|slaw|flatbread|pizza|toast|board|platter|tart|crostini|bruschetta|frittata|sheet[- ]pan|tray|omelet+e?|pancakes?)\b/i
+const clipWord = (x, n) => String(x || '').replace(/[\u0000-\u001f<>{}\[\]"`\\]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n)
+/** Lee's "fast-casual artisanal" menu brief, for one dish. */
+export function photoPrompt({ title, ingredients }) {
+  const dish = clipWord(title, 80)
+  const items = (Array.isArray(ingredients) ? ingredients : []).map((i) => clipWord(String(typeof i === 'string' ? i : i?.item || '').split(/[,(“]/)[0], 40).toLowerCase())
+    .filter((x) => x && !/^(salt|pepper|water|oil|olive oil|cooking spray|ice)$/i.test(x)).slice(0, 8)
+  const overhead = OVERHEAD.test(dish)
+  return [
+    `Menu photograph of ${dish}${items.length ? `, made with ${items.join(', ')}` : ''}.`,
+    overhead
+      ? 'Clean overhead flat-lay, served on matte stoneware or a parchment-lined wooden board.'
+      : 'Shot from a 45-degree diner’s-eye angle, served in matte stoneware or a rustic ceramic bowl or plate.',
+    'Set on a warm, light-toned surface: bleached oak, light travertine or worn butcher block.',
+    'Soft, diffused natural morning window light from a 45-degree side angle; warm, bright, airy bakery-cafe mood. No dark moody shadows, no harsh flash, no neon colors.',
+    '85mm lens at f/2.8: the dish tack-sharp, the background melting into soft creamy bokeh, with subtle out-of-focus details such as a crumpled linen napkin, a brushed metal spoon, a crusty bread heel or a glass of iced tea.',
+    'Food styling: abundant, fresh, appetizing and naturally imperfect, never plastic; rich textures, visible fresh herbs, crisp produce, glistening dressing where it fits.',
+    'Strictly no text, no lettering, no menu prices, no logos, no watermarks, no hands, no people, no faces.',
+  ].join(' ')
+}
+/** The Storage file name for a dish: same dish + same style → same picture. */
+export async function photoName(title, model) {
+  const key = `${PHOTO_STYLE}|${model}|${clipWord(title, 80).toLowerCase()}`
+  const h = new Uint8Array(await crypto.subtle.digest('SHA-256', enc.encode(key)))
+  return `${[...h].map((b) => b.toString(16).padStart(2, '0')).join('')}.webp`
+}
+// OpenAI image prices, US dollars per million tokens (GPT Image 2.6 Flare: text in $5, image out $30;
+// developers.openai.com, checked Dec 14, 2026). If no usage comes back, count a medium picture as $0.05.
+export function photoCost(usage) {
+  const n = (x) => (Number.isFinite(x) && x > 0 ? x : 0)
+  if (!usage) return 0.05
+  const textIn = n(usage.input_tokens_details?.text_tokens ?? usage.input_tokens)
+  return (textIn * 5 + n(usage.output_tokens) * 30) / 1e6
+}
+async function handlePhotoAi(body) {
+  const { code, ownerKey, deviceKey } = body
+  const family = typeof code === 'string' && typeof ownerKey === 'string' && code.length <= 40 && ownerKey.length <= 80
+  const device = !family && typeof deviceKey === 'string' && deviceKey.length >= 20 && deviceKey.length <= 80
+  const title = clipWord(body?.title, 80)
+  if ((!family && !device) || title.length < 3) return reply(400, { error: 'bad request' })
+  const apiKey = (Deno.env.get('OPENAI_API_KEY') || '').trim()
+  if (!apiKey) return reply(503, { error: 'not_configured' })
+  const model = (Deno.env.get('PHOTO_MODEL') || PHOTO_MODEL_DEFAULT).trim()
+  const base = Deno.env.get('SUPABASE_URL')
+  const service = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')
+  const name = await photoName(title, model)
+  const publicUrl = `${base}/storage/v1/object/public/recipe-photos/${name}`
+  // Already made (by her, or for the same dish another day): free.
+  try {
+    const head = await fetch(publicUrl, { method: 'HEAD', signal: AbortSignal.timeout(8_000) })
+    if (head.ok) return reply(200, { ok: true, photo: { src: publicUrl, ai: true } })
+  } catch { /* make it */ }
+  const gate = await rpc('bp_photo_gate', { p_code: family ? code : null, p_owner_key: family ? ownerKey : null, p_device_key: device ? deviceKey : null })
+  if (gate === 'not_allowed') return reply(403, { error: 'not_allowed' })
+  if (gate === 'limit') return reply(429, { error: 'limit' })
+  if (gate === 'busy') return reply(429, { error: 'busy' })
+  if (gate !== 'ok') return reply(500, { error: 'failed' })
+  let res
+  try {
+    res = await fetch('https://api.openai.com/v1/images/generations', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ model, prompt: photoPrompt({ title, ingredients: body?.ingredients }), size: '1536x1024',
+        quality: 'medium', output_format: 'webp', output_compression: 80, n: 1 }),
+      signal: AbortSignal.timeout(120_000),
+    })
+  } catch (e) {
+    console.error('photo maker unreachable', String(e?.name || ''), String(e?.message || e).slice(0, 200))
+    return reply(502, { error: 'failed' })
+  }
+  const data = await res.json().catch(() => null)
+  if (!res.ok) {
+    console.error('photo maker error', res.status, data?.error?.type, String(data?.error?.message || '').slice(0, 300))
+    return reply(502, { error: 'failed' })
+  }
+  try {
+    await rpc('bp_ai_log', { p_kind: 'photo', p_model: model, p_in: data?.usage?.input_tokens || 0, p_out: data?.usage?.output_tokens || 0,
+      p_cache_read: 0, p_cache_write: 0, p_cost: photoCost(data?.usage) })
+  } catch (e) { console.error('photo cost not logged', String(e?.message || e).slice(0, 200)) }
+  const b64 = data?.data?.[0]?.b64_json
+  if (typeof b64 !== 'string' || b64.length < 1000) {
+    console.error('photo maker gave no picture')
+    return reply(502, { error: 'failed' })
+  }
+  const bytes = fromB64url(b64.replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''))
+  const up = await fetch(`${base}/storage/v1/object/recipe-photos/${name}`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${service}`, apikey: service, 'Content-Type': 'image/webp', 'x-upsert': 'true', 'Cache-Control': 'max-age=31536000' },
+    body: bytes,
+  }).catch(() => null)
+  if (!up?.ok) {
+    console.error('photo not saved', up?.status, (await up?.text?.().catch(() => ''))?.slice?.(0, 200))
+    return reply(502, { error: 'failed' })
+  }
+  return reply(200, { ok: true, photo: { src: publicUrl, ai: true } })
+}
 export const ADDED_SUGAR_LIMIT_DIABETES = 8
 const FACT_MAX = { fatG: 150, satFatG: 60, cholMg: 1500, fiberG: 80, sugarG: 200, addedSugarG: 100, proteinG: 200 }
 /** The six extra Nutrition Facts, rounded (grams to 0.5, mg to 5); missing or odd values are left out. */
@@ -1209,6 +1374,7 @@ async function handleRecipes(body) {
     console.error('recipe helper error', res.status, data?.error?.type, data?.error?.message)
     return reply(502, { error: 'failed' })
   }
+  await logAi('recipes', data)
   const use = Array.isArray(data?.content) ? data.content.find((c) => c.type === 'tool_use' && c.name === 'record_recipes') : null
   const recipes = use ? cleanRecipes(use.input, meds, { conditions, allergies, other, avoid, pantryMode: !!pantry, meal, max: meal ? 4 : craving ? 2 : 3 }) : []
   // A search where nothing written could fit her rules: say so (not an error).
@@ -1291,6 +1457,7 @@ async function handleDiet(body) {
     console.error('diet helper error', res.status, data?.error?.type, data?.error?.message)
     return reply(502, { error: 'failed' })
   }
+  await logAi('diet', data)
   const use = Array.isArray(data?.content) ? data.content.find((c) => c.type === 'tool_use' && c.name === 'record_diet') : null
   if (!use) return reply(502, { error: 'failed' })
   return reply(200, { ok: true, diet: cleanDiet(use.input) })
@@ -1392,6 +1559,7 @@ async function handleReview(body) {
     console.error('review helper error', res.status, data?.error?.type, data?.error?.message)
     return reply(502, { error: 'failed' })
   }
+  await logAi('review', data)
   const use = Array.isArray(data?.content) ? data.content.find((c) => c.type === 'tool_use' && c.name === 'record_review') : null
   if (!use) return reply(502, { error: 'failed' })
   return reply(200, { ok: true, flagged: cleanReview(use.input, recipes.map((r) => r.id)) })
@@ -1490,6 +1658,7 @@ async function handleFacts(body) {
     console.error('facts helper error', res.status, data?.error?.type, data?.error?.message)
     return reply(502, { error: 'failed' })
   }
+  await logAi('facts', data)
   const use = Array.isArray(data?.content) ? data.content.find((c) => c.type === 'tool_use' && c.name === 'record_facts') : null
   if (!use) {
     console.error('facts helper gave no answer', data?.stop_reason)
@@ -1856,6 +2025,7 @@ export async function handle(req) {
     if (body?.action === 'review') return await handleReview(body)
     if (body?.action === 'facts') return await handleFacts(body)
     if (body?.action === 'photo') return await handlePhoto(body)
+    if (body?.action === 'photo_ai') return await handlePhotoAi(body)
     if (body?.action === 'diet') {
       return await handleDiet(body)
     }
@@ -1946,6 +2116,18 @@ export async function handle(req) {
       const dead = res.gone || [400, 403, 404, 410].includes(res.status)
       if (dead) await rpc('bp_push_drop', { p_endpoints: [endpoint] }).catch(() => {})
       return reply(200, { ok: !!res.ok, gone: !!dead, status: res.status || 0 })
+    }
+
+    // AI credits (Lee, Dec 14): every morning from Supabase Cron; sends from 7 AM Chicago, once a day.
+    if (body?.action === 'credits_daily') {
+      if (chicagoNow().getUTCHours() < 7) return reply(200, { skipped: true })
+      return reply(200, await sendCredits(req, false))
+    }
+    // "Send a test" on the AI credits card (needs the private credits key).
+    if (body?.action === 'credits_test') {
+      if (typeof body.key !== 'string' || body.key.length < 20 || body.key.length > 80) return reply(400, { error: 'bad request' })
+      const out = await sendCredits(req, true, body.key)
+      return out ? reply(200, out) : reply(403, { error: 'not_allowed' })
     }
 
     // Sundays from Supabase Cron (or by hand). Sends only on Sunday from 9 AM Chicago time, once a week, so it needs no key.

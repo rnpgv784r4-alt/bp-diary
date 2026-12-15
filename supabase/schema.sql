@@ -1235,6 +1235,251 @@ $$;
 revoke all on function public.bp_ping_job(text, text) from public, anon, authenticated;
 grant execute on function public.bp_ping_job(text, text) to service_role;
 
+-- ------------------------------------------------------------------ AI credits (Lee, Dec 14) ----
+-- The pill-bottle scan and the recipe helpers use prepaid Anthropic API credits. Anthropic has no
+-- way for an app to read the balance, so the function writes down what each AI call cost (ai_usage),
+-- Lee types the balance from his Billing page (and any purchase), and every morning his device gets
+-- "about $X left". Only a device with the private credits key (never in this repo) can see or change it.
+create table if not exists public.ai_usage (
+  id            bigserial primary key,
+  at            timestamptz not null default now(),
+  kind          text not null check (length(kind) <= 20),
+  model         text not null default '' check (length(model) <= 80),
+  input_tokens  integer not null default 0,
+  output_tokens integer not null default 0,
+  cache_read    integer not null default 0,
+  cache_write   integer not null default 0,
+  cost          numeric(12, 6) not null default 0
+);
+create index if not exists ai_usage_at on public.ai_usage (at);
+alter table public.ai_usage enable row level security;
+
+create table if not exists public.ai_credits (
+  id         integer primary key default 1 check (id = 1),
+  key_hash   text not null,
+  balance    numeric(12, 4),           -- what the Billing page said (or after a purchase) ...
+  set_at     timestamptz,              -- ... at this moment; AI use after it is subtracted
+  low_at     numeric(10, 2) not null default 5,
+  daily_sent date
+);
+alter table public.ai_credits enable row level security;
+
+create table if not exists public.ai_credit_subs (
+  endpoint   text primary key check (
+               length(endpoint) <= 1000 and
+               endpoint ~ '^https://([a-z0-9-]+\.)*(push\.apple\.com|googleapis\.com|push\.services\.mozilla\.com|notify\.windows\.com)/'),
+  p256dh     text not null check (length(p256dh) between 40 and 200),
+  auth       text not null check (length(auth) between 10 and 100),
+  created_at timestamptz not null default now()
+);
+alter table public.ai_credit_subs enable row level security;
+
+-- Server only: one AI call's cost.
+create or replace function public.bp_ai_log(p_kind text, p_model text, p_in integer, p_out integer,
+  p_cache_read integer, p_cache_write integer, p_cost numeric)
+returns void
+language sql security definer set search_path = ''
+as $$
+  insert into public.ai_usage (kind, model, input_tokens, output_tokens, cache_read, cache_write, cost)
+  values (left(coalesce(p_kind, ''), 20), left(coalesce(p_model, ''), 80), greatest(coalesce(p_in, 0), 0),
+          greatest(coalesce(p_out, 0), 0), greatest(coalesce(p_cache_read, 0), 0), greatest(coalesce(p_cache_write, 0), 0),
+          greatest(coalesce(p_cost, 0), 0));
+$$;
+
+-- The numbers the card and the morning notification show. p_day = today in Chicago.
+create or replace function public.bp_credits_numbers(p_day date)
+returns jsonb
+language plpgsql stable security definer set search_path = ''
+as $$
+declare
+  c public.ai_credits;
+  spent numeric; yday numeric; today numeric; recent numeric; first_at timestamptz; days numeric; per_day numeric;
+  kinds jsonb; photos_month numeric; photos_n integer;
+begin
+  select * into c from public.ai_credits where id = 1;
+  if not found then return null; end if;
+  select coalesce(sum(cost), 0) into spent from public.ai_usage where c.set_at is not null and at > c.set_at and kind <> 'photo';
+  select coalesce(sum(cost), 0) into yday from public.ai_usage where (at at time zone 'America/Chicago')::date = p_day - 1 and kind <> 'photo';
+  select coalesce(sum(cost), 0) into today from public.ai_usage where (at at time zone 'America/Chicago')::date = p_day and kind <> 'photo';
+  select coalesce(sum(cost), 0), count(*) into photos_month, photos_n from public.ai_usage
+    where kind = 'photo' and date_trunc('month', at at time zone 'America/Chicago') = date_trunc('month', p_day::timestamp);
+  select coalesce(jsonb_object_agg(kind, n), '{}'::jsonb) into kinds
+    from (select kind, count(*) n from public.ai_usage where (at at time zone 'America/Chicago')::date = p_day - 1 and kind <> 'photo' group by kind) k;
+  -- Average per day over the last 14 days (or since the first AI call, if that's sooner).
+  select min(at) into first_at from public.ai_usage where at > now() - interval '14 days' and kind <> 'photo';
+  select coalesce(sum(cost), 0) into recent from public.ai_usage where at > now() - interval '14 days' and kind <> 'photo';
+  days := case when first_at is null then 0 else greatest(1, least(14, ceil(extract(epoch from now() - first_at) / 86400))) end;
+  per_day := case when days > 0 then recent / days else 0 end;
+  return jsonb_build_object(
+    'balance', case when c.balance is null then null else round(c.balance - spent, 2) end,
+    'set_at', c.set_at, 'low_at', c.low_at,
+    'yesterday', round(yday, 2), 'today', round(today, 2), 'per_day', round(per_day, 3),
+    'kinds', kinds, 'photos_month', round(photos_month, 2), 'photos_count', photos_n,
+    'days_left', case when c.balance is null or per_day <= 0 then null else floor(greatest(c.balance - spent, 0) / per_day) end);
+end;
+$$;
+
+create or replace function public.bp_credits_ok(p_key text)
+returns boolean
+language sql stable security definer set search_path = ''
+as $$
+  select exists (select 1 from public.ai_credits where id = 1 and key_hash = public.bp_hash(p_key) and length(coalesce(p_key, '')) between 20 and 80);
+$$;
+
+-- From the credits card: the numbers, and whether this device gets the morning notification.
+create or replace function public.bp_credits_status(p_key text, p_day date, p_endpoint text)
+returns jsonb
+language plpgsql stable security definer set search_path = ''
+as $$
+begin
+  if not public.bp_credits_ok(p_key) then return null; end if;
+  return public.bp_credits_numbers(p_day) ||
+    jsonb_build_object('notify', exists (select 1 from public.ai_credit_subs where endpoint = coalesce(p_endpoint, '')));
+end;
+$$;
+
+-- "My balance on the Billing page is $X" (p_add false) or "I bought $X" (p_add true).
+create or replace function public.bp_credits_set(p_key text, p_amount numeric, p_add boolean, p_day date)
+returns jsonb
+language plpgsql security definer set search_path = ''
+as $$
+declare cur numeric;
+begin
+  if not public.bp_credits_ok(p_key) or p_amount is null or p_amount < 0 or p_amount > 100000 then return null; end if;
+  if p_add then
+    cur := coalesce((public.bp_credits_numbers(p_day)->>'balance')::numeric, 0);
+    update public.ai_credits set balance = cur + p_amount, set_at = now() where id = 1;
+  else
+    update public.ai_credits set balance = p_amount, set_at = now() where id = 1;
+  end if;
+  return public.bp_credits_numbers(p_day);
+end;
+$$;
+
+create or replace function public.bp_credits_low(p_key text, p_low numeric)
+returns boolean
+language plpgsql security definer set search_path = ''
+as $$
+begin
+  if not public.bp_credits_ok(p_key) or p_low is null or p_low < 0 or p_low > 10000 then return false; end if;
+  update public.ai_credits set low_at = p_low where id = 1;
+  return true;
+end;
+$$;
+
+create or replace function public.bp_credits_sub(p_key text, p_endpoint text, p_p256dh text, p_auth text, p_on boolean)
+returns boolean
+language plpgsql security definer set search_path = ''
+as $$
+begin
+  if not public.bp_credits_ok(p_key) then return false; end if;
+  if p_on then
+    if (select count(*) from public.ai_credit_subs) >= 5 and not exists (select 1 from public.ai_credit_subs where endpoint = p_endpoint) then
+      raise exception 'too many devices' using errcode = '53400';
+    end if;
+    insert into public.ai_credit_subs (endpoint, p256dh, auth) values (p_endpoint, p_p256dh, p_auth)
+    on conflict (endpoint) do update set p256dh = excluded.p256dh, auth = excluded.auth;
+  else
+    delete from public.ai_credit_subs where endpoint = p_endpoint;
+  end if;
+  return true;
+end;
+$$;
+
+-- Server only: the morning job. Returns null if already sent today (or not set up); marks today as sent.
+create or replace function public.bp_credits_daily(p_day date)
+returns jsonb
+language plpgsql security definer set search_path = ''
+as $$
+declare subs jsonb;
+begin
+  update public.ai_credits set daily_sent = p_day where id = 1 and (daily_sent is null or daily_sent < p_day);
+  if not found then return null; end if;
+  select coalesce(jsonb_agg(jsonb_build_object('endpoint', endpoint, 'p256dh', p256dh, 'auth', auth)), '[]'::jsonb)
+    into subs from public.ai_credit_subs;
+  return public.bp_credits_numbers(p_day) || jsonb_build_object('subs', subs);
+end;
+$$;
+
+-- Server only: "Send a test" from the card (needs the key; any day; doesn't mark today as sent).
+create or replace function public.bp_credits_test(p_key text, p_day date)
+returns jsonb
+language plpgsql stable security definer set search_path = ''
+as $$
+begin
+  if not public.bp_credits_ok(p_key) then return null; end if;
+  return public.bp_credits_numbers(p_day) || jsonb_build_object('subs',
+    (select coalesce(jsonb_agg(jsonb_build_object('endpoint', endpoint, 'p256dh', p256dh, 'auth', auth)), '[]'::jsonb) from public.ai_credit_subs));
+end;
+$$;
+
+-- Server only: forget devices whose notification address is gone.
+create or replace function public.bp_credits_drop(p_endpoints text[])
+returns void
+language sql security definer set search_path = ''
+as $$ delete from public.ai_credit_subs where endpoint = any (p_endpoints); $$;
+
+revoke all on function public.bp_ai_log(text, text, integer, integer, integer, integer, numeric) from public, anon, authenticated;
+revoke all on function public.bp_credits_numbers(date) from public, anon, authenticated;
+revoke all on function public.bp_credits_ok(text) from public, anon, authenticated;
+revoke all on function public.bp_credits_daily(date) from public, anon, authenticated;
+revoke all on function public.bp_credits_test(text, date) from public, anon, authenticated;
+revoke all on function public.bp_credits_drop(text[]) from public, anon, authenticated;
+revoke all on function public.bp_credits_status(text, date, text) from public;
+revoke all on function public.bp_credits_set(text, numeric, boolean, date) from public;
+revoke all on function public.bp_credits_low(text, numeric) from public;
+revoke all on function public.bp_credits_sub(text, text, text, text, boolean) from public;
+grant execute on function public.bp_ai_log(text, text, integer, integer, integer, integer, numeric) to service_role;
+grant execute on function public.bp_credits_daily(date) to service_role;
+grant execute on function public.bp_credits_test(text, date) to service_role;
+grant execute on function public.bp_credits_drop(text[]) to service_role;
+grant execute on function public.bp_credits_status(text, date, text) to anon, authenticated;
+grant execute on function public.bp_credits_set(text, numeric, boolean, date) to anon, authenticated;
+grant execute on function public.bp_credits_low(text, numeric) to anon, authenticated;
+grant execute on function public.bp_credits_sub(text, text, text, text, boolean) to anon, authenticated;
+-- The private key's hash is put into ai_credits by hand (SUPABASE-STEPS), never in this file.
+
+-- ------------------------------------------------------------- AI recipe photos (Lee, Dec 14) ----
+-- One OpenAI picture per dish, saved once in this public bucket (named by a hash of the dish), shared by her
+-- devices and family. Limits keep the picture bill small: 40 new pictures a day per diary or device, 120 in all.
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('recipe-photos', 'recipe-photos', true, 2097152, array['image/webp', 'image/png', 'image/jpeg'])
+on conflict (id) do update set public = true;
+
+create table if not exists public.photo_log (
+  at  timestamptz not null default now(),
+  who text not null
+);
+create index if not exists photo_log_at on public.photo_log (at);
+alter table public.photo_log enable row level security;
+
+create or replace function public.bp_photo_gate(p_code text, p_owner_key text, p_device_key text)
+returns text
+language plpgsql security definer set search_path = ''
+as $$
+declare
+  fid uuid;
+  me text;
+begin
+  if p_code is not null then
+    fid := public.bp_owner_family(p_code, p_owner_key);
+    if fid is null then return 'not_allowed'; end if;
+    me := fid::text;
+  elsif p_device_key is not null and length(p_device_key) between 20 and 80 then
+    me := public.bp_hash(p_device_key);
+  else
+    return 'not_allowed';
+  end if;
+  delete from public.photo_log where at < now() - interval '7 days';
+  if (select count(*) from public.photo_log l where l.who = me and l.at > now() - interval '1 day') >= 40 then return 'limit'; end if;
+  if (select count(*) from public.photo_log l where l.at > now() - interval '1 day') >= 120 then return 'busy'; end if;
+  insert into public.photo_log (who) values (me);
+  return 'ok';
+end;
+$$;
+revoke all on function public.bp_photo_gate(text, text, text) from public, anon, authenticated;
+grant execute on function public.bp_photo_gate(text, text, text) to service_role;
+
 -- Every minute, send the alerts whose wait is over (Supabase Cron = pg_cron + pg_net).
 -- Keep this block last: if it fails, everything above is already in place, and the function
 -- also sends due alerts whenever it runs for any other reason.
@@ -1258,6 +1503,18 @@ select cron.schedule(
   $cron$ select net.http_post(
     url := 'https://hfovdlyuriixnzentfnr.supabase.co/functions/v1/notify-family',
     body := '{"action":"weekly"}'::jsonb,
+    headers := '{"Content-Type":"application/json"}'::jsonb
+  ) $cron$
+);
+
+-- Every morning at 13:00 and 14:00 UTC: one of them is 7 AM in Chicago (standard or daylight time). The function
+-- sends from 7 AM Chicago time, and daily_sent stops a second send that day.
+select cron.schedule(
+  'bp-credits-daily',
+  '0 13,14 * * *',
+  $cron$ select net.http_post(
+    url := 'https://hfovdlyuriixnzentfnr.supabase.co/functions/v1/notify-family',
+    body := '{"action":"credits_daily"}'::jsonb,
     headers := '{"Content-Type":"application/json"}'::jsonb
   ) $cron$
 );

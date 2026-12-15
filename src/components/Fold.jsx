@@ -37,7 +37,7 @@ export default function Fold({ id, headingId, title, summary, icon, defaultOpen 
       <H id={headingId} className="m-0">
         <button type="button" onClick={toggle} aria-expanded={open} aria-controls={bodyId}
           className="flex min-h-[4.5rem] w-full items-center gap-4 rounded-3xl px-5 py-4 text-left transition active:bg-sunk/40 max-[360px]:gap-2.5 max-[360px]:px-4">
-          {icon && <span aria-hidden="true" className="w-9 shrink-0 text-center text-[1.75rem] leading-none">{icon}</span>}
+          {icon && <span aria-hidden="true" className="flex min-w-9 shrink-0 justify-center text-[1.75rem] leading-none">{icon}</span>}{/* min-w: room for a picture icon (Meals, Dec 14) */}
           <span className="min-w-0 flex-1">
             <span className="block text-[min(1.25rem,6.3vw)] font-bold leading-tight [overflow-wrap:normal]">{title}</span>{/* whole words only; a touch smaller on narrow phones with big text, so "Appearance" never splits (Dec 14) */}
             {summary && <span className="mt-0.5 block text-[min(1rem,5.6vw)] font-normal leading-snug text-ink-soft">{summary}</span>}

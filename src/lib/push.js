@@ -184,3 +184,10 @@ export async function resetFamilyNotifications(code) {
   }
   return turnOnFamilyNotifications(code)
 }
+
+/** AI credits card (Lee, Dec 14): this device's push address, asking permission if needed (call from a tap). */
+export const creditsSubscription = () => phoneSubscription()
+/** This device's current push address, or null (no asking). */
+// (gives up after 2 seconds: navigator.serviceWorker.ready never settles if the service worker can't start)
+export const creditsEndpoint = () =>
+  Promise.race([currentEndpoint().catch(() => null), new Promise((ok) => setTimeout(() => ok(null), 2000))])
