@@ -446,6 +446,7 @@ CHECKS = [
     ('Meals: AI picture note (now on the sparkle)', C + 'EatWell.jsx', 'Picture made by AI to show this dish.'),
     ('Meals: Print recipe (round printer icon) under each recipe picture (Lee, Dec 14)', C + 'EatWell.jsx', 'data-testid="recipe-print"'),
     ('Meals: white AI sparkle on AI pictures; tap says it was made by AI', C + 'EatWell.jsx', 'data-testid="ai-sparkle"'),
+    ('Meals: Share icon (no circle) on the Print line shares the whole recipe as a PDF (Lee, Dec 14)', C + 'EatWell.jsx', 'data-testid="recipe-share"'),
     ('Print recipe: big-print one-page PDF with picture, ingredients, steps, Nutrition Facts', 'lib/recipePdf.js', 'export async function makeRecipePdf'),
     ('Meals: illustrated category icons, emoji if they can’t load', C + 'EatWell.jsx', 'icon={<MealIcon meal={m} />}'),
     ('Meals: Favorites has a matching illustrated icon', C + 'EatWell.jsx', "icon={<MealIcon meal={{ key: 'fav', icon: '⭐' }} />}"),

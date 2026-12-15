@@ -877,11 +877,28 @@ function RecipeSheet({ recipe: r, store, note, toast, onClose, fav, onFav, sugge
   const [noPic, setNoPic] = useState(false)
   const printBtn = (
     <button type="button" onClick={() => printRecipe()} disabled={printing} data-testid="recipe-print"
-      className={`-ml-1 inline-flex min-h-11 items-center gap-2 rounded-full px-1 text-lg font-bold text-sage-ink underline-offset-4 active:opacity-70 ${printing ? 'animate-pulse' : ''}`}>
-      <span aria-hidden="true" className="flex size-9 items-center justify-center rounded-full bg-card text-ink shadow-sm ring-1 ring-line-strong/60">
+      className={`-ml-1 inline-flex min-h-11 min-w-0 items-center gap-2 whitespace-nowrap rounded-full px-1 text-lg font-bold max-[360px]:text-[5.6vw] text-sage-ink underline-offset-4 active:opacity-70 ${printing ? 'animate-pulse' : ''}`}>
+      <span aria-hidden="true" className="flex size-9 shrink-0 items-center justify-center rounded-full bg-card text-ink shadow-sm ring-1 ring-line-strong/60">
         <PrintIcon size={20} className="size-[55%]" />
       </span>
       {printing ? 'Making the page…' : 'Print recipe'}
+    </button>
+  )
+  /* Share (Lee, Dec 14): the whole recipe, picture and all, as the same one-page PDF, through the share sheet. */
+  const shareRecipe = async () => {
+    setPrinting(true)
+    try {
+      await sendPdf(await makeRecipePdf(r, photo))
+    } catch {
+      toast('Sorry, the recipe couldn’t be shared. Please try again.')
+    } finally {
+      setPrinting(false)
+    }
+  }
+  const shareBtn = (
+    <button type="button" onClick={() => shareRecipe()} disabled={printing} aria-label="Share this recipe" title="Share this recipe"
+      data-testid="recipe-share" className="-mr-2 ml-auto flex size-12 shrink-0 items-center justify-center text-ink active:opacity-60">
+      <ShareIcon size={28} />
     </button>
   )
   const printRecipe = async () => {
@@ -931,14 +948,14 @@ function RecipeSheet({ recipe: r, store, note, toast, onClose, fav, onFav, sugge
             )}
           </div>
           {/* Under the picture: Print recipe (Lee, Dec 14: in place of the "made by AI" note). Example photos keep their credit. */}
-          <figcaption className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1">
-            {printBtn}
-            {!photo.ai && <span className="text-sm text-ink-soft">Example photo, not this exact recipe. Public domain{photo.page ? <> (<a href={photo.page} target="_blank" rel="noopener noreferrer" className="underline">source</a>)</> : ''}.</span>}
+          <figcaption className="mt-2">
+            <div className="flex items-center gap-3">{printBtn}{shareBtn}</div>
+            {!photo.ai && <span className="mt-1 block text-sm text-ink-soft">Example photo, not this exact recipe. Public domain{photo.page ? <> (<a href={photo.page} target="_blank" rel="noopener noreferrer" className="underline">source</a>)</> : ''}.</span>}
           </figcaption>
         </figure>
       )}
       {/* No picture yet (or it didn't load): Print at the top right, above the description */}
-      {!isWeek && (!photo?.src || noPic) && <div className="mb-2">{printBtn}</div>}
+      {!isWeek && (!photo?.src || noPic) && <div className="mb-2 flex items-center gap-3">{printBtn}{shareBtn}</div>}
       {r.summary && <p className="m-0 text-lg">{r.summary}</p>}
       {!isWeek && <p className="m-0 mt-2 text-lg font-bold">
         About {r.sodiumMg} mg sodium{r.carbsG != null && ` · ${r.carbsG} g carbs`} per serving · Serves {r.servings} · {r.minutes} min
