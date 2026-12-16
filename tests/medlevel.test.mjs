@@ -42,13 +42,14 @@ const hit = medFor([hyd], 184)
 assert.equal(hit.m.name, 'Hydralazine')
 assert.deepEqual(medAlertMessage('Sheri', r, hit), {
   type: 'family', tag: 'med-r9',
-  title: "💊 Sheri's reading is at the Hydralazine 10 mg level",
-  body: '184/96 is above 180. Directions: "Take 1 tablet by mouth daily when blood pressure is above 180" Please check in with Sheri.',
+  title: '💊 Sheri needs to take Hydralazine 10 mg',
+  body: 'Her reading is 184/96, above 180. Her directions: "Take 1 tablet by mouth daily when blood pressure is above 180" Please check in with Sheri.',
 })
 assert.equal(medAlerts('Sheri', [{ ...r, systolic: 150 }], [hyd]).length, 0)
 assert.equal(medAlerts('Sheri', [r], [hyd]).length, 1)
 assert.equal(medAlerts('Sheri', [r], null).length, 0)
-assert.match(medOwnerMessage(r, hit).title, /Your reading is at the Hydralazine 10 mg level/)
+assert.equal(medOwnerMessage(r, hit).title, '💊 Time to take your Hydralazine 10 mg')
+assert.match(medOwnerMessage(r, hit).body, /^Your reading is 184\/96, above 180\. Your directions: "Take 1 tablet/)
 
 // "I took it"
 assert.deepEqual(tookMessage('Sheri', 'Hydralazine 10 mg', '2026-12-16T14:05:00Z', r), {

@@ -444,15 +444,16 @@ export function medAlertMessage(name, r, hit) {
   const who = (name || '').trim().slice(0, 40) || 'Your family member'
   const dir = String(hit.m.directions || '').trim().replace(/\s+/g, ' ').slice(0, 160)
   return { type: 'family', tag: `med-${r.id}`,
-    title: `💊 ${who}'s reading is at the ${medName(hit.m)} level`,
-    body: `${r.systolic}/${r.diastolic} is ${levelText(hit.lv)}.${dir ? ` Directions: "${dir}"` : ''} Please check in with ${who}.` }
+    title: `💊 ${who} needs to take ${medName(hit.m)}`,
+    body: `Her reading is ${r.systolic}/${r.diastolic}, ${levelText(hit.lv)}.${dir ? ` Her directions: "${dir}"` : ''} Please check in with ${who}.` }
 }
 
-/** Her own phone, for cuff readings (a typed reading already shows the medicine screen in the app). */
+/** Her own device, for cuff readings (a typed reading already opens the medicine screen in the app). */
 export function medOwnerMessage(r, hit) {
+  const dir = String(hit.m.directions || '').trim().replace(/\s+/g, ' ').slice(0, 160)
   return { type: 'family', tag: `med-${r.id}`, url: './',
-    title: `💊 Your reading is at the ${medName(hit.m)} level`,
-    body: `${r.systolic}/${r.diastolic} is ${levelText(hit.lv)}. Open BP Diary for what to do.` }
+    title: `💊 Time to take your ${medName(hit.m)}`,
+    body: `Your reading is ${r.systolic}/${r.diastolic}, ${levelText(hit.lv)}.${dir ? ` Your directions: "${dir}"` : ''} Open BP Diary and tap I took it.` }
 }
 
 /** Family alerts for the newest readings that reach a medicine's level (one per reading). */
