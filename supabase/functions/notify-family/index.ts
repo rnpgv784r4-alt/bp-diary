@@ -407,6 +407,75 @@ export function message(name, r, kind) {
         body: `${r.systolic}/${r.diastolic} (${cat})${pulse}.${severe}` }
 }
 
+// --------------------------------------------- take-when-high medicine ----
+// Dec 16 (Lee): Mom's Hydralazine says "take 1 tablet daily when blood pressure is above 180". When a reading
+// reaches a medicine's level, family phones are told right away, with the doctor's own directions; when she taps
+// "I took it", they are told that too. The level is the one typed on the medicine, else the one in its directions
+// (same rules as src/lib/meds.js levelFromDirections; tests/medlevel.test.mjs keeps them equal).
+export function levelFromDirections(text) {
+  const s = String(text || '').toLowerCase().replace(/\s+/g, ' ')
+  if (!/(blood pressure|\bbp\b|top number|systolic|\bsbp\b)/.test(s)) return null
+  const ok = (n) => n >= 100 && n <= 250
+  const incl = s.match(/(?:at or above|at or over|at least|>=|\u2265)\s*(\d{3})\b/) ||
+    s.match(/\b(\d{3})\s*(?:mm ?hg\s*)?(?:or|and)\s*(?:above|higher|more|over|greater|up)\b/)
+  if (incl && ok(+incl[1])) return { level: +incl[1], said: +incl[1], strict: false }
+  const strict = s.match(/(?:above|over|greater than|higher than|more than|exceeds|exceeding|>)\s*(\d{3})\b/)
+  if (strict && ok(+strict[1])) return { level: +strict[1] + 1, said: +strict[1], strict: true }
+  return null
+}
+export function medLevel(m) {
+  const typed = Math.round(Number(m?.takeIfSys))
+  if (typed >= 100 && typed <= 250) return { level: typed, said: typed, strict: false }
+  return levelFromDirections(m?.directions)
+}
+const levelText = (lv) => (lv.strict ? `above ${lv.said}` : `${lv.level} or higher`)
+const medName = (m) => [m?.name, m?.strength].filter(Boolean).join(' ').trim().slice(0, 60) || 'her medicine'
+
+/** The medicine (highest level first) whose level this reading reaches, or null. */
+export function medFor(meds, sys) {
+  return (Array.isArray(meds) ? meds : [])
+    .map((m) => ({ m, lv: medLevel(m) }))
+    .filter(({ lv }) => lv && Number(sys) >= lv.level)
+    .sort((a, b) => b.lv.level - a.lv.level)[0] || null
+}
+
+/** Family: a reading reached a take-when-high medicine's level. */
+export function medAlertMessage(name, r, hit) {
+  const who = (name || '').trim().slice(0, 40) || 'Your family member'
+  const dir = String(hit.m.directions || '').trim().replace(/\s+/g, ' ').slice(0, 160)
+  return { type: 'family', tag: `med-${r.id}`,
+    title: `💊 ${who}'s reading is at the ${medName(hit.m)} level`,
+    body: `${r.systolic}/${r.diastolic} is ${levelText(hit.lv)}.${dir ? ` Directions: "${dir}"` : ''} Please check in with ${who}.` }
+}
+
+/** Her own phone, for cuff readings (a typed reading already shows the medicine screen in the app). */
+export function medOwnerMessage(r, hit) {
+  return { type: 'family', tag: `med-${r.id}`, url: './',
+    title: `💊 Your reading is at the ${medName(hit.m)} level`,
+    body: `${r.systolic}/${r.diastolic} is ${levelText(hit.lv)}. Open BP Diary for what to do.` }
+}
+
+/** Family alerts for the newest readings that reach a medicine's level (one per reading). */
+export function medAlerts(name, readings, meds) {
+  const out = []
+  for (const r of readings || []) {
+    const hit = medFor(meds, r.systolic)
+    if (hit) out.push(medAlertMessage(name, r, hit))
+  }
+  return out.slice(0, 3)
+}
+
+/** Family: she tapped "I took it". */
+export function tookMessage(name, med, at, r) {
+  const who = (name || '').trim().slice(0, 40) || 'Your family member'
+  const when = new Date(at)
+  const time = isNaN(when) ? '' : new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit', timeZone: 'America/Chicago' }).format(when)
+  const m = String(med || '').trim().replace(/\s+/g, ' ').slice(0, 60) || 'her medicine'
+  return { type: 'family', tag: `took-${r?.id || 'x'}`,
+    title: `✅ ${who} took ${m}`,
+    body: `${time ? `At ${time}` : 'Just now'}${r ? `, for a top number of ${r.systolic}` : ''}.` }
+}
+
 // ----------------------------------------------------- two readings ----
 // Mom takes two readings a minute apart (AHA). The first reading's family alert is held for up to
 // HOLD_MINUTES; when the second arrives, family get ONE alert with the average. Skip (in the app)
@@ -861,9 +930,12 @@ async function handleImport(req, body, cuffKey) {
   const recent = added.filter((r) => Date.now() - new Date(r.taken_at).getTime() < 12 * 3600000).slice(-3)
   const all = [...rows, ...added]
   const plan = planAlerts(job.name, recent, rows)
+  plan.now.push(...medAlerts(job.name, recent, job.meds))
+  const hit = recent.length ? medFor(job.meds, recent[recent.length - 1].systolic) : null
   await Promise.all([
     carryOut(plan, { ownerKey: key, name: job.name, subs: job.followers || [], byId: (id) => all.find((r) => r.id === id) }, req),
     sendToAll(job.owners || [], cuffOwnerMessage(added, job.name), req).catch(() => null),
+    hit ? sendToAll(job.owners || [], medOwnerMessage(recent[recent.length - 1], hit), req).catch(() => null) : null,
   ])
   await flushDue(req).catch(() => null)
   const last = added[added.length - 1]
@@ -2085,9 +2157,24 @@ export async function handle(req) {
           plan.hold.push(r.id)
         }
       }
+      plan.now.push(...medAlerts(job.name, events.filter((e) => e.kind === 'new').map((e) => byId(e.id)).filter(Boolean), job.meds))
       const sent = await carryOut(plan, { ownerKey, name: job.name, subs, byId }, req)
       await flushDue(req).catch(() => null)
       return reply(200, { sent, held: plan.hold.length })
+    }
+
+    // She tapped "I took it" on a take-when-high medicine (Dec 16): tell family phones.
+    if (body?.action === 'took') {
+      const { code, ownerKey, readingId, med, at } = body
+      if (typeof code !== 'string' || code.length > 40 || typeof ownerKey !== 'string' || ownerKey.length > 80 ||
+          typeof readingId !== 'string' || readingId.length > 64 || typeof med !== 'string' || med.length > 120 ||
+          typeof at !== 'string' || at.length > 40 || isNaN(Date.parse(at))) {
+        return reply(400, { error: 'bad request' })
+      }
+      const job = await rpc('bp_push_job', { p_code: code, p_owner_key: ownerKey, p_ids: [readingId] })
+      const r = (job?.readings || [])[0] || null
+      const res = await sendToAll(job?.subs || [], job?.subs?.length ? tookMessage(job.name, med, at, r) : null, req)
+      return reply(200, { ok: true, sent: res?.sent || 0 })
     }
 
     // She tapped Skip: send the held alert for this reading now.

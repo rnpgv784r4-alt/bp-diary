@@ -1,7 +1,7 @@
 import Fold from './Fold.jsx'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { doctorsOf, telHref } from '../lib/doctors.js'
-import { MED_FIELDS, blankMed, cleanMed, medSummary, medsOf, takeIfLine } from '../lib/meds.js'
+import { MED_FIELDS, blankMed, cleanMed, levelFromDirections, levelText, medLevel, medSummary, medsOf, takeIfLine } from '../lib/meds.js'
 import { coverPhoto, photoToJpeg, readLabel } from '../lib/scan.js'
 import { CameraIcon, ChevronIcon, PencilIcon, PhoneIcon, PlusIcon } from './Icons.jsx'
 import LiveCam from './LiveCam.jsx'
@@ -147,8 +147,6 @@ export default function MyMeds({ settings, setSettings, toast, readOnly, who, sc
           const title = (
             <span className="block text-xl font-extrabold [overflow-wrap:break-word] [hyphens:auto]">
               {m.name ? keepDoseTogether(m.name) : 'Name not added'}{m.strength && <> <span className="font-bold text-ink-soft">{keepDoseTogether(m.strength)}</span></>}
-              {/* A "take only when high" medicine says so right under its name (Dec 11) */}
-              {m.takeIfSys && <span className="mt-1 block text-base font-bold text-crisis" data-testid="med-takeif">⚠ {takeIfLine(m)}</span>}
             </span>
           )
           return (
@@ -174,6 +172,13 @@ export default function MyMeds({ settings, setSettings, toast, readOnly, who, sc
                   </button>
                 )}
               </div>
+              {/* A "take only when high" medicine: a red and white badge, always showing, under More details
+                  (Lee, Dec 16). The level is the one typed on the medicine, else the one in its directions. */}
+              {medLevel(m) && (
+                <p className="m-0 mt-2 rounded-xl bg-cr-bg px-3 py-2 text-lg font-extrabold leading-snug text-white" data-testid="med-takeif">
+                  ⚠ Take when BP is {levelText(medLevel(m))}
+                </p>
+              )}
               {hasMore && open && (
                 <div id={`med-more-${m.id}`} data-testid="med-more">
                   {m.directions && <p className="m-0 mt-1 text-lg">{m.directions}</p>}
@@ -260,7 +265,7 @@ function MedSheet({ med, isNew, scanned, covered, unreadable, photo, doctors, on
               <dd className="m-0 text-xl font-extrabold [overflow-wrap:anywhere]">{m[f.key]}</dd>
             </div>
           ))}
-          {cleanMed(m).takeIfSys && (
+          {medLevel(cleanMed(m)) && (
             <div>
               <dt className="text-base font-bold text-ink-soft">Only when blood pressure is high</dt>
               <dd className="m-0 text-xl font-extrabold">{takeIfLine(cleanMed(m))}{cleanMed(m).recheckMin && <>, then check again after {cleanMed(m).recheckMin} minutes</>}</dd>
@@ -349,6 +354,12 @@ function MedSheet({ med, isNew, scanned, covered, unreadable, photo, doctors, on
             value={m.takeIfSys ?? ''} onChange={(e) => setM((x) => ({ ...x, takeIfSys: e.target.value.replace(/\D/g, '') }))} />
           {String(m.takeIfSys ?? '') !== '' && !cleanMed(m).takeIfSys && (
             <p className="m-0 mt-1 text-base font-bold text-due-ink">Type a top number between 100 and 250.</p>
+          )}
+          {/* Read from the directions when the box is empty (Dec 16) */}
+          {String(m.takeIfSys ?? '') === '' && levelFromDirections(m.directions) && (
+            <p className="m-0 mt-1 text-base font-bold text-crisis" data-testid="med-takeif-from-directions">
+              From the directions: take when the top number is {levelText(levelFromDirections(m.directions))}. Leave this blank to use that.
+            </p>
           )}
           <label htmlFor="med-recheck" className="mb-1 mt-3 block text-lg font-extrabold">Check again after (minutes)</label>
           <input id="med-recheck" className={field} type="text" inputMode="numeric" pattern="[0-9]*" maxLength={3} placeholder="e.g. 60"

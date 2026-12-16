@@ -67,16 +67,51 @@ export function cleanMed(m) {
   return out
 }
 
-/** Medicines whose "take when the top number is at or above" level this reading reaches (highest level first). */
-export function rescueMedsFor(settings, sys) {
-  return medsOf(settings)
-    .filter((m) => m.takeIfSys && Number(sys) >= m.takeIfSys)
-    .sort((a, b) => b.takeIfSys - a.takeIfSys)
+/*
+ * The "take when high" level (Dec 16, Lee: Mom wrote "take 1 tablet daily when blood pressure is above 180" in the
+ * directions and expected the family to be told). The level typed in "Take when the top number is at or above"
+ * wins; otherwise it is read from the directions, using only the number the doctor wrote:
+ *   "above / over / greater than / higher than / more than 180"  -> 181 and up ("above 180")
+ *   "180 or higher / 180 or above / 180 and up / at or above 180 / at least 180" -> 180 and up ("180 or higher")
+ * The directions must be about blood pressure (BP, blood pressure, top number, systolic), and the number 100-250.
+ * The same rules run on the server (notify-family levelFromDirections); tests/medlevel.test.mjs keeps them equal.
+ */
+export function levelFromDirections(text) {
+  const s = String(text || '').toLowerCase().replace(/\s+/g, ' ')
+  if (!/(blood pressure|\bbp\b|top number|systolic|\bsbp\b)/.test(s)) return null
+  const ok = (n) => n >= 100 && n <= 250
+  const incl = s.match(/(?:at or above|at or over|at least|>=|\u2265)\s*(\d{3})\b/) ||
+    s.match(/\b(\d{3})\s*(?:mm ?hg\s*)?(?:or|and)\s*(?:above|higher|more|over|greater|up)\b/)
+  if (incl && ok(+incl[1])) return { level: +incl[1], said: +incl[1], strict: false }
+  const strict = s.match(/(?:above|over|greater than|higher than|more than|exceeds|exceeding|>)\s*(\d{3})\b/)
+  if (strict && ok(+strict[1])) return { level: +strict[1] + 1, said: +strict[1], strict: true }
+  return null
 }
 
-/** "Take when top number is 170 or higher" line for a medicine, or ''. */
+/** This medicine's "take when high" level: the typed one, else the one in its directions. { level, said, strict, from } or null. */
+export function medLevel(m) {
+  const typed = Math.round(Number(m?.takeIfSys))
+  if (typed >= 100 && typed <= 250) return { level: typed, said: typed, strict: false, from: 'typed' }
+  const d = levelFromDirections(m?.directions)
+  return d ? { ...d, from: 'directions' } : null
+}
+
+/** "above 180" or "170 or higher" */
+export const levelText = (lv) => (lv ? (lv.strict ? `above ${lv.said}` : `${lv.level} or higher`) : '')
+
+/** Medicines whose "take when high" level this reading reaches (highest level first). */
+export function rescueMedsFor(settings, sys) {
+  return medsOf(settings)
+    .map((m) => ({ m, lv: medLevel(m) }))
+    .filter(({ lv }) => lv && Number(sys) >= lv.level)
+    .sort((a, b) => b.lv.level - a.lv.level)
+    .map(({ m }) => m)
+}
+
+/** "Take when top number is above 180" / "… is 170 or higher" for a medicine, or ''. */
 export function takeIfLine(m) {
-  return m?.takeIfSys ? `Take when top number is ${m.takeIfSys} or higher` : ''
+  const lv = medLevel(m)
+  return lv ? `Take when top number is ${levelText(lv)}` : ''
 }
 
 /** One line for reports: "Lisinopril 10 mg - Take 1 tablet daily (Dr. Patel)". */

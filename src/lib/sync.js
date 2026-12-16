@@ -453,6 +453,16 @@ export function useFamilySync({ kind, keys, readings, setReadings, name, setSett
     } catch { /* the alert still goes out when the wait ends */ }
   }, [kind, setSync])
 
+  /** She tapped "I took it" on a take-when-high medicine (Dec 16): tell family phones. Best effort. */
+  const medTaken = useCallback((info) => {
+    const s = ref.current.sync
+    if (kind !== 'own' || !s?.code || !s.ownerKey || !supabase || !navigator.onLine || !info?.readingId) return
+    try {
+      supabase.functions.invoke('notify-family', { body: { action: 'took', code: normCode(s.code), ownerKey: s.ownerKey,
+        readingId: String(info.readingId).slice(0, 64), med: String(info.med || '').slice(0, 120), at: info.at } }).catch(() => {})
+    } catch { /* family still sees the reading itself */ }
+  }, [kind])
+
   /** Once after the two-readings update: tell family phones how alerts work now. Resolves true when sent. */
   const announceTwoReadings = useCallback(async () => {
     const s = ref.current.sync
@@ -541,6 +551,7 @@ export function useFamilySync({ kind, keys, readings, setReadings, name, setSett
     noteDelete,
     noteChange,
     releaseAlerts,
+    medTaken,
     announceTwoReadings,
     followers: sharing ? feed.followers || [] : [],
     reactions,

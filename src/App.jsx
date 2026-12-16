@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import CrisisActions from './components/CrisisActions.jsx'
 import RescueMed, { RecheckCard, RecheckResult, activeRecheck } from './components/RescueMed.jsx'
-import { rescueMedsFor } from './lib/meds.js'
+import { medLevel, rescueMedsFor } from './lib/meds.js'
 import SecondReading, { dismissSecond } from './components/SecondReading.jsx'
 import { checkOf } from './lib/checks.js'
 import DoctorReport from './components/DoctorReport.jsx'
@@ -458,10 +458,14 @@ function Diary({ profile, theme, onProfiles, onStopFollowing, onFollowed }) {
         )}
         {screen.rescueMed && (
           <RescueMed reading={r} med={screen.rescueMed} settings={settings}
-            onTook={(med, at) => setRescue({
-              readingId: r.id, medId: med.id, medName: med.name, sys: r.sys, level: med.takeIfSys, tookAt: at,
-              recheckAt: med.recheckMin ? new Date(Date.parse(at) + med.recheckMin * 60000).toISOString() : null,
-            })} />
+            onTook={(med, at) => {
+              const lv = medLevel(med)
+              setRescue({
+                readingId: r.id, medId: med.id, medName: med.name, sys: r.sys, level: lv?.level, strict: !!lv?.strict, tookAt: at,
+                recheckAt: med.recheckMin ? new Date(Date.parse(at) + med.recheckMin * 60000).toISOString() : null,
+              })
+              fam.medTaken?.({ readingId: r.id, med: [med.name, med.strength].filter(Boolean).join(' '), at })   // tell family (Dec 16)
+            }} />
         )}
         <FeedbackCard reading={r} target={settings.target} />
         <div className="space-y-3">

@@ -343,6 +343,7 @@ begin
                                           'diastolic', r.diastolic, 'pulse', r.pulse, 'taken_at', r.taken_at))
       from public.readings r
       where r.family_id = fid and r.id = any (p_ids[1:5]) and not r.deleted), '[]'::jsonb),
+    'meds', (select coalesce(f.meds, '[]'::jsonb) from public.families f where f.id = fid),   -- Dec 16: take-when-high alert
     'subs', coalesce((
       select jsonb_agg(jsonb_build_object('endpoint', s.endpoint, 'p256dh', s.p256dh, 'auth', s.auth))
       from public.push_subs s where s.family_id = fid and s.role = 'follower'), '[]'::jsonb)
@@ -768,6 +769,7 @@ begin
 
   return jsonb_build_object(
     'name', (select f.display_name from public.families f where f.id = fid),
+    'meds', (select coalesce(f.meds, '[]'::jsonb) from public.families f where f.id = fid),   -- Dec 16: take-when-high alert
     'added', added,
     'followers', coalesce((
       select jsonb_agg(jsonb_build_object('endpoint', s.endpoint, 'p256dh', s.p256dh, 'auth', s.auth))
@@ -832,7 +834,10 @@ begin
            'pharmacy',      left(regexp_replace(coalesce(m->>'pharmacy', ''), '[[:cntrl:]<>]', '', 'g'), 60),
            'pharmacyPhone', left(regexp_replace(coalesce(m->>'pharmacyPhone', ''), '[^0-9+()., #*xX-]', '', 'g'), 30),
            'rx',            left(regexp_replace(coalesce(m->>'rx', ''), '[[:cntrl:]<>]', '', 'g'), 30),
-           'refills',       left(regexp_replace(coalesce(m->>'refills', ''), '[[:cntrl:]<>]', '', 'g'), 60)
+           'refills',       left(regexp_replace(coalesce(m->>'refills', ''), '[[:cntrl:]<>]', '', 'g'), 60),
+           -- the "take when high" level and recheck minutes (Dec 16: they were dropped here, so family never saw them)
+           'takeIfSys',     case when (m->>'takeIfSys') ~ '^[0-9]{3}$' and (m->>'takeIfSys')::int between 100 and 250 then (m->>'takeIfSys')::int end,
+           'recheckMin',    case when (m->>'recheckMin') ~ '^[0-9]{1,3}$' and (m->>'recheckMin')::int between 5 and 240 then (m->>'recheckMin')::int end
          ) order by n), '[]'::jsonb)
     into clean
   from jsonb_array_elements(p_meds) with ordinality as t(m, n)

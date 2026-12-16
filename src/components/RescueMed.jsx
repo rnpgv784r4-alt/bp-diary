@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { doctorsOf, telHref } from '../lib/doctors.js'
-import { takeIfLine } from '../lib/meds.js'
+import { levelText, medLevel, takeIfLine } from '../lib/meds.js'
 import { fmtTime } from '../lib/dates.js'
 import { btnCall, btnPrimary } from './ui.js'
 
@@ -59,7 +59,7 @@ export default function RescueMed({ reading, med, settings, onTook }) {
         Your top number is {reading.sys}
       </h2>
       <p className="m-0 mt-1 text-xl font-semibold">
-        That&rsquo;s at the level for your {med.name || 'medicine'} ({med.takeIfSys} or higher).
+        That&rsquo;s at the level for your {med.name || 'medicine'} ({levelText(medLevel(med))}).
       </p>
 
       {step === 'ask' && (
@@ -153,7 +153,7 @@ export function RecheckResult({ reading, rescue, settings, med }) {
     return (
       <section data-testid="recheck-result" className="mb-4 rounded-3xl border-4 border-line bg-card p-5 elev">
         <h2 className="m-0 text-2xl font-extrabold">Down to {reading.sys} from {rescue.sys}</h2>
-        <p className="m-0 mt-1 text-lg">It&rsquo;s below {rescue.level} now. Keep resting, and call your doctor if it climbs again or you feel unwell.</p>
+        <p className="m-0 mt-1 text-lg">It&rsquo;s {rescue.strict ? `${rescue.level - 1} or lower` : `below ${rescue.level}`} now. Keep resting, and call your doctor if it climbs again or you feel unwell.</p>
       </section>
     )
   }
