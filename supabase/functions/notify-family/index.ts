@@ -712,6 +712,19 @@ export function aiCost(model, usage) {
   const u = usage || {}
   return (n(u.input_tokens) * p[0] + n(u.output_tokens) * p[1] + n(u.cache_read_input_tokens) * p[2] + n(u.cache_creation_input_tokens) * p[3]) / 1e6
 }
+// Dec 17: Claude Sonnet 5.5 thinks before it answers unless told otherwise (effort "high"), and that thinking
+// counts against max_tokens and is paid for as output. About half the recipe answers ran out at 12,000 tokens
+// before the recipes were written ("That didn't work this time"), and a label scan ran out at 1,024.
+// (Forcing the tool with tool_choice is not allowed on this model.) So every quick job says how much to think:
+//   'none'   = no thinking before the answer (reading a label, sorting her own words into the list);
+//   'little' = a little, only when it helps (recipes: the sodium and carbohydrate sums).
+// Only sent to the model these settings were checked on; another model set by secret gets none of it.
+export function thinkingFor(model, how) {
+  if (!/^claude-sonnet-5-5/.test(String(model || ''))) return {}
+  return how === 'none'
+    ? { thinking: { type: 'between_tools' }, output_config: { effort: 'low' } }
+    : { thinking: { type: 'adaptive' }, output_config: { effort: 'low' } }
+}
 /** Writes down what one AI answer cost. Never stops the answer from going back. */
 async function logAi(kind, data) {
   try {
@@ -1021,6 +1034,7 @@ async function handleScan(body) {
       body: JSON.stringify({
         model: Deno.env.get('SCAN_MODEL') || 'claude-sonnet-5-5',
         max_tokens: 1024,
+        ...thinkingFor(Deno.env.get('SCAN_MODEL') || 'claude-sonnet-5-5', 'none'),
         tools: [SCAN_TOOL],
         messages: [{
           role: 'user',
@@ -1086,8 +1100,7 @@ const RECIPE_TOOL = {
               },
             },
             steps: { type: 'array', items: { type: 'string' }, description: 'Each step says the exact amount whenever it uses an ingredient, e.g. "Toss with 1 tbsp olive oil", never "half the oil".' },
-            // Dec 17: ingredients and steps are written first, then the nutrition numbers from that list (the tool is
-            // called straight away now, with no working-out beforehand).
+            // Dec 17: ingredients and steps are written first, then the nutrition numbers from that list.
             sodiumMg: { type: 'integer', description: 'Careful estimate of sodium per serving in mg, from typical U.S. nutrition data for the ingredients exactly as listed.' },
             carbsG: { type: 'integer', description: 'Careful estimate of total carbohydrate per serving in grams.' },
             fatG: { type: 'number', description: 'Total fat per serving in grams.' },
@@ -1449,10 +1462,8 @@ async function handleRecipes(body) {
       body: JSON.stringify({
         model: Deno.env.get('RECIPE_MODEL') || Deno.env.get('SCAN_MODEL') || 'claude-sonnet-5-5',
         max_tokens: 12000, // Dec 9: 6000 ran out mid-answer for a lunch batch (stop_reason max_tokens)
+        ...thinkingFor(Deno.env.get('RECIPE_MODEL') || Deno.env.get('SCAN_MODEL') || 'claude-sonnet-5-5', 'little'),
         tools: [RECIPE_TOOL],
-        // Dec 17: about half the answers ran out at 12,000 (searches most of all): the helper wrote pages of
-        // working-out before the recipes. Now it must call record_recipes straight away.
-        tool_choice: { type: 'tool', name: 'record_recipes' },
         messages: [{ role: 'user', content: recipePrompt(meds, have, { plan, conditions, allergies, other, avoid, notes, pantry, meal, age, sex, craving }) }],
       }),
       signal: AbortSignal.timeout(120_000),
@@ -1536,6 +1547,7 @@ async function handleDiet(body) {
       body: JSON.stringify({
         model: Deno.env.get('RECIPE_MODEL') || Deno.env.get('SCAN_MODEL') || 'claude-sonnet-5-5',
         max_tokens: 800,
+        ...thinkingFor(Deno.env.get('RECIPE_MODEL') || Deno.env.get('SCAN_MODEL') || 'claude-sonnet-5-5', 'none'),
         tools: [DIET_TOOL],
         messages: [{ role: 'user', content: `A person using a blood pressure app described their health and diet in their own words:\n"""${text}"""\nRecord it with record_diet. Only include what they actually said. Condition keys: diabetes (diabetes or prediabetes), kidney (kidney disease), heartFailure, cholesterol (high cholesterol), gout, gluten (celiac or gluten-free), chewing (trouble chewing or swallowing), vegetarian, stroke (had a stroke or mini-stroke/TIA).` }],
       }),
