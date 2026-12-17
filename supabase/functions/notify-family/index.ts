@@ -1073,15 +1073,6 @@ const RECIPE_TOOL = {
             summary: { type: 'string', description: 'One friendly sentence about the dish.' },
             servings: { type: 'integer' },
             minutes: { type: 'integer', description: 'Total time in minutes.' },
-            sodiumMg: { type: 'integer', description: 'Careful estimate of sodium per serving in mg, from typical U.S. nutrition data for the ingredients exactly as listed.' },
-            carbsG: { type: 'integer', description: 'Careful estimate of total carbohydrate per serving in grams.' },
-            fatG: { type: 'number', description: 'Total fat per serving in grams.' },
-            satFatG: { type: 'number', description: 'Saturated fat per serving in grams.' },
-            cholMg: { type: 'integer', description: 'Cholesterol per serving in mg.' },
-            fiberG: { type: 'number', description: 'Dietary fiber per serving in grams.' },
-            sugarG: { type: 'number', description: 'Total sugars per serving in grams (natural and added).' },
-            addedSugarG: { type: 'number', description: 'Added sugars per serving in grams (honey, syrup, sugar; not the natural sugar in fruit or milk).' },
-            proteinG: { type: 'number', description: 'Protein per serving in grams.' },
             ingredients: {
               type: 'array',
               items: {
@@ -1095,6 +1086,17 @@ const RECIPE_TOOL = {
               },
             },
             steps: { type: 'array', items: { type: 'string' }, description: 'Each step says the exact amount whenever it uses an ingredient, e.g. "Toss with 1 tbsp olive oil", never "half the oil".' },
+            // Dec 17: ingredients and steps are written first, then the nutrition numbers from that list (the tool is
+            // called straight away now, with no working-out beforehand).
+            sodiumMg: { type: 'integer', description: 'Careful estimate of sodium per serving in mg, from typical U.S. nutrition data for the ingredients exactly as listed.' },
+            carbsG: { type: 'integer', description: 'Careful estimate of total carbohydrate per serving in grams.' },
+            fatG: { type: 'number', description: 'Total fat per serving in grams.' },
+            satFatG: { type: 'number', description: 'Saturated fat per serving in grams.' },
+            cholMg: { type: 'integer', description: 'Cholesterol per serving in mg.' },
+            fiberG: { type: 'number', description: 'Dietary fiber per serving in grams.' },
+            sugarG: { type: 'number', description: 'Total sugars per serving in grams (natural and added).' },
+            addedSugarG: { type: 'number', description: 'Added sugars per serving in grams (honey, syrup, sugar; not the natural sugar in fruit or milk).' },
+            proteinG: { type: 'number', description: 'Protein per serving in grams.' },
             photoQuery: { type: 'string', description: '2 to 4 plain words naming the dish for a stock photo search, e.g. "turkey chili" or "baked salmon". No brand names.' },
           },
           required: ['title', 'summary', 'servings', 'minutes', 'sodiumMg', 'carbsG', 'fatG', 'satFatG', 'cholMg', 'fiberG', 'sugarG', 'addedSugarG', 'proteinG', 'ingredients', 'steps'],
@@ -1448,6 +1450,9 @@ async function handleRecipes(body) {
         model: Deno.env.get('RECIPE_MODEL') || Deno.env.get('SCAN_MODEL') || 'claude-sonnet-5-5',
         max_tokens: 12000, // Dec 9: 6000 ran out mid-answer for a lunch batch (stop_reason max_tokens)
         tools: [RECIPE_TOOL],
+        // Dec 17: about half the answers ran out at 12,000 (searches most of all): the helper wrote pages of
+        // working-out before the recipes. Now it must call record_recipes straight away.
+        tool_choice: { type: 'tool', name: 'record_recipes' },
         messages: [{ role: 'user', content: recipePrompt(meds, have, { plan, conditions, allergies, other, avoid, notes, pantry, meal, age, sex, craving }) }],
       }),
       signal: AbortSignal.timeout(120_000),
@@ -1467,7 +1472,8 @@ async function handleRecipes(body) {
   // A search where nothing written could fit her rules: say so (not an error).
   if (!recipes.length && craving && use && data?.stop_reason !== 'max_tokens') return reply(200, { ok: true, recipes: [], none: true })
   if (!recipes.length) {
-    console.error('recipe helper gave no usable recipes', data?.stop_reason)
+    const wrote = Array.isArray(data?.content) ? data.content.filter((c) => c.type === 'text').reduce((n, c) => n + String(c.text || '').length, 0) : 0
+    console.error('recipe helper gave no usable recipes', data?.stop_reason, `text ${wrote} chars`, `recipes written ${Array.isArray(use?.input?.recipes) ? use.input.recipes.length : 'none'}`, craving ? 'search' : pantry ? 'kitchen' : meal || 'weekly')
     return reply(502, { error: 'failed' })
   }
   return reply(200, { ok: true, recipes })
