@@ -723,7 +723,7 @@ export function thinkingFor(model, how) {
   if (!/^claude-sonnet-5-5/.test(String(model || ''))) return {}
   return how === 'none'
     ? { thinking: { type: 'between_tools' }, output_config: { effort: 'low' } }
-    : { thinking: { type: 'adaptive' }, output_config: { effort: 'low' } }
+    : { thinking: { type: 'adaptive' }, output_config: { effort: 'medium' } }
 }
 /** Writes down what one AI answer cost. Never stops the answer from going back. */
 async function logAi(kind, data) {
@@ -1480,6 +1480,8 @@ async function handleRecipes(body) {
   await logAi('recipes', data)
   const use = Array.isArray(data?.content) ? data.content.find((c) => c.type === 'tool_use' && c.name === 'record_recipes') : null
   const recipes = use ? cleanRecipes(use.input, meds, { conditions, allergies, other, avoid, pantryMode: !!pantry, meal, max: meal ? 4 : craving ? 2 : 3 }) : []
+  // How many were written and how many passed her rules (no names, no health details), to tell a thin answer from a strict check.
+  console.log('recipes', craving ? 'search' : pantry ? 'kitchen' : meal || 'weekly', 'written', Array.isArray(use?.input?.recipes) ? use.input.recipes.length : 0, 'kept', recipes.length, data?.stop_reason, 'tokens', data?.usage?.output_tokens)
   // A search where nothing written could fit her rules: say so (not an error).
   if (!recipes.length && craving && use && data?.stop_reason !== 'max_tokens') return reply(200, { ok: true, recipes: [], none: true })
   if (!recipes.length) {
