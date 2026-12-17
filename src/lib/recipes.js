@@ -477,8 +477,9 @@ export function hasItem(ing, itemState = {}) {
   if (k in itemState) return !!itemState[k]
   return !!ing.have || STAPLE.test(ing.item)
 }
-/** Price to show for an ingredient: the store's live price when we have it, else the estimate. */
-export const priceOf = (ing, live) => live?.prices?.[ing.item]?.price || ing.price || 0
+/** Price to show for an ingredient: the store's live price when we have it, else the estimate.
+ *  Cooking for more people can need more than one package (`packs`, set by scaleRecipe in scale.js). */
+export const priceOf = (ing, live) => Math.round((live?.prices?.[ing.item]?.price || ing.price || 0) * (ing.packs > 0 ? ing.packs : 1) * 100) / 100
 export function costOf(recipe, itemState = {}, live = null) {
   const buy = recipe.ingredients.filter((i) => !hasItem(i, itemState))
   const priced = buy.filter((i) => priceOf(i, live) > 0)
@@ -503,10 +504,10 @@ export function combineRecipes(recipes) {
       if (cur) {
         cur.uses.push(use)
         // One bottle or jar covers every recipe for oils and spices; other items count per recipe.
-        if (!STAPLE.test(ing.item)) cur.price = Math.round(((cur.price || 0) + (ing.price || 0)) * 100) / 100
+        if (!STAPLE.test(ing.item)) cur.price = Math.round(((cur.price || 0) + priceOf(ing)) * 100) / 100
         cur.have = cur.have && !!ing.have
       } else {
-        byKey.set(k, { item: ing.item, uses: [use], price: ing.price || 0, have: !!ing.have })
+        byKey.set(k, { item: ing.item, uses: [use], price: priceOf(ing), have: !!ing.have })
       }
     }
   }

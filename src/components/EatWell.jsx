@@ -12,6 +12,7 @@ import { makeRecipePdf } from '../lib/recipePdf.js'
 import { SHARED_EVENT, recipeIdIn, shareRecipeLink } from '../lib/sharedRecipe.js'
 import { deliverPdf, isTouchPhone } from '../lib/share.js'
 import { dayKey } from '../lib/dates.js'
+import { COOK_MAX, COOK_MIN, readCookFor, saveCookFor, scaleRecipe } from '../lib/scale.js'
 import { CheckIcon, ChevronIcon, ShareIcon, PrintIcon, SparkleIcon } from './Icons.jsx'
 import Sheet from './Sheet.jsx'
 import { btnPrimary, btnSecondary, field } from './ui.js'
@@ -409,6 +410,9 @@ function MealsHome({ settings, setSettings, readOnly, who, creds, toast, meds, r
   const week = weekOf()
   const [status, setStatus] = useState(null) // null | 'loading' | { error }
   const [open, setOpen] = useState(null)
+  // "Cooking for" (Lee, Dec 17): one number for the household, kept on this device; every recipe's amounts follow it.
+  const [cookFor, setCookForState] = useState(readCookFor)
+  const setCookFor = (n) => { saveCookFor(n); setCookForState(n) }
   const [pantry, setPantry] = useState('')
   const [cook, setCook] = useState(null) // null | 'loading' | { error } | { recipes }
   const asked = useRef(false)
@@ -678,7 +682,7 @@ function MealsHome({ settings, setSettings, readOnly, who, creds, toast, meds, r
               <p className="m-0 mt-1 text-lg">
                 {weekRecipes.length === 1 ? '1 meal' : `${weekRecipes.length} meals`}: {weekRecipes.map((r) => r.title).join(', ')}.
               </p>
-              <button type="button" className={`${btnPrimary} mt-3`} onClick={() => setOpen(combineRecipes(weekRecipes))}>
+              <button type="button" className={`${btnPrimary} mt-3`} onClick={() => setOpen(combineRecipes(weekRecipes.map((r) => scaleRecipe(r, cookFor))))}>
                 Open the shopping list
               </button>
               {!readOnly && <button type="button" className={`${linkBtn} mt-1`} onClick={() => {
@@ -816,6 +820,7 @@ function MealsHome({ settings, setSettings, readOnly, who, creds, toast, meds, r
 
       {open && (
         <RecipeSheet recipe={open} store={readOnly && !shared ? null : store} note={recipeNote(open, rules)} toast={toast} onClose={() => setOpen(null)}
+          cookFor={cookFor} onCookFor={setCookFor}
           creds={readOnly ? null : creds} itemState={settings.itemState || {}}
           onHave={(ing, have) => setSettings((s) => ({ ...s, itemState: { ...(s.itemState || {}), [itemKey(ing.item)]: have } }))}
           inWeek={weekIds.includes(open.id)}
@@ -898,8 +903,12 @@ function RecipeList({ list, onOpen, badge, isFav, onStar, newWeek, suggestedBy, 
   )
 }
 
-function RecipeSheet({ recipe: r, store, note, toast, onClose, fav, onFav, suggested, onRemove, creds, itemState, onHave, inWeek, onWeek, basis }) {
-  const isWeek = r.id === 'week'
+function RecipeSheet({ recipe: saved, store, note, toast, onClose, fav, onFav, suggested, onRemove, creds, itemState, onHave, inWeek, onWeek, basis, cookFor = null, onCookFor }) {
+  const isWeek = saved.id === 'week'
+  // The recipe as shown: amounts, steps and cost for the number she is cooking for. `saved` is the recipe as written
+  // (shared links send that one). The week's list arrives already changed.
+  const r = isWeek ? saved : scaleRecipe(saved, cookFor)
+  const people = r.servings
   const photo = useContext(PhotoCtx)[r.id]
   const shopId = useId()
   const cookId = useId()
@@ -941,7 +950,7 @@ function RecipeSheet({ recipe: r, store, note, toast, onClose, fav, onFav, sugge
   const shareRecipe = async () => {
     setPrinting(true)
     try {
-      const how = await shareRecipeLink(r, photo)
+      const how = await shareRecipeLink(saved, photo)
       if (how === 'copied') toast('Link copied. Paste it in a message.')
     } catch {
       toast('Sorry, the recipe couldn’t be shared. Please try again.')
@@ -1016,6 +1025,36 @@ function RecipeSheet({ recipe: r, store, note, toast, onClose, fav, onFav, sugge
       </p>}
       {note && (
         <p className="m-0 mt-3 rounded-2xl border-4 border-due bg-due-bg p-4 text-lg font-bold text-due-ink" role="note">{note}</p>
+      )}
+      {!isWeek && onCookFor && (
+        <div className="mt-3 rounded-2xl border-2 border-line bg-card p-3" data-testid="cook-for">
+          {/* The words on their own line: beside the buttons they broke into letters at big text (325 px) */}
+          <div>
+            <span id="cook-for-h" className="block text-lg font-extrabold">Cooking for</span>
+            <span role="group" aria-labelledby="cook-for-h" className="mt-1 flex items-center justify-between gap-2">
+              <button type="button" aria-label="Cook for one fewer" disabled={people <= COOK_MIN} onClick={() => onCookFor(people - 1)} data-testid="cook-less"
+                className="flex size-12 items-center justify-center rounded-full border-2 border-line-strong bg-card text-3xl font-bold leading-none text-ink active:opacity-70 disabled:opacity-40">−</button>
+              <span aria-live="polite" data-testid="cook-n" className="min-w-0 flex-1 whitespace-nowrap text-center text-[min(1.5rem,6.4vw)] font-extrabold tabular-nums">{people === 1 ? '1 person' : `${people} people`}</span>
+              <button type="button" aria-label="Cook for one more" disabled={people >= COOK_MAX} onClick={() => onCookFor(people + 1)} data-testid="cook-more"
+                className="flex size-12 items-center justify-center rounded-full border-2 border-line-strong bg-card text-3xl font-bold leading-none text-ink active:opacity-70 disabled:opacity-40">+</button>
+            </span>
+          </div>
+          {r.scaledFrom ? (
+            <p className="m-0 mt-2 text-base text-ink-soft" data-testid="cook-note">
+              Amounts changed from the recipe’s {r.scaledFrom === 1 ? '1 serving' : `${r.scaledFrom} servings`}. {people > r.scaledFrom ? 'It may need a bigger pan and a few more minutes.' : 'It may cook a little faster, so check it early.'} Nutrition is per serving and stays the same.
+            </p>
+          ) : (
+            <p className="m-0 mt-2 text-base text-ink-soft">Tap − or + and the amounts change to match. Every recipe will use your number.</p>
+          )}
+          {cookFor != null && (
+            <button type="button" onClick={() => onCookFor(null)} data-testid="cook-reset" className="mt-1 min-h-11 text-left text-base font-bold text-brand-ink underline underline-offset-4">
+              Use each recipe’s own amounts
+            </button>
+          )}
+        </div>
+      )}
+      {isWeek && cookFor != null && (
+        <p className="m-0 mt-2 text-lg font-bold" data-testid="cook-week">Amounts are for cooking for {cookFor === 1 ? '1 person' : `${cookFor} people`}. Change it on any recipe.</p>
       )}
       {!isWeek && <NutritionFacts r={r} />}
 
