@@ -1610,6 +1610,87 @@ revoke all on function public.bp_get_recipe(text) from public;
 grant execute on function public.bp_share_recipe(jsonb) to anon, authenticated;
 grant execute on function public.bp_get_recipe(text) to anon, authenticated;
 
+-- ------------------------------------------------------------------ missed reading (Dec 19, 2026) ----
+-- If she hasn't taken the morning reading by 10 AM, or the evening reading by 9 PM (Central), every device that
+-- follows her is told. missed_sent makes sure a family is told once per day and reading.
+create table if not exists public.missed_sent (
+  family_id uuid not null references public.families(id) on delete cascade,
+  day       date not null,
+  session   text not null check (session in ('morning', 'evening')),
+  sent_at   timestamptz not null default now(),
+  primary key (family_id, day, session)
+);
+alter table public.missed_sent enable row level security;
+revoke all on public.missed_sent from anon, authenticated;
+
+-- Server only: every family with a follower device and no reading for that day and time of day, not yet told.
+-- Claims it (so a second run sends nothing), then returns her name and the follower devices.
+create or replace function public.bp_missed_due(p_day date, p_session text)
+returns jsonb
+language plpgsql security definer
+set search_path = ''
+as $$
+declare
+  out jsonb;
+begin
+  if p_day is null or p_session is null or p_session not in ('morning', 'evening') then
+    return '[]'::jsonb;
+  end if;
+  with fams as (
+    insert into public.missed_sent (family_id, day, session)
+    select distinct s.family_id, p_day, p_session from public.push_subs s
+    where s.role = 'follower'
+      and not exists (select 1 from public.readings r
+                      where r.family_id = s.family_id and r.day = p_day and r.session = p_session and not r.deleted)
+    on conflict do nothing
+    returning family_id
+  )
+  select coalesce(jsonb_agg(jsonb_build_object(
+    'name', (select f.display_name from public.families f where f.id = fams.family_id),
+    'subs', coalesce((
+      select jsonb_agg(jsonb_build_object('endpoint', s.endpoint, 'p256dh', s.p256dh, 'auth', s.auth))
+      from public.push_subs s where s.family_id = fams.family_id and s.role = 'follower'), '[]'::jsonb)
+  )), '[]'::jsonb) into out from fams;
+  delete from public.missed_sent where day < p_day - 30;
+  return out;
+end;
+$$;
+revoke all on function public.bp_missed_due(date, text) from public, anon, authenticated;
+grant execute on function public.bp_missed_due(date, text) to service_role;
+
+-- A marked test of the missed-reading notice. A pass is a row put here by hand in the SQL editor (the hash of a
+-- random word, the family, and optionally one device); it works once and for 15 minutes.
+create table if not exists public.missed_test (
+  pass_hash text primary key,
+  family_id uuid not null references public.families(id) on delete cascade,
+  endpoint  text,                          -- null = every device that follows her
+  made_at   timestamptz not null default now()
+);
+alter table public.missed_test enable row level security;
+revoke all on public.missed_test from anon, authenticated;
+
+create or replace function public.bp_missed_test(p_pass text)
+returns jsonb
+language plpgsql security definer
+set search_path = ''
+as $$
+declare
+  t public.missed_test;
+begin
+  delete from public.missed_test where made_at < now() - interval '15 minutes';
+  delete from public.missed_test m where m.pass_hash = public.bp_hash(p_pass) returning m.* into t;
+  if t.family_id is null then return null; end if;
+  return jsonb_build_object(
+    'name', (select f.display_name from public.families f where f.id = t.family_id),
+    'subs', coalesce((
+      select jsonb_agg(jsonb_build_object('endpoint', s.endpoint, 'p256dh', s.p256dh, 'auth', s.auth))
+      from public.push_subs s
+      where s.family_id = t.family_id and s.role = 'follower' and (t.endpoint is null or s.endpoint = t.endpoint)), '[]'::jsonb));
+end;
+$$;
+revoke all on function public.bp_missed_test(text) from public, anon, authenticated;
+grant execute on function public.bp_missed_test(text) to service_role;
+
 -- Every minute, send the alerts whose wait is over (Supabase Cron = pg_cron + pg_net).
 -- Keep this block last: if it fails, everything above is already in place, and the function
 -- also sends due alerts whenever it runs for any other reason.
@@ -1645,6 +1726,18 @@ select cron.schedule(
   $cron$ select net.http_post(
     url := 'https://hfovdlyuriixnzentfnr.supabase.co/functions/v1/notify-family',
     body := '{"action":"credits_daily"}'::jsonb,
+    headers := '{"Content-Type":"application/json"}'::jsonb
+  ) $cron$
+);
+
+-- Missed reading: 15:00 and 16:00 UTC (one of them is 10 AM in Chicago) and 02:00 and 03:00 UTC (one of them is
+-- 9 PM). The function only sends from 10 AM and from 9 PM Chicago time, and missed_sent stops a second send.
+select cron.schedule(
+  'bp-missed-reading',
+  '0 2,3,15,16 * * *',
+  $cron$ select net.http_post(
+    url := 'https://hfovdlyuriixnzentfnr.supabase.co/functions/v1/notify-family',
+    body := '{"action":"missed"}'::jsonb,
     headers := '{"Content-Type":"application/json"}'::jsonb
   ) $cron$
 );

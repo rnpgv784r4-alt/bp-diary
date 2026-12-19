@@ -18,6 +18,8 @@
 //        saved once in Storage bucket recipe-photos; needs the OPENAI_API_KEY secret)
 //   { action: 'credits_daily' }                          → morning AI-credits notice (Supabase Cron, from 7 AM Chicago)
 //   { action: 'credits_test', key }                      → the same notice now, to the credits devices
+//   { action: 'missed' }                                 → "hasn't taken the morning / evening reading yet" to family devices
+//        (Supabase Cron; only sends from 10 AM and from 9 PM Chicago time, once per family, day and reading)
 //
 // The notification keys are made automatically the first time and kept in the
 // database (table push_config), which only this function can read.
@@ -617,6 +619,50 @@ async function sendWeekly(req, at = new Date()) {
     }
   }
   return { ok: true, week: wk.key, sent }
+}
+
+// ------------------------------------------- missed reading (Lee, Dec 19) ----
+// If she hasn't taken the morning reading by 10 AM, or the evening reading by 9 PM (Chicago time), every device
+// that follows her is told once. Her own devices are not sent this.
+export const MISSED_AT = { morning: { hour: 10, label: '10 AM' }, evening: { hour: 21, label: '9 PM' } }
+
+/** Which reading is being checked right now: the hour it is due, and the hour after as a catch-up
+ *  (Supabase Cron runs at two UTC hours because of daylight time; missed_sent stops a second send). */
+export function missedSession(now) {
+  const h = now.getUTCHours()
+  for (const s of ['morning', 'evening']) if (h === MISSED_AT[s].hour || h === MISSED_AT[s].hour + 1) return s
+  return null
+}
+
+export function missedMessage(name, session, day) {
+  const who = (name || '').trim().slice(0, 40) || 'Your family member'
+  const s = session === 'evening' ? 'evening' : 'morning'
+  return { type: 'family', tag: `bp-missed-${day}-${s}`,
+    title: `⏰ ${who} hasn't taken the ${s} reading yet`,
+    body: `It's past ${MISSED_AT[s].label} and no ${s} reading has come in. You may want to check in with ${who}.` }
+}
+
+/** A test of the notice, clearly marked, so nobody thinks a reading was really missed. */
+export function missedTestMessage(name, session) {
+  const who = (name || '').trim().slice(0, 40) || 'Your family member'
+  const s = session === 'evening' ? 'evening' : 'morning'
+  return { type: 'family', tag: 'bp-missed-test',
+    title: `🧪 Test: ${who} hasn't taken the ${s} reading yet`,
+    body: `Only a test, nothing is wrong. From now on you'll get this if ${who} hasn't taken the morning reading by 10 AM or the evening reading by 9 PM.` }
+}
+
+async function sendMissed(req, at = new Date()) {
+  const now = chicagoNow(at)
+  const session = missedSession(now)
+  if (!session) return { skipped: true }
+  const day = now.toISOString().slice(0, 10)
+  const fams = await rpc('bp_missed_due', { p_day: day, p_session: session })
+  let sent = 0
+  for (const f of Array.isArray(fams) ? fams : []) {
+    const res = await sendToAll(f.subs || [], missedMessage(f.name, session, day), req).catch(() => null)
+    sent += res?.sent || 0
+  }
+  return { ok: true, day, session, families: Array.isArray(fams) ? fams.length : 0, sent }
 }
 
 export function followedMessage(follower) {
@@ -2250,6 +2296,21 @@ export async function handle(req) {
       if (typeof body.key !== 'string' || body.key.length < 20 || body.key.length > 80) return reply(400, { error: 'bad request' })
       const out = await sendCredits(req, true, body.key)
       return out ? reply(200, out) : reply(403, { error: 'not_allowed' })
+    }
+
+    // Missed reading (Lee, Dec 19): from Supabase Cron. Only sends from 10 AM (morning) and from 9 PM (evening)
+    // Chicago time, once per family, day and reading, and only when no reading has come in, so it needs no key.
+    if (body?.action === 'missed') {
+      return reply(200, await sendMissed(req))
+    }
+
+    // A marked test of the missed-reading notice. Needs a one-time pass that only the database owner can make
+    // (table missed_test), so nobody else can send it.
+    if (body?.action === 'missed_test') {
+      if (typeof body.pass !== 'string' || body.pass.length < 20 || body.pass.length > 80) return reply(400, { error: 'bad request' })
+      const job = await rpc('bp_missed_test', { p_pass: body.pass })
+      if (!job) return reply(403, { error: 'not_allowed' })
+      return reply(200, await sendToAll(job.subs || [], missedTestMessage(job.name, body.session), req))
     }
 
     // Sundays from Supabase Cron (or by hand). Sends only on Sunday from 9 AM Chicago time, once a week, so it needs no key.

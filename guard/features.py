@@ -60,6 +60,8 @@ CHECKS = [
     ('Server: Skip sends the held alert', '../supabase/functions/notify-family/index.ts', "action === 'release'"),
     ('Server: cron flush', '../supabase/functions/notify-family/index.ts', "action === 'flush'"),
     ('SQL: alert hold queue + cron', '../supabase/schema.sql', 'bp-alert-flush'),
+    ('Server: missed reading notice (10 AM / 9 PM)', '../supabase/functions/notify-family/index.ts', "action === 'missed'"),
+    ('SQL: missed reading check + cron', '../supabase/schema.sql', 'bp-missed-reading'),
     ('App: Skip releases the family alert', 'App.jsx', 'fam.releaseAlerts([r.id])'),
     ('App: one-time family notice', 'App.jsx', 'announceTwoReadings'),
     ('Evening Blessing', C + 'EveningBlessing.jsx', 'Return'),
