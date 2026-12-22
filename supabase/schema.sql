@@ -1691,6 +1691,42 @@ $$;
 revoke all on function public.bp_missed_test(text) from public, anon, authenticated;
 grant execute on function public.bp_missed_test(text) to service_role;
 
+-- A one-time news notice about an update (Dec 22, 2026). A pass is a row put here by hand in the SQL editor: the hash
+-- of a random word, the family, who gets it (follower = devices that follow her, owner = her own devices) and the
+-- words. It works once and for 15 minutes. The function action is 'news'.
+create table if not exists public.news_pass (
+  pass_hash text primary key,
+  family_id uuid not null references public.families(id) on delete cascade,
+  role      text not null check (role in ('follower', 'owner')),
+  title     text not null check (char_length(title) between 1 and 80),
+  body      text not null check (char_length(body) between 1 and 240),
+  made_at   timestamptz not null default now()
+);
+alter table public.news_pass enable row level security;
+revoke all on public.news_pass from anon, authenticated;
+
+create or replace function public.bp_news(p_pass text)
+returns jsonb
+language plpgsql security definer
+set search_path = ''
+as $$
+declare
+  t public.news_pass;
+begin
+  delete from public.news_pass where made_at < now() - interval '15 minutes';
+  delete from public.news_pass m where m.pass_hash = public.bp_hash(p_pass) returning m.* into t;
+  if t.family_id is null then return null; end if;
+  return jsonb_build_object(
+    'title', t.title, 'body', t.body,
+    'subs', coalesce((
+      select jsonb_agg(jsonb_build_object('endpoint', s.endpoint, 'p256dh', s.p256dh, 'auth', s.auth))
+      from public.push_subs s
+      where s.family_id = t.family_id and s.role = t.role), '[]'::jsonb));
+end;
+$$;
+revoke all on function public.bp_news(text) from public, anon, authenticated;
+grant execute on function public.bp_news(text) to service_role;
+
 -- Every minute, send the alerts whose wait is over (Supabase Cron = pg_cron + pg_net).
 -- Keep this block last: if it fails, everything above is already in place, and the function
 -- also sends due alerts whenever it runs for any other reason.

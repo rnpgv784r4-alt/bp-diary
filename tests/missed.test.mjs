@@ -75,3 +75,13 @@ globalThis.Date = realNow
 globalThis.fetch = realFetch
 
 console.log('missed reading: all checks passed')
+
+// A one-time news notice (Dec 22): words come from the database row and are tidied; empty words send nothing.
+{
+  const { newsMessage } = await import('../supabase/functions/notify-family/index.ts')
+  const m = newsMessage({ title: ' New in  BP Diary\n', body: 'A <b>low</b> reading alert. ' + 'x'.repeat(400) })
+  assert.equal(m.title, 'New in BP Diary'); assert.equal(m.tag, 'bp-news'); assert.equal(m.url, './')
+  assert.equal(m.body.length, 240); assert.doesNotMatch(m.body, /[<>]/)
+  assert.equal(newsMessage({ title: '', body: 'x' }), null); assert.equal(newsMessage(null), null)
+  console.log('news notice: passed')
+}

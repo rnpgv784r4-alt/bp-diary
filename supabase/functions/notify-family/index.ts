@@ -661,6 +661,16 @@ export function missedTestMessage(name, session) {
     body: `Only a test, nothing is wrong. From now on you'll get this if ${who} hasn't taken the morning reading by 10 AM or the evening reading by 9 PM.` }
 }
 
+/**
+ * A one-time news notice (Lee, Dec 22, 2026: "send an update through notifications about the changes made").
+ * The words are written by the database owner in table news_pass (never by a caller); this only tidies them.
+ */
+export function newsMessage(job) {
+  const tidy = (t, n) => String(t || '').replace(/[\u0000-\u001f\u007f<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n)
+  const title = tidy(job?.title, 80), body = tidy(job?.body, 240)
+  return title && body ? { type: 'family', tag: 'bp-news', url: './', title, body } : null
+}
+
 async function sendMissed(req, at = new Date()) {
   const now = chicagoNow(at)
   const session = missedSession(now)
@@ -2329,6 +2339,16 @@ export async function handle(req) {
       const job = await rpc('bp_missed_test', { p_pass: body.pass })
       if (!job) return reply(403, { error: 'not_allowed' })
       return reply(200, await sendToAll(job.subs || [], missedTestMessage(job.name, body.session), req))
+    }
+
+    // A one-time news notice about an update. Needs a one-time pass that only the database owner can make (table
+    // news_pass, which also holds the words and who gets them), so nobody else can send one.
+    if (body?.action === 'news') {
+      if (typeof body.pass !== 'string' || body.pass.length < 20 || body.pass.length > 80) return reply(400, { error: 'bad request' })
+      const job = await rpc('bp_news', { p_pass: body.pass })
+      const msg = newsMessage(job)
+      if (!job || !msg) return reply(403, { error: 'not_allowed' })
+      return reply(200, await sendToAll(job.subs || [], msg, req))
     }
 
     // Sundays from Supabase Cron (or by hand). Sends only on Sunday from 9 AM Chicago time, once a week, so it needs no key.
