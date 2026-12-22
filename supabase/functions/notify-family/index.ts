@@ -395,13 +395,20 @@ const category = (s, d) =>
   s > 180 || d > 120 ? 'Severe' : s >= 140 || d >= 90 ? 'High: Stage 2' : s >= 130 || d >= 80 ? 'High: Stage 1'
     : s < 90 || d < 60 ? 'Low' : s >= 120 ? 'Elevated' : 'Normal'
 
+// A low reading (her doctor, Dec 22, 2026): top number under 90 OR bottom number under 60. Either one alone counts,
+// even when the other number puts the reading in a higher group (135/58). Family are told right away and asked to
+// check in. Same rule as src/lib/lowReading.js (tests/low.test.mjs keeps both equal). Never for a very high reading.
+export const lowReading = (s, d) => !(s > 180 || d > 120) && (s < 90 || d < 60)
+export const lowNote = (s, d) => (s < 90 && d < 60 ? 'Both numbers are low' : s < 90 ? 'The top number is under 90' : 'The bottom number is under 60')
+
 export function message(name, r, kind) {
   const who = (name || '').trim().slice(0, 40) || 'Your family member'
   const session = r.session === 'evening' ? 'evening' : 'morning'
   const cat = category(r.systolic, r.diastolic)
   const pulse = r.pulse ? ` · Pulse ${r.pulse}` : ''
   const icon = session === 'evening' ? '🌙' : '☀️'
-  const severe = cat === 'Severe' ? ` Please check in with ${who}.` : ''
+  const severe = cat === 'Severe' ? ` Please check in with ${who}.`
+    : lowReading(r.systolic, r.diastolic) ? ` ${lowNote(r.systolic, r.diastolic)}. Please check in with ${who}.` : ''
   return kind === 'edit'
     ? { type: 'family', tag: `bp-${r.id}`, title: `${icon} ${who} updated the ${session} reading`,
         body: `Now ${r.systolic}/${r.diastolic} (${cat})${pulse}.${severe}` }
@@ -486,6 +493,7 @@ export function tookMessage(name, med, at, r) {
 export const HOLD_MINUTES = 5
 const CHECK_GAP = 10 * 60000
 const severe = (r) => category(r.systolic, r.diastolic) === 'Severe'
+const low = (r) => lowReading(r.systolic, r.diastolic)
 const validAvg = (a) => a && Number.isInteger(a.n) && a.n >= 2 && a.n <= 5 &&
   Number.isInteger(a.sys) && a.sys >= 40 && a.sys <= 300 && Number.isInteger(a.dia) && a.dia >= 20 && a.dia <= 200
 const validIds = (ids) => Array.isArray(ids) && ids.length <= 5 && ids.every((x) => typeof x === 'string' && x.length <= 64)
@@ -500,7 +508,9 @@ export function averageMessage(name, group) {
   const sys = Math.round(group.reduce((a, g) => a + g.systolic, 0) / n)
   const dia = Math.round(group.reduce((a, g) => a + g.diastolic, 0) / n)
   const cat = category(sys, dia)
-  const warn = cat === 'Severe' || group.some(severe) ? ` Please check in with ${who}.` : ''
+  const warn = cat === 'Severe' || group.some(severe) ? ` Please check in with ${who}.`
+    : lowReading(sys, dia) ? ` ${lowNote(sys, dia)}. Please check in with ${who}.`
+    : group.some(low) ? ` One reading was low. Please check in with ${who}.` : ''
   return { type: 'family', tag: `bp-${last.id}`, title: `${icon} ${who}'s ${session} reading: average of ${n}`,
     body: `${sys}/${dia} (${cat}). Readings: ${group.map((g) => `${g.systolic}/${g.diastolic}`).join(', ')}.${warn}` }
 }
@@ -535,8 +545,8 @@ export function planAlerts(name, fresh, pool) {
     if (group.length > 1) {
       plan.now.unshift(averageMessage(name, group))
       plan.release.push(...group.slice(0, -1).map((g) => g.id))
-    } else if (severe(r)) {
-      plan.now.unshift(message(name, r, 'new'))
+    } else if (severe(r) || low(r)) {
+      plan.now.unshift(message(name, r, 'new')) // very high or low: never held
     } else {
       plan.hold.push(r.id)
     }
@@ -940,6 +950,14 @@ export function cuffOwnerMessage(added, name = '') {
       type: 'family', tag: 'bp-cuff',
       title: `🩺 Very high reading saved: ${last.systolic}/${last.diastolic}`,
       body: 'Open BP Diary now for what to do next.',
+    }
+  }
+  if (lowReading(last.systolic, last.diastolic)) {
+    // A low reading from the cuff (Dec 22): what her doctor said to do; the app shows the same steps on Today.
+    return {
+      type: 'family', tag: 'bp-cuff', url: './',
+      title: `🩺 Low reading saved: ${last.systolic}/${last.diastolic}`,
+      body: 'Sit down, have a small salty snack and drink water or a sports drink. Open BP Diary for more.',
     }
   }
   if (last.session === 'evening') {
@@ -2218,7 +2236,7 @@ export async function handle(req) {
           const group = [...e.prev.map(byId).filter(Boolean), r]
           plan.now.push(group.length > 1 ? averageMessage(job.name, group) : message(job.name, r, 'new'))
           plan.release.push(...e.prev)
-        } else if (e.hold === false || severe(r)) {
+        } else if (e.hold === false || severe(r) || low(r)) {
           plan.now.push(message(job.name, r, 'new'))
         } else {
           plan.hold.push(r.id)

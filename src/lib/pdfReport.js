@@ -92,6 +92,10 @@ export async function makePdfReport(data, settings) {
     CATEGORY_ORDER.filter((c) => data.counts[c]).map((c) => `${CATEGORIES[c].pdfLabel}: ${data.counts[c]}`).join('   |   ')
   doc.text(catLine, M, y, { maxWidth: W - 2 * M })
   y += 14
+  if (data.exercise) {
+    doc.text(ascii(`Exercise logged:  ${data.exercise}`), M, y, { maxWidth: W - 2 * M })
+    y += 14
+  }
 
   // ---- Chronological log
   const rows = data.list.map(rowFor)

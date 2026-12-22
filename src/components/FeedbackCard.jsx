@@ -1,8 +1,9 @@
 import { CATEGORIES, categorize } from '../lib/bpCategories.js'
 import { tagLabel } from '../lib/summaryText.js'
 import Rich from './Rich.jsx'
+import { LowExtra } from './LowReading.jsx'
 
-export default function FeedbackCard({ reading, target }) {
+export default function FeedbackCard({ reading, target, familyTold = false }) {
   const key = categorize(reading.sys, reading.dia)
   const c = CATEGORIES[key]
   const crisis = key === 'crisis'
@@ -52,6 +53,8 @@ export default function FeedbackCard({ reading, target }) {
           <li key={b}><Rich text={b} /></li>
         ))}
       </ul>
+      {/* Top number under 90 or bottom number under 60 (her doctor, Dec 22): what to do, and that family is told */}
+      <LowExtra reading={reading} isLowGroup={key === 'low'} familyTold={familyTold} />
     </div>
   )
 }

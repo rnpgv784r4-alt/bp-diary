@@ -1,4 +1,5 @@
 import { supabase } from './supabase.js'
+import { cleanExercise, exerciseOf } from './exercise.js'
 
 /**
  * Eat Well: heart-healthy, low-sodium recipes.
@@ -351,6 +352,8 @@ export function mealsShareOf(settings) {
     // Recipes her last medicine review left out (reasons only, no medicine details beyond what family already see).
     flagged: Object.fromEntries(Object.entries(settings.medReview?.flagged || {}).slice(0, 100).map(([k, v]) => [plain(k, 80), plain(v, 160)])),
     store: st?.name ? { name: plain(st.name, 60), address: plain(st.address || '', 100) } : null,
+    // Her exercise log rides along here (Dec 22), so family see the week on Today and in the reports. No server change.
+    exercise: exerciseOf(settings).slice(-120),
   }
 }
 /** Family phones: put her shared Meals choices into the followed profile (cleaned again here). */
@@ -373,6 +376,7 @@ export function applySharedMeals(cur, m) {
     recipePhotos: mergePhotos(cleanPhotos(cur.recipePhotos), cleanPhotos(m.recipePhotos)),
     medReview: { flagged: m.flagged && typeof m.flagged === 'object' && !Array.isArray(m.flagged) ? Object.fromEntries(Object.entries(m.flagged).slice(0, 100).map(([k, v]) => [plain(k, 80), plain(v, 160)])) : {} },
     store: m.store?.name ? { id: 'shared', name: plain(m.store.name, 60), address: plain(m.store.address || '', 100) } : null,
+    exercise: cleanExercise(m.exercise),
   }
 }
 

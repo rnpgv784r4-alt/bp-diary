@@ -2,6 +2,7 @@ import { medLine, medsOf } from './meds.js'
 import { CATEGORIES, CATEGORY_ORDER, categorize } from './bpCategories.js'
 import { addDays, dayKey, fmtDate, fmtTime, keyToDate } from './dates.js'
 import { checkAvg, groupChecks } from './checks.js'
+import { cleanExercise, exerciseLine, exerciseStats } from './exercise.js'
 
 export const TAGS = [
   { id: 'meds', label: 'Took meds', emoji: '💊' },
@@ -24,7 +25,8 @@ const avgOf = (list, f) => (list.length ? Math.round(list.reduce((a, r) => a + r
 const bp = (list) => (list.length ? `${checkAvg(list, 'sys')}/${checkAvg(list, 'dia')}` : null)
 
 /** Everything the doctor report needs, computed from the stored readings. */
-export function buildReportData(readings, days) {
+/** `exercise`: her exercise log (settings.exercise). When she keeps one, the report says what was logged in the range. */
+export function buildReportData(readings, days, exercise = []) {
   const sorted = [...readings].sort((a, b) => a.ts.localeCompare(b.ts))
   const since = days ? dayKey(addDays(new Date(), -(days - 1))) : null
   const list = since ? sorted.filter((r) => r.date >= since) : sorted
@@ -56,7 +58,17 @@ export function buildReportData(readings, days) {
     highest: bySeverity[0],
     lowest: bySeverity[bySeverity.length - 1],
     counts,
+    exercise: exerciseInRange(exercise, keyToDate(list[0].date), days),
   }
+}
+
+/** "3 sessions, 45 minutes" for the report's days, or null when she doesn't keep an exercise log. */
+function exerciseInRange(exercise, firstDay, days) {
+  const all = cleanExercise(exercise)
+  if (!all.length) return null
+  const to = new Date()
+  const from = days ? addDays(to, -(days - 1)) : firstDay
+  return exerciseLine(exerciseStats(all, from, to))
 }
 
 export const readingLine = (r) => `${r.sys}/${r.dia} on ${fmtDate(new Date(r.ts))} (${r.session === 'morning' ? 'AM' : 'PM'})`
@@ -82,6 +94,7 @@ export function buildSummaryText(data, settings) {
   )
   const dizzy = data.list.filter((r) => r.tags?.includes('dizzy')).length
   if (dizzy) lines.push(`Felt dizzy at ${dizzy} reading${dizzy === 1 ? '' : 's'}.`)
+  if (data.exercise) lines.push(`Exercise logged: ${data.exercise}`)
   const meds = medsOf(settings)
   if (meds.length) {
     lines.push('')

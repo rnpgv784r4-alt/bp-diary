@@ -5,6 +5,8 @@
  *
  * Text inside **double stars** is shown in bold.
  */
+import { LOW_STEPS } from './lowReading.js'
+
 export const CATEGORIES = {
   crisis: {
     label: 'Severe: Act Now',
@@ -67,11 +69,7 @@ export const CATEGORIES = {
     chip: 'bg-lo-bg text-lo-ink border-lo-bd',
     pdfFill: [221, 232, 251],
     title: 'This reading is on the low side.',
-    body: [
-      'Sit or lie down for a few minutes and **drink a glass of water**.',
-      'Stand up slowly.',
-      'If you feel **dizzy or lightheaded**, contact your doctor.',
-    ],
+    body: LOW_STEPS, // her doctor's advice, Dec 22: a salty snack and fluids (lib/lowReading.js)
   },
   elevated: {
     label: 'Elevated',

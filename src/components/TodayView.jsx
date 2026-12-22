@@ -9,6 +9,8 @@ import { addDays, dayKey, fmtClock, fmtDayShort, fmtFullDate, fmtTime, keyToDate
 import { tagLabel } from '../lib/summaryText.js'
 import { checkOf } from '../lib/checks.js'
 import { SecondReadingNudge, SevereNow } from './SecondReading.jsx'
+import { LowNow } from './LowReading.jsx'
+import ExerciseCard from './ExerciseCard.jsx'
 import { AlarmIcon, BellIcon, BulbIcon, CheckIcon, ChevronIcon, FlameIcon, HeartIcon, MoonSolidIcon, PencilIcon, PlusIcon, ShareIcon, SunSolidIcon } from './Icons.jsx'
 import { HowToSitSheet } from './HowToSit.jsx'
 import BreathingCard from './BreathingCard.jsx'
@@ -401,7 +403,7 @@ function SlateReading({ last, cat, now, readOnly, fam, nextSession, latestToday,
 export default function TodayView({
   name, now, readings, latestToday, settings, dark, readOnly, fam, streak, verseUnlocked,
   alertsKey, toast, onLog, onBegin, onEdit, onReminders, onShare, onAbout, onOpenVerse, onOpenReading, onRestPlan, rescueSlot,
-  simple, look, onTab,
+  simple, look, onTab, setSettings,
 }) {
   const last = readings.reduce((a, r) => (!a || r.ts > a.ts ? r : a), null)
   const cat = last && CATEGORIES[categorize(last.sys, last.dia)]
@@ -461,7 +463,7 @@ export default function TodayView({
       )}
 
       {showWeekly && (
-        <WeeklyReport readings={readings} now={now} name={name} self={!readOnly} target={settings.target}
+        <WeeklyReport readings={readings} now={now} name={name} self={!readOnly} target={settings.target} exercise={settings.exercise}
           onHistory={() => onTab?.('history')} onDone={() => setWeeklyTick((n) => n + 1)} />
       )}
 
@@ -479,6 +481,9 @@ export default function TodayView({
       {last && !readOnly && categorize(last.sys, last.dia) === 'crisis' && (
         <SevereNow last={last} onRetest={() => onLog(last.session)} />
       )}
+
+      {/* A low reading in the last two hours (top under 90 or bottom under 60): her doctor's steps (her device only, Dec 22) */}
+      {last && !readOnly && <LowNow last={last} familyTold={!!fam.sharing} />}
 
       {/* Fishing trip: the same reading layout as Nature (Lee, Dec 14), with the Fishing halo so it reads on the lake */}
       {simple && look === 'slate' ? (
@@ -577,6 +582,10 @@ export default function TodayView({
       {last && readOnly && fam.following && (
         <ReactionBar reading={last} who={name} mine={fam.myReactions[last.id] || null} onReact={fam.react} toast={toast} />
       )}
+
+      {/* Exercise this week, with a one-tap "I did 15 minutes" (Lee, Dec 22) */}
+      <ExerciseCard settings={settings} setSettings={setSettings} readOnly={readOnly} who={name} now={now} toast={toast}
+        className={`mt-2 ${look === 'fishing' ? 'fish-later' : ''}`} />
 
       {/* Everything else for today, tucked away so Today shows one reading, its status and one button */}
       <Fold id="today-more" headingId="today-more-h" title="More for today"

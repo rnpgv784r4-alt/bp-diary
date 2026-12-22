@@ -6,6 +6,7 @@ import {
   SEARCHES_PER_DAY, searchesLeft, MEALS, MEAL_KEYS, PER_MEAL, favRecipesOf, mealOf, mealShelf, rotateRecipes, haveFor, swappedOf, factRows, hasFacts, aboutLine, cleanAge, cleanSex,
 } from '../lib/recipes.js'
 import Fold from './Fold.jsx'
+import CheatMeals from './CheatMeals.jsx'
 import { reviewFlagsOf } from '../lib/medReview.js'
 import { mealIconSrc, photosOf } from '../lib/recipePhotos.js'
 import { makeRecipePdf } from '../lib/recipePdf.js'
@@ -42,7 +43,7 @@ function MealIcon({ meal }) {
     className="block size-[min(3.25rem,13vw)] object-contain" onError={() => setFailed(true)} />
 }
 
-export default function EatWell({ settings, setSettings, readOnly, who, creds, toast, onDoctor, picks, myFollowerId, onPick, onDropPick, openId, onOpened }) {
+export default function EatWell({ settings, setSettings, readOnly, who, creds, toast, onDoctor, picks, myFollowerId, onPick, onDropPick, openId, onOpened, readings, onLog }) {
   const meds = medsOf(settings)
   const { rules } = medRules(meds)
   const diet = dietOf(settings)
@@ -59,6 +60,7 @@ export default function EatWell({ settings, setSettings, readOnly, who, creds, t
   return (
     <MealsHome settings={settings} setSettings={setSettings} readOnly={readOnly} who={who} creds={creds} toast={toast}
       picks={picks} myFollowerId={myFollowerId} onPick={onPick} onDropPick={onDropPick} openId={openId} onOpened={onOpened}
+      readings={readings} onLog={onLog}
       meds={meds} rules={rules} diet={readOnly && !settings.mealsShared ? { ...diet, plan: 'none', conditions: [], allergies: [], other: [], avoid: [] } : diet} store={store}
       onChange={() => { setEditing(true); window.scrollTo(0, 0) }} />
   )
@@ -405,7 +407,7 @@ function PasteRecipe() {
 }
 
 // ------------------------------------------------------------------- home ----
-function MealsHome({ settings, setSettings, readOnly, who, creds, toast, meds, rules, diet, store, onChange, picks, myFollowerId, onPick, onDropPick, openId, onOpened }) {
+function MealsHome({ settings, setSettings, readOnly, who, creds, toast, meds, rules, diet, store, onChange, picks, myFollowerId, onPick, onDropPick, openId, onOpened, readings, onLog }) {
   const saved = recipesOf(settings).map(tidyRecipe)
   const week = weekOf()
   const [status, setStatus] = useState(null) // null | 'loading' | { error }
@@ -666,6 +668,9 @@ function MealsHome({ settings, setSettings, readOnly, who, creds, toast, meds, r
       )}
       {status === 'loading' && <p className="m-0 mb-3 text-lg" role="status">Getting this week’s new recipes…</p>}
       {status?.error && <p className="m-0 mb-3 text-lg text-ink-soft" role="status">{status.error}</p>}
+
+      {/* Cheat meal guidance from her doctor visit (Lee, Dec 22): for her and for family */}
+      <CheatMeals readings={readings} readOnly={readOnly} who={who} onLog={onLog} />
 
       {/* This week: what to cook and what to buy */}
       {(!readOnly || (shared && weekRecipes.length > 0)) && (

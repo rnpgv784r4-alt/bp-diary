@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { CheckIcon, MoonSolidIcon, PhoneIcon, SunriseIcon } from './Icons.jsx'
 import { changeText, weeklyReport } from '../lib/weekly.js'
+import { EX_START, cleanExercise, exerciseLine, exerciseStats } from '../lib/exercise.js'
 
 // The verdict box takes the colors the app already uses for those blood pressure levels
 const TONE = {
@@ -22,7 +23,7 @@ export function weeklyOnToday(now, rep) {
  * The weekly report (Lee, Dec 13): last Sunday–Saturday in plain numbers, for her and everyone who follows her.
  * Facts only; it never diagnoses or suggests medicine changes. `self` = her own phone ("Your week", "your doctor").
  */
-export default function WeeklyReport({ readings, now, name, self, target, onHistory, onDone, compact = false }) {
+export default function WeeklyReport({ readings, now, name, self, target, exercise, onHistory, onDone, compact = false }) {
   const rep = useMemo(() => weeklyReport(readings, now, self ? target : null), [readings, now, self, target])
   const [, force] = useState(0)
   if (!rep) return null
@@ -33,6 +34,8 @@ export default function WeeklyReport({ readings, now, name, self, target, onHist
   const change = changeText(rep.change)
   const done = () => { try { localStorage.setItem(SEEN_KEY, rep.key) } catch { /* private mode */ } force((n) => n + 1); onDone?.() }
   const when = (c) => `${DAY(c.day)} ${c.session === 'morning' ? 'morning' : 'evening'}`
+  // Exercise that week (Dec 22), shown only when an exercise log is kept
+  const ex = cleanExercise(exercise).length ? exerciseStats(exercise, rep.from, rep.to) : null
 
   return (
     <section aria-labelledby="weekly-h" data-testid="weekly-report" className="card-solid rounded-3xl bg-card p-4 elev">
@@ -85,6 +88,13 @@ export default function WeeklyReport({ readings, now, name, self, target, onHist
         <div><dt className="text-ink-soft">Highest</dt><dd className="m-0 font-extrabold tabular-nums">{rep.highest.sys}/{rep.highest.dia} <span className="font-normal text-ink-soft">{when(rep.highest)}</span></dd></div>
         <div><dt className="text-ink-soft">Lowest</dt><dd className="m-0 font-extrabold tabular-nums">{rep.lowest.sys}/{rep.lowest.dia} <span className="font-normal text-ink-soft">{when(rep.lowest)}</span></dd></div>
       </dl>
+      {ex && (
+        <p className="m-0 mt-2 text-[min(1.05rem,4.5vw)]" data-testid="weekly-exercise">
+          <span className="text-ink-soft">Exercise</span>{' '}
+          <span className="font-extrabold">{exerciseLine(ex)}</span>{' '}
+          <span className="text-ink-soft">(starting goal: {EX_START.sessions} sessions)</span>
+        </p>
+      )}
 
       <p className="m-0 mt-3 text-[min(0.95rem,4.1vw)] leading-snug text-ink-soft">
         Based on American Heart Association blood pressure ranges{self ? ' and your target' : ''}. Not a diagnosis; {self ? 'your' : 'her'} doctor decides on any medicine change.

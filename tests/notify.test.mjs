@@ -26,6 +26,22 @@ const hi = R('hk-9', 0, 190, 100)
 p = planAlerts('Mary', [hi], [hi])
 assert.equal(p.now.length, 1); assert.deepEqual(p.hold, []); assert.match(p.now[0].body, /Please check in with Mary/)
 
+// A low first reading (top under 90 or bottom under 60, her doctor Dec 22) is never held either, and asks family to check in.
+const lo = R('hk-8', 0, 86, 54)
+p = planAlerts('Mary', [lo], [lo])
+assert.equal(p.now.length, 1); assert.deepEqual(p.hold, [])
+assert.equal(p.now[0].body, '86/54 (Low). Both numbers are low. Please check in with Mary.')
+// One low number counts even when the other puts the reading in a higher group.
+assert.equal(message('Mary', R('x', 0, 135, 58), 'new').body, '135/58 (High: Stage 1). The bottom number is under 60. Please check in with Mary.')
+assert.equal(message('Mary', R('x', 0, 88, 62), 'new').body, '88/62 (Low). The top number is under 90. Please check in with Mary.')
+assert.deepEqual(planAlerts('Mary', [R('y', 0, 135, 58)], [R('y', 0, 135, 58)]).hold, [])
+// 90/60 exactly is not low; a very high top with a low bottom stays "very high" wording only.
+assert.equal(message('Mary', R('x', 0, 90, 60), 'new').body, '90/60 (Normal).')
+assert.equal(message('Mary', R('x', 0, 190, 55), 'new').body, '190/55 (Severe). Please check in with Mary.')
+// Averages: a low average says which number; one low reading in a fine average is still flagged.
+assert.equal(averageMessage('Mary', [R('a', 0, 88, 58), R('b', 1, 86, 56)]).body, '87/57 (Low). Readings: 88/58, 86/56. Both numbers are low. Please check in with Mary.')
+assert.match(averageMessage('Mary', [R('a', 0, 88, 62), R('b', 1, 100, 66)]).body, /One reading was low\. Please check in with Mary\.$/)
+
 // Readings 25 minutes apart, or morning vs evening, are separate checks: each is held on its own.
 const later = R('hk-3', 27, 120, 78)
 assert.deepEqual(planAlerts('Mary', [later], [r1, r2, later]).hold, ['hk-3'])

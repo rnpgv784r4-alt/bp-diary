@@ -35,6 +35,7 @@ function PrintReport({ data, settings }) {
         <div><b>Highest:</b> {readingLine(data.highest)}</div>
         <div><b>Lowest:</b> {readingLine(data.lowest)}</div>
       </div>
+      {data.exercise && <p className="m-0 mb-3"><b>Exercise logged:</b> {data.exercise}</p>}
       <table className="w-full border-collapse text-[10pt]">
         <thead>
           <tr>{['Date', 'Time', 'AM/PM', 'Systolic', 'Diastolic', 'Pulse', 'AHA Category', 'Notes'].map((h) => (
@@ -61,7 +62,7 @@ export default function DoctorReport({ readings, settings, toast, doctorsSlot, j
   const [days, setDays] = useState(30)
   const [busy, setBusy] = useState(false)
   const [ready, setReady] = useState(null) // a finished PDF waiting for a second tap
-  const data = useMemo(() => buildReportData(readings, days), [readings, days])
+  const data = useMemo(() => buildReportData(readings, days, settings.exercise), [readings, days, settings.exercise])
 
   useEffect(() => { preloadPdf() }, [])
   useEffect(() => { setReady(null) }, [days, readings])
@@ -172,6 +173,7 @@ export default function DoctorReport({ readings, settings, toast, doctorsSlot, j
           <p className="mb-0 mt-2 text-base text-ink-soft">
             {CATEGORY_ORDER.filter((c) => data.counts[c]).map((c) => `${CATEGORIES[c].short}: ${data.counts[c]}`).join(' · ')}
           </p>
+          {data.exercise && <p className="mb-0 mt-2 text-base" data-testid="report-exercise"><b>Exercise logged:</b> {data.exercise}</p>}
         </div>
       )}
 

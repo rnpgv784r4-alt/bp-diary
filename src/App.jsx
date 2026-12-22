@@ -467,7 +467,7 @@ function Diary({ profile, theme, onProfiles, onStopFollowing, onFollowed }) {
               fam.medTaken?.({ readingId: r.id, med: [med.name, med.strength].filter(Boolean).join(' '), at })   // tell family (Dec 16)
             }} />
         )}
-        <FeedbackCard reading={r} target={settings.target} />
+        <FeedbackCard reading={r} target={settings.target} familyTold={!!fam.sharing} />
         <div className="space-y-3">
           {screen.offerSecond && (
             <SecondReading
@@ -508,14 +508,15 @@ function Diary({ profile, theme, onProfiles, onStopFollowing, onFollowed }) {
   } else if (tab === 'eat') {
     content = <EatWell settings={settings} setSettings={setSettings} readOnly={readOnly} who={settings.name} creds={fam.scanCreds} toast={toast}
       picks={fam.picks} myFollowerId={fam.myFollowerId} onPick={fam.following ? fam.pickRecipe : null} onDropPick={fam.sharing ? fam.dropPick : null}
-      onDoctor={() => { setTab('doctor'); window.scrollTo(0, 0) }} openId={mealsOpenId} onOpened={() => setMealsOpenId(null)} />
+      onDoctor={() => { setTab('doctor'); window.scrollTo(0, 0) }} openId={mealsOpenId} onOpened={() => setMealsOpenId(null)}
+      readings={readings} onLog={() => setScreen({ type: 'log' })} />
   } else if (tab === 'doctor') {
     content = <DoctorReport readings={readings} settings={settings} toast={toast} jumpOnOpen={docJump} onJumped={() => setDocJump(0)}
       doctorsSlot={<>
         <MyDoctors settings={settings} setSettings={setSettings} toast={toast} readOnly={readOnly} who={settings.name} />
         <MyMeds settings={settings} setSettings={setSettings} toast={toast} readOnly={readOnly} who={settings.name} scanCreds={fam.scanCreds} />
         {/* Last week's report stays here all week; on Sunday it is also at the top of Today (Lee, Dec 13) */}
-        <WeeklyReport readings={readings} now={now} name={settings.name} self={!readOnly} target={settings.target} compact />
+        <WeeklyReport readings={readings} now={now} name={settings.name} exercise={settings.exercise} self={!readOnly} target={settings.target} compact />
       </>} />
   } else if (tab === 'me' && readOnly) {
     content = (
@@ -556,7 +557,7 @@ function Diary({ profile, theme, onProfiles, onStopFollowing, onFollowed }) {
     content = (
       // Switching Day ↔ Night redraws Today, so the new painting shows first and the cards fade in again (Lee, Dec 12)
       <TodayView key={theme.dark ? 'night' : 'day'} name={settings.name} now={now} readings={readings} latestToday={latest} settings={settings}
-        dark={theme.dark} readOnly={readOnly} fam={fam} streak={streak} simple={theme.simple} look={theme.look}
+        dark={theme.dark} readOnly={readOnly} fam={fam} streak={streak} simple={theme.simple} look={theme.look} setSettings={setSettings}
         onTab={(t) => { setTab(t); window.scrollTo(0, 0) }}
         verseUnlocked={!!latest.evening && categorize(latest.evening.sys, latest.evening.dia) !== 'crisis'}
         onLog={(s, rested) => setScreen({ type: 'log', session: s, rested })}
