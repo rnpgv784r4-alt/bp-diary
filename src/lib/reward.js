@@ -21,6 +21,26 @@ export const REWARDS = {
   ],
 }
 
+/**
+ * Seasonal paintings (Lee, Dec 23): on these reading days they take the place of the usual ones for ❤️ and 🤠.
+ * Christmas 2026 = "this week and next week": Sunday Dec 20 to Saturday Jan 2.
+ */
+export const SEASONS = [
+  {
+    from: '2026-12-20', to: '2027-01-02',
+    list: [
+      { file: 'xmas-nativity.jpg', alt: 'A painting of the Nativity: Mary and Joseph beside the baby in the manger' },
+      { file: 'xmas-church.jpg', alt: 'A painting of families walking to a snowy white church at Christmas' },
+      { file: 'xmas-tree.jpg', alt: 'A painting of a Christmas tree with presents beside a fireplace' },
+      { file: 'xmas-santa.jpg', alt: 'A painting of Santa holding a toy rocking horse' },
+      { file: 'xmas-village.jpg', alt: 'A painting of a snowy Christmas village with a sleigh and two reindeer' },
+    ],
+  },
+]
+
+/** The seasonal list for a reading's day (YYYY-MM-DD), or null. */
+export const seasonOf = (day) => SEASONS.find((s) => day && day >= s.from && day <= s.to)?.list || null
+
 const hash = (text) => {
   let h = 0
   for (const ch of String(text || '')) h = (h * 31 + ch.codePointAt(0)) >>> 0
@@ -29,8 +49,8 @@ const hash = (text) => {
 
 /** The painting for a reaction to a reading (the same one on her device and theirs), or null when there is none. */
 export function rewardFor(emoji, reading) {
-  const list = REWARDS[emoji]
-  if (!list?.length || !reading) return null
+  if (!REWARDS[emoji]?.length || !reading) return null
+  const list = seasonOf(reading.date) || REWARDS[emoji]
   const level = tipLevel(reading.sys, reading.dia)
   if (level === 'crisis' || level === 'low') return null
   const r = list[hash(reading.id) % list.length]
