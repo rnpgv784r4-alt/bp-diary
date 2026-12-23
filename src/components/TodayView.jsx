@@ -580,7 +580,8 @@ export default function TodayView({
       )}
 
       {last && readOnly && fam.following && (
-        <ReactionBar reading={last} who={name} mine={fam.myReactions[last.id] || null} onReact={fam.react} toast={toast} />
+        <ReactionBar reading={last} who={name} mine={fam.myReactions[last.id] || null} onReact={fam.react} toast={toast}
+          more={{ sendNote: fam.sendNote, textTo: fam.textTo, setTextTo: fam.setTextTo }} />
       )}
 
       {/* Exercise this week, with a one-tap "I did 15 minutes" (Lee, Dec 22) */}

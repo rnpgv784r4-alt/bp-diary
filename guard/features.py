@@ -138,6 +138,11 @@ CHECKS = [
     ('Settings default: 2-minute rest, second reading off unless AHA way', 'lib/storage.js', "secondReading: restPlan === 'aha'"),
     ('Reactions', C + 'Reactions.jsx', 'heart'),
     ('Reactions: 🧐 Could be better', C + 'Reactions.jsx', "meh: 'Could be better'"),
+    ('Reactions: add a note', C + 'Reactions.jsx', 'Add a note for'),
+    ('Reactions: Text it to her', C + 'Reactions.jsx', 'Text it to {her}'),
+    ('Reactions: tip for today', C + 'Reactions.jsx', 'Tip for today:'),
+    ('Reactions: note to her notifications', C + 'Reactions.jsx', 'more.sendNote'),
+    ('Reactions: her number stays on this device', C + 'Reactions.jsx', 'Saved on this device only'),
     ('SQL: allows the 🧐 reaction', '../supabase/schema.sql', "'heart', 'better', 'meh', 'worried'"),
     ('Server: 🧐 reaction alert', '../supabase/functions/notify-family/index.ts', "job.emoji === 'meh'"),
     # Meals tab (Eat Well): low-sodium recipes, checked against her medicines

@@ -5,6 +5,7 @@ import { supabase, supabaseUrl, syncAvailable } from './supabase.js'
 import { useStoredState } from './storage.js'
 import { myName, newFollowerId } from './profiles.js'
 import { withDoctors } from './doctors.js'
+import { dayKey } from './dates.js'
 
 /*
  * Family sync (offline first)
@@ -489,7 +490,7 @@ export function useFamilySync({ kind, keys, readings, setReadings, name, setSett
       pingRef.current?.()
       if (emoji) {
         try {
-          supabase.functions.invoke('notify-family', { body: { action: 'reacted', code, followerId, readingId } }).catch(() => {})
+          supabase.functions.invoke('notify-family', { body: { action: 'reacted', code, followerId, readingId, day: dayKey() } }).catch(() => {})
         } catch { /* optional */ }
       }
     } catch (e) {
@@ -497,6 +498,30 @@ export function useFamilySync({ kind, keys, readings, setReadings, name, setSett
       throw e
     }
   }, [kind, setSync])
+
+  /**
+   * Family member: send their own note to her notification, with the reaction they already chose (Dec 23).
+   * → 'sent' | 'off' (her notifications are off, or too many this hour) | 'old' (the server can't do notes yet) | 'failed'.
+   * Never a false success: only 'sent' when the server says the note went out to at least one of her devices.
+   */
+  const sendNote = useCallback(async (readingId, note) => {
+    const s = ref.current.sync
+    if (kind !== 'follow' || !s?.code || !s.followerId || !supabase) return 'failed'
+    try {
+      const { data, error } = await supabase.functions.invoke('notify-family', {
+        body: { action: 'reacted', code: normCode(s.code), followerId: s.followerId, readingId, note, day: dayKey() } })
+      if (error || !data) return 'failed'
+      if (data.note !== true) return 'old'
+      return data.sent > 0 ? 'sent' : 'off'
+    } catch {
+      return 'failed'
+    }
+  }, [kind])
+
+  /** Family member: her mobile number for "Text it to…", kept on this device only (never sent to the server). */
+  const setTextTo = useCallback((number) => {
+    setSync((cur) => (cur ? { ...cur, textTo: number || undefined } : cur))
+  }, [setSync])
 
   /** Family member: star a recipe for her (it shows in her Favorites as "Suggested by …"), or take the star back. */
   const pickRecipe = useCallback(async (recipe, on) => {
@@ -557,6 +582,9 @@ export function useFamilySync({ kind, keys, readings, setReadings, name, setSett
     reactions,
     myReactions: following ? sync.reactions || {} : {},
     react,
+    sendNote,
+    textTo: following ? sync.textTo || '' : '',
+    setTextTo,
     picks: sharing || following ? picks || [] : [],
     myFollowerId: following ? sync.followerId || '' : '',
     pickRecipe,

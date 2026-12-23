@@ -1,4 +1,7 @@
 import { useState } from 'react'
+import { NOTE_MAX, cleanNote, cleanNumber, reactionText, smsHref, tipFor, tipLevel } from '../lib/reactText.js'
+import { dayKey } from '../lib/dates.js'
+import { btnPrimary, btnSecondary, field } from './ui.js'
 
 export const EMOJI = { heart: '❤️', better: '🤠', meh: '🧐', worried: '😳' }
 const LABEL = { heart: 'Looks good', better: 'Looking better!', meh: 'Could be better', worried: 'Worried' }
@@ -21,7 +24,7 @@ const SAYS = { heart: 'loved this', better: 'says it’s looking better', meh: '
  * Family member's buttons for one reading: ❤️ Looks good / 🤠 Looking better! / 🧐 Could be better / 😳 Worried.
  * Tap the chosen one again to take it back.
  */
-export function ReactionBar({ reading, who, mine, onReact, toast, compact = false }) {
+export function ReactionBar({ reading, who, mine, onReact, toast, compact = false, more = null }) {
   const [busy, setBusy] = useState(false)
   async function pick(emoji) {
     const next = mine === emoji ? null : emoji
@@ -53,6 +56,61 @@ export function ReactionBar({ reading, who, mine, onReact, toast, compact = fals
           )
         })}
       </div>
+      {mine && more && <ReactionMore reading={reading} who={who} mine={mine} more={more} toast={toast} />}
+    </div>
+  )
+}
+
+/**
+ * After a family member reacts (Lee, Dec 23): add their own note, see the tip for the day, then send the note to
+ * her notification or open Messages with the words filled in ("Text it to Mom"). They can still change the words
+ * in Messages; nothing is sent until they tap Send there. Her number stays on this device.
+ */
+function ReactionMore({ reading, who, mine, more, toast }) {
+  const [note, setNote] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [number, setNumber] = useState(more.textTo || '')
+  const her = who || 'them'
+  const hers = who ? `${who}’s` : 'their'
+  const day = dayKey()
+  const veryHigh = tipLevel(reading.sys, reading.dia) === 'crisis'
+  const tip = tipFor(reading.sys, reading.dia, day)
+  const words = cleanNote(note)
+  const id = `react-${reading.id}`
+  async function send() {
+    if (!words || busy) return
+    setBusy(true)
+    const res = await more.sendNote(reading.id, words)
+    setBusy(false)
+    toast(res === 'sent' ? `Note sent to ${hers} notifications`
+      : res === 'off' ? `${who || 'Their'} notifications didn’t take it. Use “Text it to ${her}” instead.`
+      : res === 'old' ? `Notes aren’t ready on the server yet. Use “Text it to ${her}” instead.`
+      : 'Couldn’t send that. Check your connection and try again.')
+  }
+  return (
+    <div className="mt-4 border-t border-line pt-4">
+      <label htmlFor={`${id}-note`} className="block text-lg font-bold">Add a note for {her} (optional)</label>
+      <textarea id={`${id}-note`} rows={2} maxLength={NOTE_MAX} value={note} onChange={(e) => setNote(e.target.value)}
+        placeholder="Your own words" className={`${field} mt-2 min-h-20 py-3`} />
+      <p className="m-0 mt-2 text-lg text-ink-soft">
+        {veryHigh
+          ? `This reading is very high, so there is no tip. Please call ${her}.`
+          : tip ? <><b className="text-ink">Tip for today:</b> {tip}</> : null}
+      </p>
+      <a href={smsHref(number, reactionText({ emoji: mine, reading, note: words, day }))}
+        className={`${btnPrimary} mt-3 w-full no-underline`}>
+        Text it to {her}
+      </a>
+      <button type="button" onClick={send} disabled={!words || busy} className={`${btnSecondary} mt-3 w-full disabled:opacity-50`}>
+        {busy ? 'Sending…' : `Send my note to ${hers} notifications`}
+      </button>
+      <label htmlFor={`${id}-num`} className="mt-4 block text-lg font-bold">{who ? `${who}’s` : 'Their'} mobile number</label>
+      <input id={`${id}-num`} type="tel" inputMode="tel" autoComplete="off" value={number}
+        onChange={(e) => { const n = cleanNumber(e.target.value); setNumber(n); more.setTextTo(n) }}
+        placeholder="Mobile number" className={`${field} mt-2`} />
+      <p className="m-0 mt-2 text-base text-ink-soft">
+        Saved on this device only. Leave it empty to pick the person in Messages. You can change the words there before you send.
+      </p>
     </div>
   )
 }

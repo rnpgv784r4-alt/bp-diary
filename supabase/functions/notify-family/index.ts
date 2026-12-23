@@ -8,7 +8,7 @@
 //   { action: 'key' }                                  → { publicKey }
 //   { action: 'notify', code, ownerKey, events: [...] } → { sent, failed }   (to followers)
 //   { action: 'followed', code, follower }              → { sent, failed }   (to the owner)
-//   { action: 'reacted', code, followerId, readingId }  → { sent, failed }   (to the owner)
+//   { action: 'reacted', code, followerId, readingId, note?, day? }  → { sent, failed, note, tips }   (to the owner)
 //   POST ?cuff=<owner key>  { sys, dia, pulse? }         → plain-text result   (cuff readings
 //        from the iPhone Shortcut; each field is "value|ISO date" lines, see parseSamples)
 //   { action: 'scan', code, ownerKey, image }          → { ok, fields, unreadable, isLabel }
@@ -695,25 +695,78 @@ export function followedMessage(follower) {
   }
 }
 
-export function reactedMessage(job) {
+// A family member's note and the tip for the day (Lee, Dec 23). Same tips and rules as src/lib/reactText.js
+// (tests/reacttext.test.mjs keeps both equal). Everyday habits only, nothing about medicine, and no tip for a
+// very high reading: there the crisis steps come first.
+export const NOTE_MAX = 140
+export const REACT_TIPS = {
+  normal: [
+    'Right where we want it. Keep doing what you’re doing.',
+    'A short walk or bike ride today helps keep it there.',
+    'Taking it at the same times each day keeps the picture clear.',
+  ],
+  elevated: [
+    'A 10-minute walk or an easy bike ride today can help.',
+    'Go easy on salty foods today.',
+    'Sit and rest quietly for a few minutes before the next reading.',
+  ],
+  stage1: [
+    'One reading is just a snapshot. Keep logging morning and evening.',
+    'Go easy on salty foods today.',
+    'A 10-minute walk or an easy bike ride today can help.',
+    'A few minutes of slow, easy breathing can help you relax.',
+  ],
+  stage2: [
+    'Take it easy today and go light on salt.',
+    'Rest quietly for a while, then take another reading later today.',
+    'Skip the cheat meal today and keep meals light on salt.',
+  ],
+  low: ['Sit down, have a small salty snack with water, and stand up slowly.'],
+}
+export function tipLevel(sys, dia) {
+  if (!Number.isFinite(sys) || !Number.isFinite(dia)) return null
+  if (sys > 180 || dia > 120) return 'crisis'
+  if (sys < 90 || dia < 60) return 'low'
+  if (sys >= 140 || dia >= 90) return 'stage2'
+  if (sys >= 130 || dia >= 80) return 'stage1'
+  if (sys >= 120) return 'elevated'
+  return 'normal'
+}
+export function tipFor(sys, dia, day) {
+  const list = REACT_TIPS[tipLevel(sys, dia)]
+  if (!list) return null
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(day || ''))
+  const n = m ? Math.round(Date.UTC(+m[1], +m[2] - 1, +m[3]) / 86400000) : 0
+  return list[((n % list.length) + list.length) % list.length]
+}
+export function cleanNote(text) {
+  if (typeof text !== 'string') return ''
+  return text.replace(/[\u0000-\u001f\u007f<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, NOTE_MAX)
+}
+
+/** Her notification when a family member reacts. extra: { note, day } adds their note and the tip for the day. */
+export function reactedMessage(job, extra = {}) {
   const who = String(job.name || '').trim() || 'A family member'
   const r = job.reading || {}
   const session = r.session === 'evening' ? 'evening' : 'morning'
   const nums = r.systolic ? ` (${r.systolic}/${r.diastolic})` : ''
+  const note = cleanNote(extra.note)
+  const tip = extra.day ? tipFor(r.systolic, r.diastolic, extra.day) : null
+  const more = `${note ? `\n${who} says: “${note}”` : ''}${tip ? `\nTip for today: ${tip}` : ''}`
   if (job.emoji === 'worried') {
     return { type: 'family', tag: `bp-react-${who}`, title: `😳 ${who} is worried about your ${session} reading${nums}`,
-      body: 'They reacted with 😳. You might want to give them a call.' }
+      body: `They reacted with 😳. You might want to give them a call.${more}` }
   }
   if (job.emoji === 'meh') {
     return { type: 'family', tag: `bp-react-${who}`, title: `🧐 ${who} thinks your ${session} reading could be better${nums}`,
-      body: 'They reacted with 🧐.' }
+      body: `They reacted with 🧐.${more}` }
   }
   if (job.emoji === 'better') {
     return { type: 'family', tag: `bp-react-${who}`, title: `🤠 ${who} says your ${session} reading is looking better!${nums}`,
-      body: 'They reacted with 🤠. Keep it up!' }
+      body: `They reacted with 🤠. Keep it up!${more}` }
   }
   return { type: 'family', tag: `bp-react-${who}`, title: `❤️ ${who} loved your ${session} reading${nums}`,
-    body: 'They reacted with ❤️.' }
+    body: `They reacted with ❤️.${more}` }
 }
 
 // ------------------------------------------------------------ database ----
@@ -2384,8 +2437,16 @@ export async function handle(req) {
           typeof readingId !== 'string' || readingId.length > 64) {
         return reply(400, { error: 'bad request' })
       }
+      // Optional (Dec 23): the family member's own note, and their day so the tip matches the text they send.
+      if ((body.note != null && (typeof body.note !== 'string' || body.note.length > 400)) ||
+          (body.day != null && !/^\d{4}-\d{2}-\d{2}$/.test(String(body.day)))) {
+        return reply(400, { error: 'bad request' })
+      }
+      const note = cleanNote(body.note)
+      const day = body.day || chicagoNow().toISOString().slice(0, 10)
       const job = await rpc('bp_react_job', { p_code: code, p_follower_id: followerId, p_reading_id: readingId })
-      return reply(200, await sendToAll(job?.subs || [], job?.subs?.length ? reactedMessage(job) : null, req))
+      const res = await sendToAll(job?.subs || [], job?.subs?.length ? reactedMessage(job, { note, day }) : null, req)
+      return reply(200, { ...res, note: !!note, tips: true })
     }
 
     if (body?.action === 'followed') {

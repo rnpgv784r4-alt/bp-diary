@@ -696,7 +696,8 @@ function Diary({ profile, theme, onProfiles, onStopFollowing, onFollowed }) {
         <ReadingDetails reading={sheet.reading} onClose={() => setSheet(null)} onDelete={readOnly ? null : deleteReading}
           reactions={fam.reactions[sheet.reading.id]} who={settings.name} toast={toast}
           mine={readOnly && fam.following ? fam.myReactions[sheet.reading.id] || null : undefined}
-          onReact={readOnly && fam.following ? fam.react : null} />
+          onReact={readOnly && fam.following ? fam.react : null}
+          more={readOnly && fam.following ? { sendNote: fam.sendNote, textTo: fam.textTo, setTextTo: fam.setTextTo } : null} />
       )}
 
       <Toast message={toastMsg} />

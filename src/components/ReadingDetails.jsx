@@ -7,7 +7,7 @@ import Sheet from './Sheet.jsx'
 import { ReactionBar, ReactionChips } from './Reactions.jsx'
 
 /** Everything about one reading. Delete lives here (with confirmation), away from the list. */
-export default function ReadingDetails({ reading: r, onClose, onDelete, reactions, mine, onReact, who, toast }) {
+export default function ReadingDetails({ reading: r, onClose, onDelete, reactions, mine, onReact, who, toast, more = null }) {
   const d = new Date(r.ts)
   const cat = CATEGORIES[categorize(r.sys, r.dia)]
   const notes = (r.tags || []).map(tagLabel)
@@ -44,7 +44,7 @@ export default function ReadingDetails({ reading: r, onClose, onDelete, reaction
       )}
       {onReact && (
         <div className="mt-5">
-          <ReactionBar reading={r} who={who} mine={mine} onReact={onReact} toast={toast} compact />
+          <ReactionBar reading={r} who={who} mine={mine} onReact={onReact} toast={toast} compact more={more} />
         </div>
       )}
       {onDelete && (
