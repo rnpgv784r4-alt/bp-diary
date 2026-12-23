@@ -25,13 +25,13 @@ assert.equal(nameList(['Lee']), 'Lee'); assert.equal(nameList(['Lee', 'Ann']), '
 // Christmas paintings: Dec 20 to Jan 2 only, for ❤️ and 🤠, same rules otherwise
 for (const s of SEASONS) for (const r of s.list) assert.ok(existsSync(new URL(`../public/rewards/${r.file}`, import.meta.url)), r.file)
 assert.equal(seasonOf('2026-12-19'), null); assert.equal(seasonOf('2027-01-03'), null); assert.equal(seasonOf(undefined), null)
-assert.equal(seasonOf('2026-12-20').length, 5); assert.equal(seasonOf('2027-01-02').length, 5)
+assert.equal(seasonOf('2026-12-20').length, 6); assert.equal(seasonOf('2027-01-02').length, 6)
 const seen = new Set()
-for (let i = 0; i < 60; i += 1) for (const e of ['heart', 'better']) {
+for (let i = 0; i < 120; i += 1) for (const e of ['heart', 'better']) {
   const x = rewardFor(e, { ...rd, id: `x${i}`, date: '2026-12-24' }); assert.match(x.file, /^xmas-/); seen.add(x.file)
   assert.doesNotMatch(rewardFor(e, { ...rd, id: `x${i}`, date: '2027-01-03' }).file, /^xmas-/)
 }
-assert.equal(seen.size, 5)
+assert.equal(seen.size, 6)
 assert.equal(rewardFor('meh', { ...rd, date: '2026-12-24' }), null)
 assert.equal(rewardFor('heart', { ...rd, sys: 186, dia: 114, date: '2026-12-24' }), null)
 console.log('reward tests passed')

@@ -34,6 +34,7 @@ export const SEASONS = [
       { file: 'xmas-tree.jpg', alt: 'A painting of a Christmas tree with presents beside a fireplace' },
       { file: 'xmas-santa.jpg', alt: 'A painting of Santa holding a toy rocking horse' },
       { file: 'xmas-village.jpg', alt: 'A painting of a snowy Christmas village with a sleigh and two reindeer' },
+      { file: 'xmas-yorkie.jpg', alt: 'A painting of a little Yorkie in a Santa hat beside a Christmas tree' },
     ],
   },
 ]
