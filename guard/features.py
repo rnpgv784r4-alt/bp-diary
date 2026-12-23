@@ -143,6 +143,9 @@ CHECKS = [
     ('Reactions: tip for today', C + 'Reactions.jsx', 'Tip for today:'),
     ('Reactions: note to her notifications', C + 'Reactions.jsx', 'more.sendNote'),
     ('Reactions: her number stays on this device', C + 'Reactions.jsx', 'Saved on this device only'),
+    ('Reactions: reward painting on her Today', C + 'TodayView.jsx', '<RewardCard'),
+    ('Reactions: Text it with the picture', C + 'Reactions.jsx', 'Text it with the picture'),
+    ('Reward paintings list', 'lib/reward.js', 'heart-flowers.jpg'),
     ('SQL: allows the 🧐 reaction', '../supabase/schema.sql', "'heart', 'better', 'meh', 'worried'"),
     ('Server: 🧐 reaction alert', '../supabase/functions/notify-family/index.ts', "job.emoji === 'meh'"),
     # Meals tab (Eat Well): low-sodium recipes, checked against her medicines

@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { NOTE_MAX, cleanNote, cleanNumber, reactionText, smsHref, tipFor, tipLevel } from '../lib/reactText.js'
 import { dayKey } from '../lib/dates.js'
+import { nameList, rewardFor, rewardOf, sharePicture } from '../lib/reward.js'
 import { btnPrimary, btnSecondary, field } from './ui.js'
 
 export const EMOJI = { heart: '❤️', better: '🤠', meh: '🧐', worried: '😳' }
@@ -77,6 +78,12 @@ function ReactionMore({ reading, who, mine, more, toast }) {
   const tip = tipFor(reading.sys, reading.dia, day)
   const words = cleanNote(note)
   const id = `react-${reading.id}`
+  const pic = rewardFor(mine, reading)
+  const canPicture = pic && typeof navigator !== 'undefined' && !!navigator.canShare
+  async function textPicture() {
+    const res = await sharePicture(pic, reactionText({ emoji: mine, reading, note: words, day }))
+    if (res === 'no') toast(`This device can’t send the picture. Use “Text it to ${her}” instead.`)
+  }
   async function send() {
     if (!words || busy) return
     setBusy(true)
@@ -101,6 +108,17 @@ function ReactionMore({ reading, who, mine, more, toast }) {
         className={`${btnPrimary} mt-3 w-full no-underline`}>
         Text it to {her}
       </a>
+      {pic && (
+        <div className="mt-4 flex items-center gap-3" data-testid="reward-mine">
+          <img src={pic.src} alt={pic.alt} width="96" height="96" loading="lazy" className="h-24 w-24 flex-none rounded-2xl border border-line object-cover" />
+          <p className="m-0 text-lg text-ink-soft">{who || 'They'} will see this painting with your reaction in BP Diary.</p>
+        </div>
+      )}
+      {canPicture && (
+        <button type="button" onClick={textPicture} className={`${btnSecondary} mt-3 w-full`}>
+          Text it with the picture
+        </button>
+      )}
       <button type="button" onClick={send} disabled={!words || busy} className={`${btnSecondary} mt-3 w-full disabled:opacity-50`}>
         {busy ? 'Sending…' : `Send my note to ${hers} notifications`}
       </button>
@@ -110,6 +128,28 @@ function ReactionMore({ reading, who, mine, more, toast }) {
         placeholder="Mobile number" className={`${field} mt-2`} />
       <p className="m-0 mt-2 text-base text-ink-soft">
         Saved on this device only. Leave it empty to pick the person in Messages. You can change the words there before you send.
+      </p>
+    </div>
+  )
+}
+
+/**
+ * Her reward (Lee, Dec 23): a painting with today's reading when family reacted ❤️ or 🤠, and who sent it.
+ */
+export function RewardCard({ reading, reactions }) {
+  const rw = reading?.date === dayKey() ? rewardOf(reading, reactions) : null
+  if (!rw) return null
+  const session = reading.session === 'evening' ? 'evening' : 'morning'
+  const who = nameList(rw.names)
+  const many = rw.names.length > 1
+  return (
+    <div className="overflow-hidden rounded-3xl bg-card elev" data-testid="reward-card">
+      <img src={rw.pic.src} alt={rw.pic.alt} width="800" height="800" className="block aspect-square w-full object-cover" />
+      <p className="m-0 p-4 text-center text-xl font-bold">
+        <span aria-hidden="true">{EMOJI[rw.emoji]}</span>{' '}
+        {rw.emoji === 'heart'
+          ? `${who} ${many ? 'love' : 'loves'} your ${session} reading`
+          : `${who} ${many ? 'say' : 'says'} your ${session} reading is looking better!`}
       </p>
     </div>
   )

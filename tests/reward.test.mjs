@@ -1,0 +1,25 @@
+// Run: node --experimental-strip-types --no-warnings tests/reward.test.mjs
+// Reward paintings (Lee, Dec 23, 2026): only for ❤️ and 🤠, never for a very high or low reading, and every file exists.
+import assert from 'node:assert/strict'
+import { existsSync } from 'node:fs'
+import { REWARDS, rewardFor, rewardOf, nameList } from '../src/lib/reward.js'
+
+for (const list of Object.values(REWARDS)) for (const r of list) {
+  assert.ok(existsSync(new URL(`../public/rewards/${r.file}`, import.meta.url)), r.file)
+  assert.ok(r.alt.length > 10)
+}
+assert.deepEqual(Object.keys(REWARDS), ['heart', 'better'])
+const rd = { id: 'r1', sys: 122, dia: 78, session: 'morning' }
+assert.match(rewardFor('heart', rd).src, /rewards\/heart-.*\.jpg$/)
+assert.equal(rewardFor('heart', rd).file, rewardFor('heart', { ...rd }).file) // same painting on both devices
+assert.match(rewardFor('better', rd).src, /rewards\/better-.*\.jpg$/)
+assert.equal(REWARDS.heart.length, 4); assert.equal(REWARDS.better.length, 4)
+assert.equal(rewardFor('meh', rd), null); assert.equal(rewardFor('worried', rd), null); assert.equal(rewardFor(null, rd), null)
+assert.equal(rewardFor('heart', { ...rd, sys: 186, dia: 114 }), null)
+assert.equal(rewardFor('heart', { ...rd, sys: 86, dia: 54 }), null)
+assert.equal(rewardOf(rd, [{ name: 'Lee', emoji: 'meh' }]), null)
+assert.equal(rewardOf(rd, undefined), null)
+const rw = rewardOf(rd, [{ name: 'Lee', emoji: 'heart' }, { name: 'Ann', emoji: 'worried' }, { name: '', emoji: 'heart' }])
+assert.equal(rw.emoji, 'heart'); assert.deepEqual(rw.names, ['Lee', 'A family member'])
+assert.equal(nameList(['Lee']), 'Lee'); assert.equal(nameList(['Lee', 'Ann']), 'Lee and Ann'); assert.equal(nameList(['Lee', 'Ann', 'Sam']), 'Lee, Ann and Sam')
+console.log('reward tests passed')

@@ -16,7 +16,7 @@ import { HowToSitSheet } from './HowToSit.jsx'
 import BreathingCard from './BreathingCard.jsx'
 import Fold from './Fold.jsx'
 import FamilyAlerts from './FamilyAlerts.jsx'
-import { ReactionBar, ReactionChips } from './Reactions.jsx'
+import { ReactionBar, ReactionChips, RewardCard } from './Reactions.jsx'
 import InstallPrompt from './InstallPrompt.jsx'
 import SyncBadge from './SyncBadge.jsx'
 import { btnPrimary, btnSecondary } from './ui.js'
@@ -484,6 +484,9 @@ export default function TodayView({
 
       {/* A low reading in the last two hours (top under 90 or bottom under 60): her doctor's steps (her device only, Dec 22) */}
       {last && !readOnly && <LowNow last={last} familyTold={!!fam.sharing} />}
+
+      {/* A painting when family reacted ❤️ or 🤠 to today's reading (her device, Lee Dec 23) */}
+      {last && !readOnly && <RewardCard reading={last} reactions={fam.reactions[last.id]} />}
 
       {/* Fishing trip: the same reading layout as Nature (Lee, Dec 14), with the Fishing halo so it reads on the lake */}
       {simple && look === 'slate' ? (
