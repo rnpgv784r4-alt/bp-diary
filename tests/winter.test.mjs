@@ -11,8 +11,16 @@ assert.match(theme, /winter: \{ light: '#[0-9a-f]{6}', dark: '#[0-9a-f]{6}' \}/)
 const names = ['day', 'night', 'aurora-1', 'aurora-2', 'aurora-3', 'owl-base', 'owl-body', 'owl-wing', 'owl-head', 'owl-shut', 'owl-half', 'owl-spread',
   'card-body', 'card-wing', 'card-head', 'snow-day-1', 'snow-day-2', 'snow-day-3', 'snow-night-1', 'snow-night-2', 'snow-night-3', 'thumb']
 for (const n of names) assert.ok(existsSync(new URL(`../public/scenes/winter-${n}.webp`, import.meta.url)), n)
+names.push('night-poster')
+assert.ok(existsSync(new URL('../public/scenes/winter-night-poster.webp', import.meta.url)))
 for (const m of scene.matchAll(/name="([a-z0-9-]+)"/g)) assert.ok(names.includes(m[1]), m[1])
-for (const cls of ['wn-card', 'wn-card-body', 'wn-card-wing', 'wn-card-head', 'wn-owl', 'wn-owl-g', 'wn-owl-base', 'wn-owl-body', 'wn-owl-wing', 'wn-owl-head', 'wn-owl-half', 'wn-owl-spread', 'wn-aurora']) {
+// Night is Lee's film (Dec 28): silent, looping, inline, started from code, stopped in the background and with Reduce Motion
+assert.ok(existsSync(new URL('../public/scenes/winter-night.mp4', import.meta.url)))
+assert.match(scene, /scenes\/winter-night\.mp4/); assert.match(scene, /poster=\{pic\('night-poster'\)\}/)
+assert.match(scene, /muted loop playsInline/); assert.doesNotMatch(scene, /autoPlay/)
+assert.match(scene, /document\.hidden \|\| still\?\.matches\) v\.pause\(\)/)
+assert.match(read('../public/sw.js'), /endsWith\('\.mp4'\)/) // the film is fetched straight from the network, never from the offline store
+for (const cls of ['wn-card', 'wn-card-body', 'wn-card-wing', 'wn-card-head']) {
   assert.ok(css.includes(`.${cls}{`), cls); assert.ok(scene.includes(cls), cls)
 }
 for (const k of ['wn-card-g', 'wn-card-w', 'wn-card-h', 'wn-owl-o', 'wn-owl-g', 'wn-owl-w', 'wn-owl-h', 'wn-owl-b', 'wn-owl-half', 'wn-owl-spread', 'wn-aurora']) assert.ok(css.includes(`@keyframes ${k}{`), k)

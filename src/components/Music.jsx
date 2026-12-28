@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 
 const MUTE_KEY = 'bpdiary.musicMuted'
 const TRACK_KEY = 'bpdiary.musicTrack'
+const WINTER_TRACK_KEY = 'bpdiary.musicTrack.winter' // the pick while the Winter lake look is on
 
 /** The sounds Lee approved (Dec 10). Each file loops until the music is turned off. */
 export const TRACKS = [
@@ -10,9 +11,11 @@ export const TRACKS = [
   { id: 'night', name: 'Night calm', note: 'Slow, soft chords', src: './audio/night-calm.mp3' },
   { id: 'birds', name: 'Birds', note: 'Birds singing in a garden', src: './audio/birds.mp3' },
   { id: 'crickets', name: 'Night crickets', note: 'Crickets on a summer night', src: './audio/crickets.mp3' },
+  { id: 'winter', name: 'Winter piano', note: 'Calm Christmas piano', src: './audio/winter-piano.mp3' },
 ]
 const DEFAULT_TRACK = 'mozart' // Lee, Dec 11: the Mozart Serenade plays unless she picks something else
-const byId = (id) => TRACKS.find((t) => t.id === id) || TRACKS.find((t) => t.id === DEFAULT_TRACK)
+const WINTER_TRACK = 'winter' // Lee, Dec 28: the Winter lake look has its own song, day and night, unless she picks another there
+const byId = (id, fallback = DEFAULT_TRACK) => TRACKS.find((t) => t.id === id) || TRACKS.find((t) => t.id === fallback)
 
 /**
  * Optional background music, set up from Me.
@@ -20,17 +23,22 @@ const byId = (id) => TRACKS.find((t) => t.id === id) || TRACKS.find((t) => t.id 
  * The picked sound repeats until she turns it off or closes the app.
  * iPhones only allow sound that a tap starts, so play() is called right inside the tap.
  * If the music files aren't on the site yet, the card says so and nothing tries to play.
+ * `winter` = the Winter lake look is on: its song is the one that plays, and a pick made there is kept for that look only.
  */
-export function useMusic() {
+export function useMusic(winter = false) {
   const audio = useRef(null)
   const [available, setAvailable] = useState(null) // null = checking
   const [muted, setMuted] = useState(() => {
     try { return localStorage.getItem(MUTE_KEY) !== '0' } catch { return true } // off unless she turned it on
   })
   const [playing, setPlaying] = useState(false) // really making sound (iPhones block sound until a tap starts it)
-  const [trackId, setTrackId] = useState(() => {
+  const [pick, setPick] = useState(() => {
     try { return byId(localStorage.getItem(TRACK_KEY)).id } catch { return DEFAULT_TRACK }
   })
+  const [winterPick, setWinterPick] = useState(() => {
+    try { return byId(localStorage.getItem(WINTER_TRACK_KEY), WINTER_TRACK).id } catch { return WINTER_TRACK }
+  })
+  const trackId = winter ? winterPick : pick
 
   useEffect(() => {
     let live = true
@@ -88,9 +96,10 @@ export function useMusic() {
   /** Picking a sound starts it. */
   const choose = (id) => {
     if (available) { const a = player(); load(a, id); a.play().catch(() => {}) } // inside the tap
-    remember(TRACK_KEY, id)
+    remember(winter ? WINTER_TRACK_KEY : TRACK_KEY, id)
     remember(MUTE_KEY, '0')
-    setTrackId(id)
+    if (winter) setWinterPick(id)
+    else setPick(id)
     setMuted(false)
   }
 
@@ -141,6 +150,7 @@ export function MusicCard({ music }) {
         Al Goldstein collection, Pandora Music repository. Licensed{' '}
         <a href="https://creativecommons.org/licenses/by-sa/2.0/" target="_blank" rel="noopener noreferrer" className="underline">CC BY-SA 2.0</a>;
         cleaned and volume-levelled for this app. Garden birds by ezwa (pdsounds.org), public domain. Night crickets by Lisa Redfern (SoundBible), public domain.
+        Winter piano: “Calm Christmas Piano” by Clavier-Music, from Pixabay; volume-levelled for this app.
       </p>
     </Fold>
   )
