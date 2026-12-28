@@ -7,7 +7,7 @@ import { LOOKS } from '../lib/theme.js'
  *  closed (Lee, Dec 12: "should be collapsible on the Me page"). */
 export default function Appearance({ theme }) {
   const mode = { light: 'Day', dark: 'Night', system: theme.dark ? 'Automatic (night now)' : 'Automatic (day now)' }[theme.pref]
-  const look = LOOKS.find((l) => l.v === theme.look)?.label
+  const look = LOOKS.find((l) => l.v === (theme.pick || theme.look))?.label
   return (
     <>
     <Fold id="me-appearance" headingId="me-appearance-h" icon={theme.dark ? '🌙' : '☀️'} title="Appearance" summary={mode} className="mb-3">

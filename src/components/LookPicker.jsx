@@ -3,8 +3,8 @@ import { LOOKS } from '../lib/theme.js'
 
 /** A tiny picture of each style: sky painting, or the plain cream/rose and gray/blue screens. */
 function Swatch({ v }) {
-  if (v === 'fishing') {
-    return <img src={`${import.meta.env.BASE_URL || './'}scenes/fishing-thumb.webp`} alt="" width="56" height="40" className="h-10 w-14 shrink-0 rounded-xl object-cover" />
+  if (v === 'fishing' || v === 'winter') {
+    return <img src={`${import.meta.env.BASE_URL || './'}scenes/${v}-thumb.webp`} alt="" width="56" height="40" className="h-10 w-14 shrink-0 rounded-xl object-cover" />
   }
   if (v === 'nature') {
     return (
@@ -33,7 +33,7 @@ export default function LookPicker({ theme, onPicked }) {
   return (
     <div role="radiogroup" aria-label="Choose your look" className="space-y-2" data-testid="look-picker">
       {LOOKS.map(({ v, label, note }) => {
-        const on = theme.look === v
+        const on = (theme.pick || theme.look) === v
         return (
           <button key={v} type="button" role="radio" aria-checked={on} data-look-choice={v}
             onClick={() => { theme.setLook(v); window.scrollTo(0, 0); onPicked?.() }}

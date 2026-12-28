@@ -929,3 +929,37 @@ html.peek .scene-root main { opacity: 0; pointer-events: none; transition-durati
 html.peek .fish-scene::after { filter: opacity(0); transition-duration: .6s; }
 @media (prefers-reduced-motion: reduce) { .scene-root main, .fish-scene::after { transition-duration: .01s; } }
 .tabbar-noselect, .tabbar-noselect * { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+
+/* ---- "Winter lake" look (Lee, Dec 28, 2026): Fishing trip's layout over the winter paintings. Positions and keyframes: winter.gen.css ---- */
+.winter-box { position: absolute; left: 50%; top: 50%; width: max(100vw, 46.154vh); aspect-ratio: 852 / 1846; transform: translate(-50%, -50%); overflow: hidden; }
+.winter-img { position: absolute; inset: 0; width: 100%; height: 100%; }
+.winter-box img { display: block; max-width: none; user-select: none; -webkit-user-drag: none; }
+.wn-card img, .wn-owl img, .wn-owl-half, .wn-owl-spread, .wn-aurora { will-change: transform, opacity; }
+/* The phone's status band runs into the top of each painting */
+html[data-look='fishing'][data-winter] .scene-root, html[data-look='fishing'][data-winter] .fish-scene { background-color: #6192d7; }
+html.dark[data-look='fishing'][data-winter] .scene-root, html.dark[data-look='fishing'][data-winter] .fish-scene { background-color: #082656; }
+/* Day: a stronger soft veil behind the reading, so the numbers stand clear of the cabin and the ice (Lee: "more readable foreground text") */
+.winter-scene.is-day::after { background: linear-gradient(to bottom, transparent 0%, transparent 9%, rgb(243 246 250 / .34) 22%, rgb(243 246 250 / .5) 34%,
+    rgb(243 246 250 / .66) 40%, rgb(243 246 250 / .66) 68%, rgb(243 246 250 / .46) 76%, rgb(243 246 250 / .14) 86%, transparent 94%); }
+/* Snow: three depths. Each is a wrap-around tile half the painting tall, falling by exactly one tile, inside a gentle sideways sway.
+   Day is heavy and slow with a light haze (Lee); night is light. */
+.wn-snow { position: absolute; inset: 0; overflow: hidden; }
+.wn-snow.day { background: rgb(255 255 255 / .1); }
+.wn-sway { position: absolute; top: 0; bottom: 0; left: -5%; width: 110%; }
+.wn-fall { position: absolute; left: 0; right: 0; top: -50%; height: 150%; background-repeat: repeat; background-size: 90.909% 33.3334%; will-change: transform; }
+.wn-fall.s1 { animation: wn-fall 9s linear infinite; }
+.wn-fall.s2 { animation: wn-fall 7s linear infinite; }
+.wn-fall.s3 { animation: wn-fall 4.6s linear infinite; }
+.night .wn-fall.s1 { animation-duration: 8.5s; } .night .wn-fall.s2 { animation-duration: 6.5s; } .night .wn-fall.s3 { animation-duration: 4.4s; }
+.wn-sway.s1 { animation: wn-sway-1 11s ease-in-out infinite alternate; }
+.wn-sway.s2 { animation: wn-sway-2 8s ease-in-out infinite alternate; }
+.wn-sway.s3 { animation: wn-sway-3 6s ease-in-out infinite alternate; }
+@keyframes wn-fall { from { transform: translate3d(0, 0, 0); } to { transform: translate3d(0, 33.3334%, 0); } }
+@keyframes wn-sway-1 { from { transform: translateX(-.7%); } to { transform: translateX(.7%); } }
+@keyframes wn-sway-2 { from { transform: translateX(1.5%); } to { transform: translateX(-1.5%); } }
+@keyframes wn-sway-3 { from { transform: translateX(-3%); } to { transform: translateX(3%); } }
+@media (prefers-reduced-motion: reduce) {
+  .winter-scene *, .winter-scene { animation: none !important; }
+  .wn-fall.s3 { display: none; }
+  .wn-aurora { opacity: .5; }
+}

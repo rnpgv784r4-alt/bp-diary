@@ -16,6 +16,7 @@ import FamilyAlerts from './components/FamilyAlerts.jsx'
 import Fold, { openFold } from './components/Fold.jsx'
 import OwnerAlerts from './components/OwnerAlerts.jsx'
 import FishingScene from './components/FishingScene.jsx'
+import WinterScene from './components/WinterScene.jsx'
 import AboutTracker from './components/AboutTracker.jsx'
 import AppearanceSheet from './components/AppearanceSheet.jsx'
 import ShareSheet from './components/ShareSheet.jsx'
@@ -163,14 +164,14 @@ function Diary({ profile, theme, onProfiles, onStopFollowing, onFollowed }) {
   // The phone's status bar takes the colour of the sky at the top of the painting, so the sky reaches the top edge (Lee, Dec 11)
   useEffect(() => {
     // Rose and Slate have no painting: the status bar takes the plain page color
-    const top = theme.simple ? LOOK_TOP[theme.look][theme.dark ? 'dark' : 'light'] : SCENES[sceneKey]?.top || (theme.dark ? '#131e28' : '#f7f3eb')
+    const top = theme.simple ? LOOK_TOP[theme.pick][theme.dark ? 'dark' : 'light'] : SCENES[sceneKey]?.top || (theme.dark ? '#131e28' : '#f7f3eb')
     document.querySelector('meta[name="theme-color"]')?.setAttribute('content', top)
     // Newer iPhones paint the status bar from the page's own background instead, so give the page that colour too
     // (the app's screens cover it everywhere else, so nothing else changes)
     document.documentElement.style.backgroundColor = top
     document.body.style.backgroundColor = top
     try { if (!theme.simple) localStorage.setItem('bpdiary.topColor', top) } catch { /* private mode */ } // for theme-init.js next launch
-  }, [sceneKey, theme.dark, theme.simple, theme.look])
+  }, [sceneKey, theme.dark, theme.simple, theme.look, theme.pick])
   const [screen, setScreen] = useState(null) // { type: 'log' | 'result' | 'reminders' | 'blessing', ... }
   const [toastMsg, setToastMsg] = useState('')
   const [now, setNow] = useState(() => new Date())
@@ -597,7 +598,7 @@ function Diary({ profile, theme, onProfiles, onStopFollowing, onFollowed }) {
       {/* Rose / Slate (simple styles): no painting, no scene colors; the colors come from html[data-look] */}
       <div className={`scene-root relative min-h-dvh bg-paper print:hidden ${theme.simple ? 'look-simple' : `scene-${sceneKey} ${SCENES[sceneKey].dark ? 'scene-dark' : ''}`}`}>
         {!theme.simple && <Scenery scene={sceneKey} tall={tab === 'today' && !screen} />}
-        {theme.look === 'fishing' && <FishingScene night={theme.dark} />}
+        {theme.look === 'fishing' && (theme.winter ? <WinterScene night={theme.dark} /> : <FishingScene night={theme.dark} />)}
         <Header name={settings.name} onProfiles={onProfiles} dark={theme.dark} plain={theme.simple} look={theme.look}
           onReminders={theme.simple && !readOnly && tab === 'today' && !screen ? () => setScreen({ type: 'reminders' }) : undefined}
           onAppearance={() => setSheet({ type: 'appearance' })}

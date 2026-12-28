@@ -1,0 +1,24 @@
+// Run: node --experimental-strip-types --no-warnings tests/winter.test.mjs
+// Winter lake look (Lee, Dec 28, 2026): it is in the look list, every picture it shows exists, and the generated
+// positions/keyframes cover every moving layer.
+import assert from 'node:assert/strict'
+import { existsSync, readFileSync } from 'node:fs'
+const read = (p) => readFileSync(new URL(p, import.meta.url), 'utf8')
+const theme = read('../src/lib/theme.js'), scene = read('../src/components/WinterScene.jsx'), css = read('../src/winter.gen.css'), app = read('../src/index.css')
+assert.match(theme, /v: 'winter', label: 'Winter lake'/)
+assert.match(theme, /const look = winter \? 'fishing' : pick/) // same layout and colors as Fishing trip
+assert.match(theme, /winter: \{ light: '#[0-9a-f]{6}', dark: '#[0-9a-f]{6}' \}/)
+const names = ['day', 'night', 'aurora-1', 'aurora-2', 'aurora-3', 'owl-base', 'owl-body', 'owl-wing', 'owl-head', 'owl-shut', 'owl-half', 'owl-spread',
+  'card-body', 'card-wing', 'card-head', 'snow-day-1', 'snow-day-2', 'snow-day-3', 'snow-night-1', 'snow-night-2', 'snow-night-3', 'thumb']
+for (const n of names) assert.ok(existsSync(new URL(`../public/scenes/winter-${n}.webp`, import.meta.url)), n)
+for (const m of scene.matchAll(/name="([a-z0-9-]+)"/g)) assert.ok(names.includes(m[1]), m[1])
+for (const cls of ['wn-card', 'wn-card-body', 'wn-card-wing', 'wn-card-head', 'wn-owl', 'wn-owl-g', 'wn-owl-base', 'wn-owl-body', 'wn-owl-wing', 'wn-owl-head', 'wn-owl-half', 'wn-owl-spread', 'wn-aurora']) {
+  assert.ok(css.includes(`.${cls}{`), cls); assert.ok(scene.includes(cls), cls)
+}
+for (const k of ['wn-card-g', 'wn-card-w', 'wn-card-h', 'wn-owl-o', 'wn-owl-g', 'wn-owl-w', 'wn-owl-h', 'wn-owl-b', 'wn-owl-half', 'wn-owl-spread', 'wn-aurora']) assert.ok(css.includes(`@keyframes ${k}{`), k)
+// every loop ends where it starts, so nothing jumps when it repeats
+for (const m of css.matchAll(/@keyframes (wn-[a-z-]+)\{0%\{([^}]*)\}.*?100%\{([^}]*)\}\}/g)) assert.equal(m[2], m[3], m[1])
+assert.match(app, /\.winter-scene \*, \.winter-scene \{ animation: none !important; \}/)
+assert.match(app, /\.app-hidden \.fish-scene \*/) // the winter scene carries fish-scene too, so it pauses in the background
+assert.match(scene, /className=\{`fish-scene winter-scene/)
+console.log('winter look tests passed')
