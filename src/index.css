@@ -937,7 +937,7 @@ html.peek .fish-scene::after { filter: opacity(0); transition-duration: .6s; }
 .wn-card img, .wn-owl img, .wn-owl-half, .wn-owl-spread, .wn-aurora { will-change: transform, opacity; }
 /* The phone's status band runs into the top of each painting */
 html[data-look='fishing'][data-winter] .scene-root, html[data-look='fishing'][data-winter] .fish-scene { background-color: #6192d7; }
-html.dark[data-look='fishing'][data-winter] .scene-root, html.dark[data-look='fishing'][data-winter] .fish-scene { background-color: #082656; }
+html.dark[data-look='fishing'][data-winter] .scene-root, html.dark[data-look='fishing'][data-winter] .fish-scene { background-color: #1f3c71; }
 /* Day: a stronger soft veil behind the reading, so the numbers stand clear of the cabin and the ice (Lee: "more readable foreground text") */
 .winter-scene.is-day::after { background: linear-gradient(to bottom, transparent 0%, transparent 9%, rgb(243 246 250 / .34) 22%, rgb(243 246 250 / .5) 34%,
     rgb(243 246 250 / .66) 40%, rgb(243 246 250 / .66) 68%, rgb(243 246 250 / .46) 76%, rgb(243 246 250 / .14) 86%, transparent 94%); }

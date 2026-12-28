@@ -17,7 +17,7 @@ export const LOOKS = [
 ]
 // The page color of each simple style, for the phone's status bar
 export const LOOK_TOP = { rose: { light: '#fbf5f0', dark: '#241c35' }, slate: { light: '#f5f6f8', dark: '#0b1631' }, fishing: { light: '#fdfdfd', dark: '#2c4560' },
-  winter: { light: '#6192d7', dark: '#082656' } } // the top of each winter painting // night: the blue of the painting's top as it shows on the phone, so the iPhone's band runs into the painting
+  winter: { light: '#6192d7', dark: '#1f3c71' } } // the top of each winter painting // night: the blue of the painting's top as it shows on the phone, so the iPhone's band runs into the painting
 
 /** Day / Night mode. Automatic (the default) follows the sky: Night from late dusk until sunrise. */
 export function useTheme() {
