@@ -934,6 +934,13 @@ html.peek .fish-scene::after { filter: opacity(0); transition-duration: .6s; }
 .winter-box { position: absolute; left: 50%; top: 50%; width: max(100vw, 46.154vh); aspect-ratio: 852 / 1846; transform: translate(-50%, -50%); overflow: hidden; }
 .winter-img { position: absolute; inset: 0; width: 100%; height: 100%; }
 .winter-box img { display: block; max-width: none; user-select: none; -webkit-user-drag: none; }
+/* Day clouds (Lee, Dec 28: "see the clouds animating"): a wrap-around strip of the painting's own clouds, two tiles wide per pass,
+   travelling one way inside the open sky; a still copy of the painting with a soft opening sits in front. No masks. */
+.wn-sky { position: absolute; left: 50.469%; top: 0; width: 49.531%; height: 19.502%; overflow: hidden; }
+.wn-clouds { position: absolute; top: 0; left: 0; height: 100%; width: 400%; background-repeat: repeat-x; background-size: 50% 100%; will-change: transform; animation: wn-clouds 55s linear infinite; }
+.wn-clouds.far { animation-duration: 140s; } /* the big clouds behind: slower */
+.wn-sky-front { position: absolute; left: 45.775%; top: 0; width: 54.225%; height: 22.752%; }
+@keyframes wn-clouds { from { transform: translate3d(-50%, 0, 0); } to { transform: translate3d(0, 0, 0); } }
 /* Night film (Lee, Dec 28): fills the box like the painting; no play button, no touches */
 .wn-film { display: block; object-fit: cover; pointer-events: none; background: #1f3c71; }
 .wn-film::-webkit-media-controls, .wn-film::-webkit-media-controls-start-playback-button { display: none !important; -webkit-appearance: none; }

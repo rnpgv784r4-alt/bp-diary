@@ -1,6 +1,6 @@
 /**
  * "Winter lake" look (Lee, Dec 28, 2026): his two winter watercolors behind the same layout as Fishing trip.
- * By day a cardinal looks around, pecks and flutters, and snow falls steadily. At night the background is Lee's own
+ * By day a cardinal looks around, pecks and flutters, clouds drift across the open sky, and snow falls steadily. At night the background is Lee's own
  * 11.5-second film of the scene (Dec 28: "Make this the background instead"): the owl turns its head and spreads its wings,
  * with the northern lights travelling along their bands (made part of the film) and light snow falling over it.
  *
@@ -68,6 +68,13 @@ export default function WinterScene({ night }) {
         {night ? <NightFilm /> : (
           <>
             <Img name="day" className="winter-img" />
+            {/* Clouds travel left to right in the open sky; the still front keeps them behind the birch, pines and hills */}
+            <div className="wn-sky">
+              {/* Big clouds behind move slowly; the smaller ones in front move faster (Lee, Dec 28) */}
+              <div className="wn-clouds far" style={{ backgroundImage: `url(${pic('clouds-day-far')})` }} />
+              <div className="wn-clouds near" style={{ backgroundImage: `url(${pic('clouds-day')})` }} />
+            </div>
+            <Img name="day-front" className="wn-sky-front" />
             <div className="wn-card">
               <Img name="card-body" className="wn-card-body" />
               <Img name="card-wing" className="wn-card-wing" />

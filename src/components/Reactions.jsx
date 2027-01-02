@@ -81,7 +81,7 @@ function ReactionMore({ reading, who, mine, more, toast }) {
   const pic = rewardFor(mine, reading)
   const canPicture = pic && typeof navigator !== 'undefined' && !!navigator.canShare
   async function textPicture() {
-    const res = await sharePicture(pic, reactionText({ emoji: mine, reading, note: words, day }))
+    const res = await sharePicture(pic, reactionText({ emoji: mine, reading, note: words, day, reward: true }))
     if (res === 'no') toast(`This device can’t send the picture. Use “Text it to ${her}” instead.`)
   }
   async function send() {

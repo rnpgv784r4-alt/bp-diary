@@ -60,8 +60,14 @@ export function cleanNote(text) {
   return text.replace(/[\u0000-\u001f\u007f<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, NOTE_MAX)
 }
 
-/** The words that open Messages: the reaction, then the note, then the tip. The sender can still change them there. */
-export function reactionText({ emoji, reading, note = '', tip = true, day }) {
+/** The line that says what the attached painting is (Lee, Jan 2: "mentioned as a reward pic in the text"). */
+export const REWARD_LINE = 'Good reading reward pic.'
+
+/**
+ * The words that open Messages: the reaction, then the note, then the tip. The sender can still change them there.
+ * `reward` = a reward painting goes with this text, so the last line says what the picture is.
+ */
+export function reactionText({ emoji, reading, note = '', tip = true, day, reward = false }) {
   const r = reading || {}
   const session = r.session === 'evening' ? 'evening' : 'morning'
   const nums = `${r.sys}/${r.dia}`
@@ -73,7 +79,7 @@ export function reactionText({ emoji, reading, note = '', tip = true, day }) {
     : `❤️ Looks good! Your ${session} reading was ${nums}.${call}`
   const words = cleanNote(note)
   const t = tip ? tipFor(r.sys, r.dia, day) : null
-  return [first, words, t ? `Tip for today: ${t}` : ''].filter(Boolean).join('\n')
+  return [first, words, t ? `Tip for today: ${t}` : '', reward ? REWARD_LINE : ''].filter(Boolean).join('\n')
 }
 
 /** A mobile number as the Messages link wants it: digits and a leading plus only. */

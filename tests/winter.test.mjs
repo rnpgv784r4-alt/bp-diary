@@ -11,7 +11,15 @@ assert.match(theme, /winter: \{ light: '#[0-9a-f]{6}', dark: '#[0-9a-f]{6}' \}/)
 const names = ['day', 'night', 'aurora-1', 'aurora-2', 'aurora-3', 'owl-base', 'owl-body', 'owl-wing', 'owl-head', 'owl-shut', 'owl-half', 'owl-spread',
   'card-body', 'card-wing', 'card-head', 'snow-day-1', 'snow-day-2', 'snow-day-3', 'snow-night-1', 'snow-night-2', 'snow-night-3', 'thumb']
 for (const n of names) assert.ok(existsSync(new URL(`../public/scenes/winter-${n}.webp`, import.meta.url)), n)
-names.push('night-poster')
+names.push('night-poster', 'clouds-day', 'clouds-day-far', 'day-front')
+for (const n of ['clouds-day', 'clouds-day-far', 'day-front']) assert.ok(existsSync(new URL(`../public/scenes/winter-${n}.webp`, import.meta.url)), n)
+// Day clouds travel one way, a whole tile per loop, with the still front drawn after them
+assert.match(app, /@keyframes wn-clouds \{ from \{ transform: translate3d\(-50%, 0, 0\); \} to \{ transform: translate3d\(0, 0, 0\); \} \}/)
+assert.match(app, /\.wn-clouds \{[^}]*width: 400%;[^}]*background-size: 50% 100%;/)
+// big clouds behind are slower than the smaller ones in front
+assert.match(app, /animation: wn-clouds 55s linear infinite/); assert.match(app, /\.wn-clouds\.far \{ animation-duration: 140s; \}/)
+assert.ok(scene.indexOf('wn-clouds far') < scene.indexOf('wn-clouds near'))
+assert.ok(scene.indexOf('wn-clouds') < scene.indexOf('wn-sky-front') && scene.indexOf('wn-sky-front') < scene.indexOf('wn-card'))
 assert.ok(existsSync(new URL('../public/scenes/winter-night-poster.webp', import.meta.url)))
 for (const m of scene.matchAll(/name="([a-z0-9-]+)"/g)) assert.ok(names.includes(m[1]), m[1])
 // Night is Lee's film (Dec 28): silent, looping, inline, started from code, stopped in the background and with Reduce Motion

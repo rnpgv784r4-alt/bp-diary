@@ -28,6 +28,12 @@ assert.match(app.tipFor(86, 54, '2026-12-23'), /salty snack/)
 const r = { sys: 142, dia: 91, session: 'morning' }
 const txt = app.reactionText({ emoji: 'meh', reading: r, note: 'Love you Mom', day: '2026-12-23' })
 assert.deepEqual(txt.split('\n'), ['🧐 Your morning reading (142/91) could be better.', 'Love you Mom', `Tip for today: ${app.tipFor(142, 91, '2026-12-23')}`])
+// With a reward painting attached, the last line says what the picture is; without one the words are unchanged
+const good = { sys: 112, dia: 71, session: 'morning' }
+assert.deepEqual(app.reactionText({ emoji: 'heart', reading: good, day: '2027-01-02', reward: true }).split('\n'),
+  ['❤️ Looks good! Your morning reading was 112/71.', `Tip for today: ${app.tipFor(112, 71, '2027-01-02')}`, 'Good reading reward pic.'])
+assert.doesNotMatch(app.reactionText({ emoji: 'heart', reading: good, day: '2027-01-02' }), /reward pic/)
+assert.equal(app.REWARD_LINE, 'Good reading reward pic.')
 const high = app.reactionText({ emoji: 'worried', reading: { sys: 186, dia: 114, session: 'evening' }, day: '2026-12-23' })
 assert.equal(high, '😳 I’m worried about your evening reading (186/114). That is very high. Please call me now.')
 assert.equal(app.cleanNumber('+1 (555) 123-4567'), '+15551234567')
